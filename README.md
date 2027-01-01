@@ -1,6 +1,6 @@
 # Northwind Labs HRMS portal
 
-An HR portal for Northwind Labs, a fictional 40-person company: employees, attendance,
+An HR portal for Northwind Labs, a fictional 40 person company: employees, attendance,
 leave with the company's leave rules, a dashboard, and two AI features (a policy assistant
 and resume screening).
 
@@ -11,7 +11,7 @@ Built with Python, Flask and SQLite. No build step, no database server, no JavaS
 Needs Python 3.10 or newer.
 
 ```bash
-git clone <this repo's URL> northwind-hrms && cd northwind-hrms
+git clone https://github.com/pratyush3012/northwind-hrms && cd northwind-hrms
 python -m pip install -r requirements.txt
 python run.py
 ```
@@ -47,7 +47,7 @@ The app runs without any API key. The policy assistant and resume screening page
 clearly that AI is off, and everything else works.
 
 To turn AI on, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, then restart.
-`.env` is git-ignored, so the key never goes into the repo. If you use the Anthropic CLI
+`.env` is git ignored, so the key never goes into the repo. If you use the Anthropic CLI
 instead of a key, run `ant auth login` and set `AI_USE_ANT_PROFILE=1` in `.env`
 (CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
@@ -105,7 +105,7 @@ anything unused is gone on 1 January.
 **Sick leave, "credited on 1 January".** All 8 days are available from 1 January (or from the
 joining date for a new joiner).
 
-**Mid-year joiners.** Casual leave is credited from the joining month, and the joining month counts
+**Mid year joiners.** Casual leave is credited from the joining month, and the joining month counts
 in full (join on 10 July, get July's credit, 6 for the year). Sick leave is
 8 x (months left including the joining month) / 12, rounded to the nearest whole day, halves
 rounded up (10 July: 8 x 6/12 = 4; 15 February: 8 x 11/12 = 7.3, so 7). Leave can't start before
@@ -148,9 +148,9 @@ deactivated until they're moved, and the last HR admin can't be deactivated or d
   and the head of HR becomes the HR admin. Joining dates in several common formats are accepted.
   What the loader did is stored in the database (`meta` table, key `seeded`).
 - **Passwords.** Seeded accounts share the demo password, hashed with Werkzeug. This is for a demo;
-  a real rollout would send each person a set-your-password link.
+  a real rollout would send each person a "set your password" link.
 - **The JSON API** (`/api/...`) uses the same functions and checks as the pages. Bodies must be
-  JSON, which also stops cross-site form posts; the HTML forms use a CSRF token.
+  JSON, which also stops cross site form posts; the HTML forms use a CSRF token.
 
 ## Project layout
 
