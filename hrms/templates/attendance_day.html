@@ -10,6 +10,7 @@
 <div class="grid2 wide-left">
 <section class="card" data-reveal>
   <div class="card-head"><h2>Set this day</h2><small class="muted">Now: {{ statuses[row.status] if row else 'Not marked' }}{% if row and row.check_in %}, {{ row.check_in }} to {{ row.check_out or '...' }}{% endif %}</small></div>
+  {% if off and not blocked %}<p class="notice">{{ day|nice_date }} is a day off ({{ off }}). Saving it as worked gives {{ emp.name.split(' ')[0] }} a comp off.</p>{% endif %}
   {% if blocked %}
     <p class="notice">{{ blocked }}</p>
   {% else %}
@@ -17,8 +18,8 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="date" value="{{ day.isoformat() }}">
     <div class="seg big-seg" role="radiogroup" aria-label="Status">
-      {% for key, label in statuses.items() %}
-      <label><input type="radio" name="status" value="{{ key }}" {{ 'checked' if (row.status if row else 'present') == key }}><span>{{ label }}</span></label>
+      {% for key, label in choices.items() %}
+      <label><input type="radio" name="status" value="{{ key }}" {{ 'checked' if current == key }}><span>{{ label }}</span></label>
       {% endfor %}
     </div>
     <div class="row2">

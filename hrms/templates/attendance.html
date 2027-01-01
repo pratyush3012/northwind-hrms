@@ -37,20 +37,20 @@
     {% if comp_left %}<a class="btn ghost" href="{{ url_for('time.comp_off') }}">{{ comp_left }} comp off to use</a>{% endif %}
   </div>
 </section>
-{% if holiday and hol_work and not weekend %}
-  <div class="card notice" data-reveal>{{ day|nice_date }} is a company holiday ({{ holiday }}). Only the {{ hol_work|length }} people HR called in are listed below.</div>
+{% if off and day <= today and g.user.role != 'employee' %}
+  <div class="card notice" data-reveal>{{ day|nice_date }} is a day off ({{ off }}). Mark only the people who worked. Each one gets a comp off to use later.</div>
 {% endif %}
-{% if (holiday and not hol_work) or weekend %}
-  <div class="card notice" data-reveal>{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
+{% if off and g.user.role == 'employee' %}
+  <div class="card notice" data-reveal>{{ day|nice_date }} is a day off ({{ off }}). If you worked, <a href="{{ url_for('time.comp_off') }}">ask for a comp off</a>.</div>
 {% elif day > today %}
   <div class="card notice">Attendance can't be marked for a future date.</div>
-{% elif g.user.role == 'employee' %}
+{% elif g.user.role == 'employee' and not off %}
   <div class="card notice" data-reveal>Your past days are in <a href="{{ url_for('pages.attendance_month', eid=g.user.id) }}">My month</a>. If one is wrong or missing, send a <a href="{{ url_for('time.fix') }}">fix request</a> to your manager.</div>
-{% else %}
+{% elif g.user.role != 'employee' %}
 <form method="post" action="{{ url_for('pages.attendance_mark') }}" class="card flush" data-reveal>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="date" value="{{ day.isoformat() }}">
-  <div class="pad quickbar"><span class="muted small">Quick fill</span><button type="button" class="btn small" data-mark-all="present">Everyone present</button><button type="button" class="btn small ghost" data-mark-all="absent">Everyone absent</button><span class="muted small">People on leave are skipped. Nothing is saved until you press Save. To change times or add a reason, use Edit.</span></div>
+  <div class="pad quickbar"><span class="muted small">Quick fill</span><button type="button" class="btn small" data-mark-all="present">Everyone {{ 'worked' if off else 'present' }}</button>{% if not off %}<button type="button" class="btn small ghost" data-mark-all="absent">Everyone absent</button>{% endif %}<span class="muted small">People on leave are skipped. Nothing is saved until you press Save. To change times or add a reason, use Edit.</span></div>
   <table class="table stack">
     <thead><tr><th>Person</th><th>Status</th><th>In and out</th><th class="right"></th></tr></thead>
     <tbody>
@@ -67,8 +67,9 @@
             <span class="muted">Joins {{ p.join_date|short_date }}</span>
           {% else %}
           <div class="seg">
-            {% for key, label in statuses.items() %}
-            <label><input type="radio" name="status_{{ p.id }}" value="{{ key }}" {{ 'checked' if marks.get(p.id) == key }} {{ 'disabled' if mine_locked }}><span>{{ label }}</span></label>
+            {% set now = 'wfh' if (marks.get(p.id) == 'present' and p.id in wfh_today) else marks.get(p.id) %}
+            {% for key, label in choices.items() %}
+            <label><input type="radio" name="status_{{ p.id }}" value="{{ key }}" {{ 'checked' if now == key }} {{ 'disabled' if mine_locked or (key == 'wfh' and p.id == g.user.id and g.user.role != HR) }}><span>{{ label }}</span></label>
             {% endfor %}
           </div>
           {% endif %}

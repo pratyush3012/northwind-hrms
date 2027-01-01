@@ -22,6 +22,7 @@
   <section class="card" data-reveal>
     <h2>Submit a resignation</h2>
     <p class="muted small">It goes to your manager. You can withdraw it until they decide.</p>
+    <p class="route-line muted small">{{ my_route() }}</p>
     <form method="post" class="form" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Reason<textarea name="reason" rows="4" maxlength="1000" placeholder="Optional. Only your manager and HR see it."></textarea></label>

@@ -34,7 +34,8 @@ def expenses():
         f = request.files.get("receipt")
         try:
             claims.claim(db, g.user, draft, today(), (f.filename, f.read()) if f and f.filename else None)
-            flash("Claim sent. Your manager will see it in their approvals.", "ok")
+            from . import approvals
+            flash(approvals.sent_line(db, g.user, today(), "Claim"), "ok")
             from . import moments
             moments.moment("sent")
             return redirect(url_for("claims.expenses"))

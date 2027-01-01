@@ -7,6 +7,7 @@
 <div class="grid2 wide-left">
 <section class="card" data-reveal data-tour="fix-form">
   <div class="card-head"><h2>Ask for a fix</h2><small class="muted">Forgot to clock in, or the day shows wrong? Your manager approves it, and the day updates.</small></div>
+  <p class="route-line muted small">{{ my_route() }}</p>
   <form method="post" class="form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Day<input type="date" name="date" value="{{ draft.get('date', '') }}" min="{{ min_date }}" max="{{ today.isoformat() }}" required></label>

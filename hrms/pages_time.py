@@ -95,14 +95,19 @@ def day_edit(eid):
     row = db.execute("SELECT * FROM attendance WHERE employee_id = ? AND date = ?", (eid, day.isoformat())).fetchone()
     log = attendance.day_log(db, g.user, eid, day.isoformat(), day.isoformat())
     blocked = ""
+    off = attendance.off_day(db, emp, day)
     try:
-        attendance.check_working_day(db, emp, day)
+        attendance.check_working_day(db, emp, day, worked_off_day=bool(off))
         if day > today():
             blocked = "That day hasn't happened yet."
     except AppError as e:
         blocked = e.message
-    return render_template("attendance_day.html", emp=emp, day=day, row=row, log=log, blocked=blocked,
-                           statuses=attendance.STATUSES, today=today(), shift=attendance.shift_of(emp))
+    is_wfh = bool(db.execute("SELECT 1 FROM wfh_requests WHERE employee_id = ? AND date = ? AND status = 'approved'",
+                             (eid, day.isoformat())).fetchone())
+    current = "wfh" if (row and row["status"] == "present" and is_wfh) else (row["status"] if row else "present")
+    return render_template("attendance_day.html", emp=emp, day=day, row=row, log=log, blocked=blocked, off=off,
+                           statuses=attendance.STATUSES, choices=attendance.OFF_DAY_CHOICES if off else attendance.CHOICES,
+                           current=current, today=today(), shift=attendance.shift_of(emp))
 
 
 @bp.post("/employees/<int:eid>/shift")
@@ -127,7 +132,8 @@ def fix():
         draft = _form()
         try:
             attendance.regularise_apply(db, g.user, draft, today())
-            flash("Fix request sent. Your manager will see it in their approvals.", "ok")
+            from . import approvals
+            flash(approvals.sent_line(db, g.user, today(), "Fix request"), "ok")
             from . import moments
             moments.moment("sent")
             return redirect(url_for("time.fix"))
@@ -174,10 +180,12 @@ def comp_off():
         try:
             if request.form.get("part") == "use":
                 attendance.comp_off_use(db, g.user, _form(), today())
-                flash("Day off requested. Your manager will see it in their approvals.", "ok")
+                from . import approvals
+                flash(approvals.sent_line(db, g.user, today(), "Day off request"), "ok")
             else:
                 attendance.comp_off_earn(db, g.user, _form(), today())
-                flash("Comp off requested. Once approved you can take a day off within "
+                from . import approvals
+                flash(approvals.sent_line(db, g.user, today(), "Comp off request") + " Once approved you can take a day off within "
                       f"{attendance.COMP_OFF_VALID_DAYS} days.", "ok")
             return redirect(url_for("time.comp_off"))
         except AppError as e:

@@ -51,5 +51,6 @@ def can_mark_attendance(user, employee, is_today: bool) -> bool:
 def can_decide_leave(user, request_owner) -> bool:
     """Approve or reject. Nobody decides their own request."""
     if user["id"] == request_owner["id"]:
-        return False
+        from . import approvals
+        return approvals.auto_allowed(request_owner["id"])   # only the automatic path for someone nobody can approve
     return is_hr(user) or manages(user, request_owner, "approve_requests")

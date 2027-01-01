@@ -71,12 +71,12 @@ def test_employee_leave_flow_with_manager_decisions(app):
     assert "Apply for leave" in html and 'data-picker=' in html
     # across the Good Friday weekend: 2 days
     html = emp.post("/leave/apply", {"leave_type": "casual", "start_date": "2027-03-25", "end_date": "2027-03-29"}, page="/leave")
-    assert "sent for approval" in html
+    assert "Leave request sent" in html and "Manny Manager (your manager)" in html
     # overlap is refused with a clear message, and the form keeps what was typed
     html = emp.post("/leave/apply", {"leave_type": "sick", "start_date": "2027-03-29", "end_date": "2027-03-29"}, page="/leave")
     assert "overlap" in html
     html = emp.post("/leave/apply", {"leave_type": "sick", "start_date": "2027-04-05", "end_date": "2027-04-06"}, page="/leave")
-    assert "sent for approval" in html
+    assert "Leave request sent" in html and "Manny Manager (your manager)" in html
 
     mgr.login("manager@test.local")
     html = mgr.get("/leave/approvals")

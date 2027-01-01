@@ -5,6 +5,7 @@
 <header class="head" data-reveal><div><p class="eyebrow">Policy section 5 · up to {{ per_week }} days a week, with your manager's approval</p><h1>Work from home</h1></div></header>
 <section class="card" data-reveal>
   <div class="card-head"><h2>Request a day</h2><small class="muted">Tap the day you want to work from home.</small></div>
+  <p class="route-line muted small">{{ my_route() }}</p>
   <form method="post" action="{{ url_for('more.wfh_apply') }}" class="picker" novalidate data-picker='{{ picker|tojson }}' data-mode="wfh">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="pk-cal">

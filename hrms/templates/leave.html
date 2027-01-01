@@ -20,6 +20,7 @@
 </section>
 <section class="card" id="apply" data-reveal>
   <div class="card-head"><h2>Apply for leave</h2><small class="muted">Tap a start day, then an end day. It goes to {{ 'your manager' if g.user.manager_id else 'HR' }}.</small></div>
+  <p class="route-line muted small">{{ my_route() }}</p>
   <form method="post" action="{{ url_for('pages.leave_apply') }}" class="picker" novalidate enctype="multipart/form-data" data-picker='{{ picker|tojson }}' data-mode="leave">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="pk-cal">

@@ -61,7 +61,8 @@ def wfh_page():
 def wfh_apply():
     try:
         workplace.wfh_apply(get_db(), g.user, _form(), today())
-        flash("Work from home request sent to your manager.", "celebrate")
+        from . import approvals
+        flash(approvals.sent_line(get_db(), g.user, today(), "Work from home request"), "celebrate")
         from . import moments
         moments.moment("sent")
         return redirect(url_for("more.wfh_page"))
@@ -207,7 +208,8 @@ def resignation():
     if request.method == "POST":
         try:
             workplace.resign(db, g.user, _form(), t)
-            flash("Your resignation was sent to your manager.", "ok")
+            from . import approvals
+            flash(approvals.sent_line(db, g.user, t, "Your resignation was"), "ok")
         except AppError as e:
             flash(e.message, "error")
         return redirect(url_for("more.resignation"))

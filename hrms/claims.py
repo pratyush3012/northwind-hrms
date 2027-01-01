@@ -88,6 +88,8 @@ def claim(conn, user, data: dict, today: date, receipt=None) -> int:
                           over_limit, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')""",
                        (emp["id"], cat, amount, spent.isoformat(), desc[:500], stored, 1 if over else 0))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "claim", cur.lastrowid)
     return cur.lastrowid
 
 

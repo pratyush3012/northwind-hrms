@@ -208,6 +208,9 @@ def apply(conn, user, data: dict, today: date, note_upload=None) -> int:
            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
         (emp["id"], leave_type, start.isoformat(), end.isoformat(), days, half, reason, note))
     conn.commit()
+    if not on_behalf:
+        from . import approvals
+        approvals.settle_if_stuck(conn, emp["id"], "leave", cur.lastrowid)
     return cur.lastrowid
 
 

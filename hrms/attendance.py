@@ -15,6 +15,9 @@ from .leave_rules import holiday_dates, is_weekend
 from .permissions import can_decide_leave, can_mark_attendance, is_hr, manages
 
 STATUSES = {"present": "Present", "absent": "Absent", "half_day": "Half day"}
+# what a person marking attendance can pick; "wfh" is saved as present plus an approved work from home day
+CHOICES = {"present": "Present", "wfh": "WFH", "half_day": "Half day", "absent": "Absent"}
+OFF_DAY_CHOICES = {"present": "Worked", "wfh": "Worked from home", "half_day": "Half day"}
 SHIFTS = {"general": ("General", "09:30", "18:30"),
           "early": ("Early", "07:00", "16:00"),
           "late": ("Late", "13:00", "22:00")}
@@ -97,15 +100,24 @@ def _comp_off_used(conn, emp_id, iso):
                         (emp_id, iso)).fetchone()
 
 
-def check_working_day(conn, emp, day: date) -> None:
-    """Raise if attendance can't exist for this person on this day."""
+def off_day(conn, emp, day: date) -> str:
+    """'Weekend', the holiday's name, or '' on a working day."""
+    if is_weekend(day):
+        return "Weekend"
+    return holiday_dates(conn, emp["id"]).get(day) or ""
+
+
+def check_working_day(conn, emp, day: date, worked_off_day: bool = False) -> None:
+    """Raise if attendance can't exist for this person on this day. worked_off_day lets HR or a manager
+    record that someone worked on a weekend or holiday."""
     if day < date.fromisoformat(emp["join_date"]):
         raise ValidationError(f"{emp['name']} hadn't joined yet on that date.", "date")
-    if is_weekend(day):
-        raise ValidationError("That date is a weekend.", "date")
-    hol = holiday_dates(conn, emp["id"]).get(day)
-    if hol:
-        raise ValidationError(f"That date is a holiday for {emp['name']} ({hol}).", "date")
+    if not worked_off_day:
+        if is_weekend(day):
+            raise ValidationError("That date is a weekend.", "date")
+        hol = holiday_dates(conn, emp["id"]).get(day)
+        if hol:
+            raise ValidationError(f"That date is a holiday for {emp['name']} ({hol}).", "date")
     lv = _approved_leave(conn, emp["id"], day.isoformat())
     if lv:
         raise ValidationError(f"{emp['name']} is on approved {lv['leave_type']} leave that day. Cancel the leave first.", "date")
@@ -154,8 +166,11 @@ def mark(conn, user, employee_id, day_value, status: str, today: date, check_in=
     HR: anyone. Returns True if something changed."""
     emp = employees.get_for(conn, user, employee_id)
     day = parse_date(day_value)
+    wfh = status == "wfh"
+    if wfh:
+        status = "present"
     if status not in STATUSES:
-        raise ValidationError("Status must be present, absent or half day.", "status")
+        raise ValidationError("Status must be present, work from home, half day or absent.", "status")
     if not can_mark_attendance(user, emp, day == today):
         if user["id"] == emp["id"]:
             raise PermissionDenied("You can mark your own attendance for today only. "
@@ -165,7 +180,15 @@ def mark(conn, user, employee_id, day_value, status: str, today: date, check_in=
         raise ValidationError(f"{emp['name']} is deactivated, so attendance can't be marked.")
     if day > today:
         raise ValidationError("Attendance can't be marked for a future date.", "date")
-    check_working_day(conn, emp, day)
+    by_other = user["id"] != emp["id"]
+    off = off_day(conn, emp, day)
+    if off and not by_other and not is_hr(user):
+        raise ValidationError("Today is a day off. If you worked, ask for a comp off instead.", "date")
+    if off and status == "absent":
+        raise ValidationError(f"{day.strftime('%d %b')} is a day off ({off}), so nobody is absent. Pick who worked.", "status")
+    if wfh and not by_other:
+        raise ValidationError("To work from home, send a work from home request.", "status")
+    check_working_day(conn, emp, day, worked_off_day=bool(off))
     check_in, check_out = parse_time(check_in, "check_in"), parse_time(check_out, "check_out")
     _check_times(status, check_in, check_out)
     reason = (reason or "").strip()[:300]
@@ -178,9 +201,56 @@ def mark(conn, user, employee_id, day_value, status: str, today: date, check_in=
     old = _row(conn, emp["id"], day.isoformat())
     if old and check_in is None and check_out is None and old["status"] == status:
         check_in, check_out = old["check_in"], old["check_out"]   # bulk save of the same status keeps the times
+    if off and not reason:
+        reason = f"Worked on a day off ({off})"
+    if wfh and not reason:
+        reason = "Worked from home"
     changed = write(conn, emp["id"], day.isoformat(), status, check_in, check_out, user["id"], source, reason)
+    if wfh:
+        changed = _record_wfh(conn, emp["id"], day, user["id"], status == "half_day") or changed
+    elif by_other:
+        conn.execute("""UPDATE wfh_requests SET status = 'cancelled', decided_by = ?, decided_at = datetime('now')
+                        WHERE employee_id = ? AND date = ? AND status IN ('pending', 'approved') AND reason = 'Marked by HR or manager'""",
+                     (user["id"], emp["id"], day.isoformat()))
+    if off and by_other:
+        _credit_comp_off(conn, emp["id"], day, user["id"], off)
     conn.commit()
     return changed
+
+
+def _record_wfh(conn, emp_id, day: date, by, half=False):
+    """HR or a manager says someone worked from home: keep an approved work from home day for the record."""
+    iso = day.isoformat()
+    row = conn.execute("SELECT id, status FROM wfh_requests WHERE employee_id = ? AND date = ? AND status IN ('pending', 'approved')",
+                       (emp_id, iso)).fetchone()
+    if row and row["status"] == "approved":
+        return False
+    if row:
+        conn.execute("UPDATE wfh_requests SET status = 'approved', decided_by = ?, decided_at = datetime('now') WHERE id = ?",
+                     (by, row["id"]))
+        return True
+    conn.execute("""INSERT INTO wfh_requests (employee_id, date, reason, status, decided_by, decided_at)
+                    VALUES (?, ?, 'Marked by HR or manager', 'approved', ?, datetime('now'))""", (emp_id, iso, by))
+    return True
+
+
+def _credit_comp_off(conn, emp_id, day: date, by, off: str):
+    """Working on a weekend or holiday, recorded by HR or a manager, earns a comp off straight away."""
+    iso = day.isoformat()
+    row = conn.execute("SELECT id, status FROM comp_offs WHERE employee_id = ? AND worked_date = ? AND status IN ('pending', 'approved')",
+                       (emp_id, iso)).fetchone()
+    if row and row["status"] == "approved":
+        return
+    if row:
+        conn.execute("UPDATE comp_offs SET status = 'approved', decided_by = ?, decided_at = datetime('now') WHERE id = ?", (by, row["id"]))
+        return
+    conn.execute("""INSERT INTO comp_offs (employee_id, worked_date, reason, status, decided_by, decided_at)
+                    VALUES (?, ?, ?, 'approved', ?, datetime('now'))""", (emp_id, iso, f"Worked on {off}, marked by HR or manager", by))
+
+
+def wfh_days(conn, emp_id, first: str, last: str) -> set:
+    return {r["date"] for r in conn.execute("""SELECT date FROM wfh_requests WHERE employee_id = ? AND status = 'approved'
+                                               AND date BETWEEN ? AND ?""", (emp_id, first, last))}
 
 
 def clear(conn, user, employee_id, day_value, today: date, reason: str) -> None:
@@ -295,12 +365,12 @@ def regularise_apply(conn, user, data: dict, today: date) -> int:
     if len(reason) < 5:
         raise ValidationError("Write a line on what happened, so your manager can approve it.", "reason")
     iso = day.isoformat()
-    if conn.execute("SELECT 1 FROM regularisations WHERE employee_id = ? AND date = ? AND status = 'pending'",
+    if conn.execute("SELECT 1 FROM regularisations WHERE employee_id = ? AND date = ? AND request_status = 'pending'",
                     (emp["id"], iso)).fetchone():
         raise ValidationError("You already have a pending fix for that day.", "date")
     month_start = day.replace(day=1).isoformat()
     month_end = day.replace(day=calendar.monthrange(day.year, day.month)[1]).isoformat()
-    used = conn.execute("""SELECT COUNT(*) FROM regularisations WHERE employee_id = ? AND status IN ('pending', 'approved')
+    used = conn.execute("""SELECT COUNT(*) FROM regularisations WHERE employee_id = ? AND request_status IN ('pending', 'approved')
                            AND date BETWEEN ? AND ?""", (emp["id"], month_start, month_end)).fetchone()[0]
     if used >= REGULARISE_PER_MONTH:
         raise ValidationError(f"You've used all {REGULARISE_PER_MONTH} fixes for {calendar.month_name[day.month]}. Talk to HR.", "date")
@@ -311,6 +381,8 @@ def regularise_apply(conn, user, data: dict, today: date) -> int:
                           request_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')""",
                        (emp["id"], iso, status, check_in, check_out, kind, reason[:500]))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "fix", cur.lastrowid)
     return cur.lastrowid
 
 
@@ -393,6 +465,8 @@ def comp_off_earn(conn, user, data: dict, today: date) -> int:
     cur = conn.execute("INSERT INTO comp_offs (employee_id, worked_date, reason, status) VALUES (?, ?, ?, 'pending')",
                        (emp["id"], day.isoformat(), reason[:500]))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "comp_off", cur.lastrowid, "earn")
     return cur.lastrowid
 
 
@@ -415,6 +489,8 @@ def comp_off_use(conn, user, data: dict, today: date) -> None:
     conn.execute("UPDATE comp_offs SET use_date = ?, use_status = 'pending', use_decided_by = NULL, use_decided_at = NULL WHERE id = ?",
                  (day.isoformat(), credit["id"]))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "comp_off", credit["id"], "use")
 
 
 def comp_off_available(conn, emp_id, on: date | None = None) -> list:
@@ -523,6 +599,7 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
         "SELECT date FROM regularisations WHERE employee_id = ? AND request_status = 'pending' AND date BETWEEN ? AND ?",
         (emp["id"], first.isoformat(), last.isoformat()))}
     join = date.fromisoformat(emp["join_date"])
+    wfh = wfh_days(conn, emp["id"], first.isoformat(), last.isoformat())
     days = []
     counts = {"present": 0, "half_day": 0, "absent": 0, "leave": 0, "unmarked": 0, "comp_off": 0, "late": 0,
               "hours": 0.0, "overtime": 0.0}
@@ -532,6 +609,11 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
         kind, label, extra = None, "", {}
         if day < join:
             kind, label = "before_join", "Not joined"
+        elif (is_weekend(day) or day in holidays) and iso in marks:
+            m = marks[iso]
+            kind, label = m["status"], ("Worked from home" if iso in wfh else "Worked") + f" ({'weekend' if is_weekend(day) else holidays[day]})"
+            counts[m["status"]] += 1
+            extra = {"check_in": m["check_in"], "check_out": m["check_out"], "source": m["source"], "off_day": True}
         elif is_weekend(day):
             kind, label = "weekend", "Weekend"
         elif day in holidays:
@@ -546,7 +628,7 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
                 counts["comp_off"] += 1
             elif iso in marks:
                 m = marks[iso]
-                kind, label = m["status"], STATUSES[m["status"]]
+                kind, label = m["status"], STATUSES[m["status"]] + (" (WFH)" if iso in wfh else "")
                 counts[m["status"]] += 1
                 facts = day_facts(emp, m["check_in"], m["check_out"])
                 extra = {"check_in": m["check_in"], "check_out": m["check_out"], "late": facts["late"],

@@ -67,6 +67,8 @@ def wfh_apply(conn, user, data: dict, today: date) -> int:
     cur = conn.execute("INSERT INTO wfh_requests (employee_id, date, reason, status, half) VALUES (?, ?, ?, 'pending', ?)",
                        (emp["id"], iso, reason, half))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "wfh", cur.lastrowid)
     return cur.lastrowid
 
 
@@ -224,6 +226,8 @@ def resign(conn, user, data: dict, today: date) -> int:
     c = conn.execute("""INSERT INTO resignations (employee_id, reason, submitted_on, notice_days, last_working_day, status)
                         VALUES (?, ?, ?, ?, ?, 'pending')""", (emp["id"], reason, today.isoformat(), days, lwd.isoformat()))
     conn.commit()
+    from . import approvals
+    approvals.settle_if_stuck(conn, emp["id"], "resignation", c.lastrowid)
     return c.lastrowid
 
 

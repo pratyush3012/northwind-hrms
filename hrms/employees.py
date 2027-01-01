@@ -235,6 +235,15 @@ def deactivate(conn, user, employee_id: int) -> int:
         """UPDATE leave_requests SET status = 'cancelled', decided_by = ?, decided_at = datetime('now'),
            decision_note = 'Cancelled because the employee was deactivated'
            WHERE employee_id = ? AND status = 'pending'""", (user["id"], emp["id"]))
+    note = "Cancelled because the employee was deactivated"
+    conn.execute("UPDATE wfh_requests SET status = 'cancelled', decided_by = ?, decided_at = datetime('now') "
+                 "WHERE employee_id = ? AND status = 'pending'", (user["id"], emp["id"]))
+    conn.execute("UPDATE regularisations SET request_status = 'cancelled', decided_by = ?, decided_at = datetime('now'), "
+                 "decision_note = ? WHERE employee_id = ? AND request_status = 'pending'", (user["id"], note, emp["id"]))
+    conn.execute("UPDATE comp_offs SET status = 'cancelled' WHERE employee_id = ? AND status = 'pending'", (emp["id"],))
+    conn.execute("UPDATE comp_offs SET use_status = 'cancelled' WHERE employee_id = ? AND use_status = 'pending'", (emp["id"],))
+    conn.execute("UPDATE expense_claims SET status = 'cancelled', note = ? WHERE employee_id = ? AND status = 'pending'",
+                 (note, emp["id"]))
     conn.execute("UPDATE employees SET is_active = 0, deactivated_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
                  (emp["id"],))
     conn.commit()

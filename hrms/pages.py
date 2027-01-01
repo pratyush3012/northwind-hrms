@@ -122,9 +122,16 @@ def register_filters(app):
         except Exception:  # noqa: BLE001
             sea = {"key": "winter", "name": "Winter"}
         return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts, "can": perms, "moment": play,
-                "buddy_season": sea,
+                "buddy_season": sea, "my_route": _my_route,
                 "hrms_tz": os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"),
                 "today_nice": t.strftime("%A, %d %B %Y")}
+
+    def _my_route():
+        from . import approvals
+        if g.get("user") is None:
+            return ""
+        db = get_db()
+        return approvals.route(db, db.execute("SELECT * FROM employees WHERE id = ?", (g.user["id"],)).fetchone(), today())["text"]
 
     @app.errorhandler(PermissionDenied)
     def _denied(e):
@@ -349,8 +356,9 @@ def attendance_today():
         "SELECT employee_id, action, name, reason FROM holiday_overrides WHERE date = ? AND removed_at IS NULL", (day_d.isoformat(),))}
     hol_work = {k for k, v in ov.items() if v["action"] == "work"}
     personal_off = {k: v["name"] for k, v in ov.items() if v["action"] == "off"}
-    if hol and hol_work:
-        people = [p for p in people if p["id"] in hol_work]
+    off = "Weekend" if is_weekend(day_d) else (hol or "")
+    wfh_today = {r["employee_id"] for r in db.execute(
+        "SELECT employee_id FROM wfh_requests WHERE date = ? AND status = 'approved'", (day_d.isoformat(),))}
     times = {r["employee_id"]: r for r in db.execute(
         "SELECT employee_id, check_in, check_out FROM attendance WHERE date = ?", (day_d.isoformat(),))}
     return render_template("attendance.html", people=people, marks=marks, leave_today=leave_today,
@@ -358,7 +366,8 @@ def attendance_today():
                            hol_work=hol_work, personal_off=personal_off,
                            late={p["id"] for p in people if p["id"] in times and times[p["id"]]["check_in"]
                                  and attendance.day_facts(p, times[p["id"]]["check_in"], None)["late"]},
-                           statuses=attendance.STATUSES, card=attendance.today_card(db, g.user, t),
+                           statuses=attendance.STATUSES, card=attendance.today_card(db, g.user, t), off=off,
+                           choices=attendance.OFF_DAY_CHOICES if off else attendance.CHOICES, wfh_today=wfh_today,
                            comp_left=len(attendance.comp_off_available(db, g.user["id"], t)))
 
 
@@ -468,7 +477,10 @@ def leave_apply():
         f = request.files.get("doctor_note")
         rid = leave.apply(get_db(), g.user, form_data(), today(), (f.filename, f.read()) if f and f.filename else None)
         r = leave.get_request(get_db(), rid)
-        msg = "Leave request sent for approval. The days are held from your balance until it's decided."
+        from . import approvals
+        msg = approvals.sent_line(get_db(), g.user, today(), "Leave request")
+        if r["status"] == "pending":
+            msg += " The days are held from your balance until it's decided."
         if leave.needs_note(r) and not r["doctor_note"]:
             msg += " Sick leave over 2 days needs a doctor's note: add it from My requests."
         flash(msg, "celebrate")

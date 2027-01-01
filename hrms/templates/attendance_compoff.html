@@ -7,6 +7,7 @@
 <div class="grid2">
 <section class="card" data-reveal>
   <div class="card-head"><h2>1. Ask for a comp off</h2><small class="muted">For a weekend or holiday you worked, in the last {{ days_back }} days</small></div>
+  <p class="route-line muted small">{{ my_route() }}</p>
   <form method="post" class="form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="part" value="earn">
     <label>Day you worked<input type="date" name="date" max="{{ today.isoformat() }}" required></label>

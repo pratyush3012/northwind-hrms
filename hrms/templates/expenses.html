@@ -34,6 +34,7 @@
 <div class="grid2 wide-left">
 <section class="card" data-reveal data-tour="claim-form">
   <div class="card-head"><h2>New claim</h2><small class="muted">Your manager approves it, and HR pays it back with your salary</small></div>
+  <p class="route-line muted small">{{ my_route() }}</p>
   <form method="post" class="form" enctype="multipart/form-data" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row2">
