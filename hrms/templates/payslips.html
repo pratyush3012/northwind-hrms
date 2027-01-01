@@ -31,7 +31,8 @@
     <div class="slip-cols">
       <table class="slip-t"><thead><tr><th>Earnings</th><th class="right">Amount</th></tr></thead><tbody>
         {% for k, v in slip.earnings %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}
-        <tr class="tot"><td>Gross</td><td class="right">{{ slip.gross|inr }}</td></tr></tbody></table>
+        <tr class="tot"><td>Gross</td><td class="right">{{ slip.gross|inr }}</td></tr>
+        {% if slip.reimbursed %}<tr><td>Expense claims paid back (not taxed)</td><td class="right">{{ slip.reimbursed|inr }}</td></tr>{% endif %}</tbody></table>
       <table class="slip-t"><thead><tr><th>Deductions</th><th class="right">Amount</th></tr></thead><tbody>
         {% for k, v in slip.deductions %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}
         <tr class="tot"><td>Total</td><td class="right">{{ slip.total_deductions|inr }}</td></tr></tbody></table>

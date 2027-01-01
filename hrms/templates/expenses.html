@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Expense claims{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Money you spent for work · claim within {{ days_back }} days, receipt over ₹{{ receipt_above }}</p><h1>Expense claims</h1></div></header>
+{% if can.approve_requests %}
+<nav class="tabs sub-tabs" data-reveal><a href="?tab=mine" class="{{ 'on' if tab == 'mine' }}">My claims</a><a href="?tab=team&status=pending" class="{{ 'on' if tab == 'team' }}">{{ 'Everyone' if g.user.role == HR else 'My team' }}</a></nav>
+{% endif %}
+{% if tab == 'team' %}
+<nav class="tabs sub-tabs" data-reveal>{% for s in ('pending', 'approved', 'paid', 'rejected', '') %}<a href="?tab=team&status={{ s }}" class="{{ 'on' if status == s }}">{{ (s or 'all')|capitalize }}</a>{% endfor %}</nav>
+<section class="card flush" data-reveal>
+  {% if team %}
+  <table class="table stack">
+    <thead><tr><th>Employee</th><th>What</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in team %}
+    <tr><td><a href="{{ url_for('pages.employee_detail', eid=c.employee_id) }}">{{ c.employee_name }}</a><small class="muted block">{{ c.spent_on|nice_date }}</small></td>
+      <td>{{ c.category }}<small class="muted block">{{ c.description }}</small>{% if c.receipt %}<a class="small" href="{{ url_for('claims.receipt', cid=c.id) }}" target="_blank" rel="noopener">Receipt</a>{% endif %}</td>
+      <td><b>{{ c.amount|inr }}</b>{% if c.over_limit %}<small class="tag late block-tag">Above limit, HR decides</small>{% endif %}</td>
+      <td><span class="status s-{{ 'approved' if c.status == 'paid' else c.status }}">{{ c.status|capitalize }}</span>{% if c.decided_by_name %}<small class="muted block">by {{ c.decided_by_name }}{% if c.note %}: {{ c.note }}{% endif %}</small>{% endif %}</td>
+      <td class="right row-actions">
+        {% if c.status == 'pending' and (g.user.role == HR or not c.over_limit) %}
+        <form method="post" action="{{ url_for('claims.expense_action', cid=c.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
+        <form method="post" action="{{ url_for('claims.expense_action', cid=c.id, action='reject') }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="note" class="note-in" placeholder="Why not?" maxlength="300" required><button class="btn small ghost">Reject</button></form>
+        {% elif c.status == 'approved' and g.user.role == HR %}
+        <form method="post" action="{{ url_for('claims.expense_action', cid=c.id, action='paid') }}" data-confirm="{{ c.amount|inr }} goes on {{ c.employee_name }}'s payslip for this month." data-confirm-title="Mark as paid?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Mark paid</button></form>
+        {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('wallet') }}No claims here.</div>{% endif %}
+</section>
+{% else %}
+<div class="grid2 wide-left">
+<section class="card" data-reveal data-tour="claim-form">
+  <div class="card-head"><h2>New claim</h2><small class="muted">Your manager approves it, and HR pays it back with your salary</small></div>
+  <form method="post" class="form" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row2">
+      <label>Category<select name="category">{% for c, lim in cats.items() %}<option value="{{ c }}" {{ 'selected' if draft.get('category') == c }}>{{ c }} (up to {{ lim|inr }})</option>{% endfor %}</select></label>
+      <label>Amount in ₹<input type="number" name="amount" min="1" step="1" inputmode="numeric" value="{{ draft.get('amount', '') }}" required></label>
+    </div>
+    <label>Date you spent it<input type="date" name="spent_on" max="{{ today.isoformat() }}" value="{{ draft.get('spent_on', '') }}" required></label>
+    <label>What it was for<textarea name="description" rows="2" maxlength="500" required placeholder="For example: cab to the client office in Whitefield">{{ draft.get('description', '') }}</textarea></label>
+    <label>Receipt <small>PDF, JPG or PNG, up to 2 MB. Needed over ₹{{ receipt_above }}.</small><input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png"></label>
+    <button class="btn primary wide">Send claim</button>
+  </form>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Limits</h2><small class="muted">Above these, HR decides instead of your manager</small></div>
+  <ul class="limit-list">{% for c, lim in cats.items() %}<li><span>{{ c }}</span><b>{{ lim|inr }}</b></li>{% endfor %}</ul>
+</section>
+</div>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>My claims</h2></div>
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr><th>Date</th><th>What</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+    <tr><td>{{ c.spent_on|nice_date }}</td>
+      <td>{{ c.category }}<small class="muted block">{{ c.description }}</small></td>
+      <td><b>{{ c.amount|inr }}</b></td>
+      <td><span class="status s-{{ 'approved' if c.status == 'paid' else c.status }}">{{ 'Paid back' if c.status == 'paid' else c.status|capitalize }}</span>{% if c.note %}<small class="muted block">{{ c.note }}</small>{% endif %}{% if c.paid_on %}<small class="muted block">on {{ c.paid_on|nice_date }}</small>{% endif %}</td>
+      <td class="right">{% if c.status == 'pending' %}<form method="post" action="{{ url_for('claims.expense_action', cid=c.id, action='cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('wallet') }}No claims yet.</div>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -372,3 +372,57 @@ def load_optional_holidays(conn, years) -> str:
     conn.commit()
     return json.dumps({"notes": [f"{n} optional holidays"]})
 
+
+def load_assets_and_claims(conn) -> str:
+    """Made up company kit (a laptop and an ID card for everyone, some monitors and spares) and a
+    few expense claims in different states, relative to today."""
+    from datetime import timedelta
+
+    from .config import today
+
+    t = today()
+    people = conn.execute("SELECT id, name, join_date, manager_id FROM employees WHERE is_active = 1 ORDER BY id").fetchall()
+    models = ["Dell Latitude 5440", "Lenovo ThinkPad T14", "MacBook Air M3", "HP EliteBook 840"]
+    n = {"LAP": 0, "IDC": 0, "MON": 0, "PHN": 0}
+
+    def add(prefix, kind, name, status, who=None, since=None):
+        n[prefix] += 1
+        tag = f"NW-{prefix}-{n[prefix]:03d}"
+        cur = conn.execute("""INSERT INTO assets (tag, kind, name, serial, status, assigned_to, assigned_on)
+                              VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                           (tag, kind, name, f"SN{4100 + n[prefix] * 7}{prefix[0]}", status, who, since))
+        conn.execute("INSERT INTO asset_events (asset_id, action, employee_id, note) VALUES (?, ?, ?, ?)",
+                     (cur.lastrowid, "assigned" if who else "added", who, "From the first stock count"))
+
+    for i, p in enumerate(people):
+        if p["join_date"] > t.isoformat():
+            continue
+        add("LAP", "Laptop", models[i % 4], "assigned", p["id"], p["join_date"])
+        add("IDC", "ID card", "Office access card", "assigned", p["id"], p["join_date"])
+        if i % 3 == 0:
+            add("MON", "Monitor", "Dell 24 inch P2423", "assigned", p["id"], p["join_date"])
+    for _ in range(3):
+        add("LAP", "Laptop", models[0], "in_stock")
+    add("LAP", "Laptop", models[1], "repair")
+    add("MON", "Monitor", "Dell 24 inch P2423", "in_stock")
+    add("PHN", "Phone", "Samsung Galaxy A55 (sales demo)", "in_stock")
+    # expense claims from people who have a manager
+    rows = [p for p in people if p["manager_id"] and p["join_date"] <= t.isoformat()]
+    samples = [("Travel", 1840, 6, "Cab to the client office and back", "pending"),
+               ("Food while travelling", 620, 9, "Lunch during the Pune client visit", "pending"),
+               ("Client meeting", 7400, 4, "Dinner with the Kestrel Payments team", "pending"),
+               ("Internet and phone", 999, 20, "Home broadband for December", "approved"),
+               ("Training and books", 2350, 25, "Designing Data Intensive Applications", "paid"),
+               ("Office supplies", 450, 12, "Notebook and pens for the workshop", "rejected")]
+    for (cat, amt, ago, desc, status), p in zip(samples, rows[1::5]):
+        limits = {"Travel": 10000, "Food while travelling": 1500, "Client meeting": 5000, "Internet and phone": 1000,
+                  "Training and books": 5000, "Office supplies": 3000}
+        conn.execute("""INSERT INTO expense_claims (employee_id, category, amount, spent_on, description, over_limit, status,
+                        decided_by, decided_at, note, paid_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                     (p["id"], cat, amt, (t - timedelta(days=ago)).isoformat(), desc, 1 if amt > limits[cat] else 0, status,
+                      p["manager_id"] if status != "pending" else None,
+                      (t - timedelta(days=ago - 2)).isoformat() if status != "pending" else None,
+                      "Receipt is for a personal purchase" if status == "rejected" else None,
+                      (t - timedelta(days=ago - 5)).isoformat() if status == "paid" else None))
+    conn.commit()
+    return json.dumps({"notes": [f"{sum(n.values())} assets and {len(samples)} expense claims"]})

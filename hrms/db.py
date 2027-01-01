@@ -275,6 +275,46 @@ CREATE TABLE IF NOT EXISTS permission_log (
     at        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS expense_claims (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    category    TEXT NOT NULL,
+    amount      INTEGER NOT NULL,
+    spent_on    TEXT NOT NULL,
+    description TEXT,
+    receipt     TEXT,
+    over_limit  INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'paid', 'cancelled')),
+    decided_by  INTEGER REFERENCES employees(id),
+    decided_at  TEXT,
+    note        TEXT,
+    paid_by     INTEGER REFERENCES employees(id),
+    paid_on     TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS assets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    tag         TEXT NOT NULL UNIQUE,
+    kind        TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    serial      TEXT,
+    status      TEXT NOT NULL CHECK (status IN ('in_stock', 'assigned', 'repair', 'retired')),
+    assigned_to INTEGER REFERENCES employees(id),
+    assigned_on TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS asset_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id    INTEGER NOT NULL REFERENCES assets(id),
+    action      TEXT NOT NULL,
+    employee_id INTEGER REFERENCES employees(id),
+    done_by     INTEGER REFERENCES employees(id),
+    note        TEXT,
+    at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);
@@ -323,6 +363,13 @@ def init_database(app) -> None:
 
             note = load_optional_holidays(conn, (_today().year, _today().year + 1))
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_optional', ?)", (note,))
+            conn.commit()
+        kit = conn.execute("SELECT value FROM meta WHERE key = 'seeded_kit'").fetchone()
+        if not kit and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .seed import load_assets_and_claims
+
+            note = load_assets_and_claims(conn)
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_kit', ?)", (note,))
             conn.commit()
         activity = conn.execute("SELECT value FROM meta WHERE key = 'seeded_activity'").fetchone()
         if not activity and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":

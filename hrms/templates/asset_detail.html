@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ a.tag }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('claims.assets') }}">Assets</a> · {{ a.kind }}</p><h1>{{ a.tag }}</h1></div></header>
+<div class="grid2">
+<section class="card" data-reveal>
+  <dl class="facts">
+    <div><dt>Item</dt><dd>{{ a.name }}</dd></div>
+    <div><dt>Serial</dt><dd>{{ a.serial or '-' }}</dd></div>
+    <div><dt>Status</dt><dd><span class="status as-{{ a.status }}">{{ states[a.status] }}</span></dd></div>
+    <div><dt>With</dt><dd>{% if a.assigned_name %}<a href="{{ url_for('pages.employee_detail', eid=a.assigned_to) }}">{{ a.assigned_name }}</a> since {{ a.assigned_on|nice_date }}{% else %}-{% endif %}</dd></div>
+  </dl>
+  {% if a.status == 'in_stock' %}
+  <form method="post" action="{{ url_for('claims.asset_action', aid=a.id, action='assign') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Give it to<select name="employee_id">{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+    <label>Note<input name="note" maxlength="300" placeholder="Optional, for example: with charger and bag"></label>
+    <button class="btn primary">Give out</button>
+  </form>
+  {% endif %}
+  {% if a.status != 'retired' %}
+  <form method="post" action="{{ url_for('claims.asset_action', aid=a.id, action='back') }}" class="form clear-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ 'Take it back to' if a.status == 'assigned' else 'Move it to' }}<select name="condition">
+      {% for k, lbl in (('in_stock', 'Stock, working'), ('repair', 'Repair'), ('retired', 'Retired, beyond repair')) if k != a.status %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></label>
+    <label>Condition or note<input name="note" maxlength="300" placeholder="For example: screen scratched, works fine"></label>
+    <button class="btn ghost">Save</button>
+  </form>
+  {% endif %}
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>History</h2></div>
+  <ul class="timeline pad">
+    {% for v in events %}<li><b>{{ {'added': 'Added to stock', 'assigned': 'Given to ' ~ (v.employee_name or ''), 'returned': 'Returned by ' ~ (v.employee_name or ''), 'sent_to_repair': 'Sent to repair', 'retired': 'Retired', 'back_in_stock': 'Back in stock'}.get(v.action, v.action) }}</b>
+      <small class="muted block">{{ v.at[:10] }}{% if v.done_by_name %} · {{ v.done_by_name }}{% endif %}{% if v.note %} · {{ v.note }}{% endif %}</small></li>{% endfor %}
+  </ul>
+</section>
+</div>
+{% endblock %}

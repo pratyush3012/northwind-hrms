@@ -71,6 +71,13 @@
   </section>
 </div>
 
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Company assets</h2>{% if g.user.role == HR %}<a href="{{ url_for('claims.assets') }}">All assets</a>{% endif %}</div>
+  {% if kit %}
+  <ul class="kit">{% for a in kit %}<li>{% if g.user.role == HR %}<a href="{{ url_for('claims.asset_detail', aid=a.id) }}"><b>{{ a.tag }}</b></a>{% else %}<b>{{ a.tag }}</b>{% endif %} {{ a.name }} <small class="muted">since {{ a.assigned_on|nice_date }}</small></li>{% endfor %}</ul>
+  {% else %}<p class="muted">Nothing assigned.</p>{% endif %}
+</section>
+
 <section class="card" id="leave-bucket" data-reveal>
   <div class="card-head"><h2>All leave types</h2><small class="muted">{{ today.year }}</small></div>
   <div class="table-scroll">

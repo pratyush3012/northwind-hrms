@@ -92,6 +92,8 @@ def register_filters(app):
                     f"WHERE r.status = 'pending' AND r.employee_id != ? {f}", [u["id"]] + fa).fetchone()[0]
                 counts["approvals"] = q("leave_requests") + q("wfh_requests") + q("resignations")
                 counts["approvals"] += sum(attendance.pending_counts(db, u).values())
+                from . import claims as _claims
+                counts["approvals"] += _claims.pending_count(db, u)
             if is_hr(u):
                 counts["tickets"] = db.execute("SELECT COUNT(*) FROM tickets WHERE status = 'open'").fetchone()[0]
             else:
@@ -232,6 +234,7 @@ def employee_detail(eid):
                            can_decide=can_decide_leave(g.user, emp), today=t, team=workplace.team_of(db, emp),
                            resignation=workplace.resignation_current(db, emp["id"]),
                            cards=leave.type_cards(db, g.user, eid, t),
+                           kit=__import__("hrms.claims", fromlist=["x"]).assets_of(db, g.user, eid),
                            adj_log=leave.adjustment_log(db, g.user, eid) if is_hr(g.user) else [],
                            adj_types=[(k, v) for k, v in LEAVE_LABELS.items() if k != "lop"])
 
@@ -498,7 +501,7 @@ def approvals():
     counts = {"leave": len(leave.list_for(db, g.user, "team", "pending")),
               "wfh": len(workplace.wfh_list(db, g.user, "team", "pending")),
               "resignation": sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending"),
-              **attendance.pending_counts(db, g.user)}
+              **attendance.pending_counts(db, g.user), "expense": __import__("hrms.claims", fromlist=["x"]).pending_count(db, g.user)}
     return render_template("approvals.html", rows=rows, wfh=wfh, res=res, regs=regs, cos=cos, status=status,
                            kind=kind, counts=counts)
 

@@ -84,6 +84,8 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
     lop = round(per_day * lop_days)
     joining_adj = round(gross * (1 - prorate))
     earned = gross - joining_adj - lop
+    from .claims import paid_in_month
+    reimbursed = paid_in_month(conn, emp["id"], year, month)
     pf = min(PF_CAP, round(basic * PF_RATE * prorate))
     pt = PROFESSIONAL_TAX if earned > 0 else 0
     tds = round(annual_tax(emp["annual_ctc"]) / 12 * prorate)
@@ -100,7 +102,8 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
         "year": year, "month": month, "month_name": calendar.month_name[month],
         "working_days": len(work), "paid_days": round(len(worked_span) - lop_days, 1), "lop_days": lop_days,
         "earnings": [("Basic", basic), ("House rent allowance", hra), ("Special allowance", special)],
-        "gross": gross, "deductions": deductions, "total_deductions": total_ded, "net": gross - total_ded,
+        "gross": gross, "deductions": deductions, "total_deductions": total_ded, "net": gross - total_ded + reimbursed,
+        "reimbursed": reimbursed,
         "annual_ctc": emp["annual_ctc"],
     }
 

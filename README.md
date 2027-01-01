@@ -270,6 +270,18 @@ Indian companies have them, and HR asked for them:
 - **Optional holidays** are working days for everyone who doesn't book them.
 - **Loss of pay and sabbatical** days in a month are added to absences on the payslip.
 
+## Expenses and assets
+
+- **Expense claims.** Categories with a limit each (Travel ₹10,000, Food while travelling ₹1,500,
+  Client meeting ₹5,000, Internet and phone ₹1,000, Training and books ₹5,000, Office supplies
+  ₹3,000, Other ₹2,000). Claim within 60 days; a receipt is needed over ₹500. The manager (or
+  anyone with approval access over the person) approves; above the limit, HR decides. HR marks it
+  paid, and it shows on that month's payslip as a reimbursement, not taxed.
+- **Assets.** HR keeps the list (laptops, monitors, phones, ID cards and more), each with a tag like
+  NW-LAP-012. HR gives an item to someone, takes it back to stock, sends it to repair or retires it
+  (with a reason). Every move is in the item's history. Everyone sees what they have; a profile
+  shows the person's items.
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

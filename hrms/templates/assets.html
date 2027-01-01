@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Assets{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Company laptops, phones, cards and the rest' if hr else 'Company things you have' }}</p><h1>{{ 'Assets' if hr else 'My assets' }}</h1></div>
+{% if hr %}<form method="get" class="inline-form"><input type="search" name="q" value="{{ q }}" placeholder="Tag, model, serial or person"><button class="btn">Search</button></form>{% endif %}</header>
+{% if hr %}
+<section class="stats small" data-reveal>
+  {% for k, lbl in states.items() %}<a class="stat" href="?status={{ k }}"><span class="eyebrow">{{ lbl }}</span><b data-count="{{ counts[k] }}">{{ counts[k] }}</b></a>{% endfor %}
+</section>
+<nav class="tabs sub-tabs" data-reveal><a href="?" class="{{ 'on' if not kind and not status }}">All</a>{% for k in kinds %}<a href="?kind={{ k }}" class="{{ 'on' if kind == k }}">{{ k }}</a>{% endfor %}</nav>
+<div class="grid2 wide-left">
+<section class="card flush" data-reveal>
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr><th>Tag</th><th>Item</th><th>Status</th><th>With</th></tr></thead>
+    <tbody>
+    {% for a in rows %}
+    <tr><td><a href="{{ url_for('claims.asset_detail', aid=a.id) }}"><b class="nowrap">{{ a.tag }}</b></a></td>
+      <td>{{ a.name }}<small class="muted block">{{ a.kind }}{% if a.serial %} · {{ a.serial }}{% endif %}</small></td>
+      <td><span class="status as-{{ a.status }}">{{ states[a.status] }}</span></td>
+      <td>{% if a.assigned_name %}<a href="{{ url_for('pages.employee_detail', eid=a.assigned_to) }}">{{ a.assigned_name }}</a><small class="muted block">since {{ a.assigned_on|nice_date }}</small>{% else %}<span class="muted">-</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('laptop') }}Nothing matches.</div>{% endif %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Add to stock</h2></div>
+  <form method="post" action="{{ url_for('claims.asset_add') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Kind<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+    <label>Model or name<input name="name" maxlength="80" required placeholder="Dell Latitude 5440"></label>
+    <label>Serial number<input name="serial" maxlength="60" placeholder="Optional"></label>
+    <button class="btn primary wide">Add</button>
+  </form>
+  <p class="muted small">It gets a tag like NW-LAP-012. Open it to give it to someone.</p>
+</section>
+</div>
+{% else %}
+<section class="card flush" data-reveal>
+  {% if mine %}
+  <table class="table stack">
+    <thead><tr><th>Tag</th><th>Item</th><th>Since</th></tr></thead>
+    <tbody>{% for a in mine %}<tr><td><b>{{ a.tag }}</b></td><td>{{ a.name }}<small class="muted block">{{ a.kind }}{% if a.serial %} · {{ a.serial }}{% endif %}</small></td><td>{{ a.assigned_on|nice_date }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('laptop') }}Nothing is assigned to you.</div>{% endif %}
+</section>
+<p class="muted small" data-reveal>Something broken or missing? Raise a <a href="{{ url_for('more.helpdesk') }}">helpdesk ticket</a> under IT or equipment. You hand everything back to HR on your last day.</p>
+{% endif %}
+{% endblock %}

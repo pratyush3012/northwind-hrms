@@ -32,6 +32,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from .pages_more import bp as more_bp
     from .pages_hiring import bp as hiring_bp
     from .pages_time import bp as time_bp
+    from .pages_claims import bp as claims_bp
 
     app.before_request(load_user)
     app.register_blueprint(auth_bp)
@@ -39,6 +40,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(more_bp)
     app.register_blueprint(hiring_bp)
     app.register_blueprint(time_bp)
+    app.register_blueprint(claims_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
 
     from .pages import register_filters

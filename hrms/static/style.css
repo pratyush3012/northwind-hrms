@@ -1105,3 +1105,16 @@ html, body { overflow-x: clip; }
 .grant-form .grow { grid-column: span 2; }
 .section-title { font: 600 24px var(--serif); margin: 26px 0 6px; }
 @media (max-width: 760px) { .grant-form { grid-template-columns: minmax(0, 1fr); } .grant-form .grow { grid-column: auto; } }
+
+/* ===================================================================== expenses and assets */
+.limit-list { list-style: none; margin: 0; padding: 0; }
+.limit-list li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.block-tag { display: block; width: max-content; margin-top: 4px; }
+.status.as-in_stock { background: var(--jade-soft); color: #15694f; }
+.status.as-assigned { background: var(--hot-soft); color: #a8361f; }
+.status.as-repair { background: #fff0d8; color: #9a5b00; }
+.status.as-retired { background: #ece9e4; color: #6b6560; }
+.kit { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kit li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf9; }
+a.stat { text-decoration: none; color: inherit; }
+.nowrap { white-space: nowrap; }
