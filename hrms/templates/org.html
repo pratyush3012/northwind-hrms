@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Org chart{% endblock %}
+{% macro node(n) %}
+<li>
+  <a href="{{ url_for('pages.employee_detail', eid=n.id) }}" class="org-card r-{{ n.role }} {{ 'me' if n.id == g.user.id }}" data-tilt>
+    <span class="av">{{ n.name[:1] }}</span><span><b>{{ n.name }}</b><small>{{ n.designation or '' }}</small><small class="muted">{{ n.department or '' }}{% if n.reports %} · {{ n.reports|length }} report{{ 's' if n.reports|length != 1 }}{% endif %}</small></span>
+  </a>
+  {% if n.reports %}<ul>{% for k in n.reports %}{{ node(k) }}{% endfor %}</ul>{% endif %}
+</li>
+{% endmacro %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Who reports to whom</p><h1>Org chart</h1></div></header>
+<section class="card org-wrap" data-reveal>
+  <ul class="org">{% for n in tree %}{{ node(n) }}{% endfor %}</ul>
+</section>
+{% endblock %}

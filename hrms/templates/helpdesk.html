@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Helpdesk{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Every ticket in the company' if hr else 'Only you and HR can see your tickets' }}</p><h1>Helpdesk</h1></div>
+  <nav class="tabs"><a href="?" class="{{ 'on' if not status }}">All</a>{% for k, v in statuses.items() %}<a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}</nav>
+</header>
+<div class="grid2 wide-left">
+  <section class="card flush" data-reveal>
+    <div class="card-head pad"><h2>{{ 'Tickets' if hr else 'My tickets' }}</h2><small class="muted">{{ rows|length }} shown</small></div>
+    {% if rows %}
+    <ul class="tickets">
+      {% for t in rows %}
+      <li><a href="{{ url_for('more.ticket', tid=t.id) }}" class="ticket-row">
+        <span class="tk-ico c-{{ loop.index0 % 4 }}">{{ icon('help') }}</span>
+        <span class="tk-main"><b>{{ t.subject }}</b><small>#{{ t.id }} · {{ t.category }}{% if hr %} · {{ t.employee_name }}{% endif %} · {{ t.updated_at|short_date }}</small></span>
+        {% if t.confidential %}<span class="pill off">Confidential</span>{% endif %}
+        <span class="status s-{{ t.status }}">{{ statuses[t.status] }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="empty">{{ icon('help') }}No tickets here. Raise one when something needs HR.</div>{% endif %}
+  </section>
+  <section class="card" id="raise" data-reveal>
+    <h2>Raise a ticket</h2>
+    <p class="muted small">Pay problems, a broken laptop, a complaint about the workplace. HR replies on the ticket.</p>
+    <form method="post" action="{{ url_for('more.ticket_new') }}" class="form" novalidate data-loading="raise">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Category
+        <select name="category" required>
+          <option value="">Pick one</option>
+          {% for c in categories %}<option {{ 'selected' if values.get('category') == c }}>{{ c }}</option>{% endfor %}
+        </select></label>
+      <label>Subject<input name="subject" maxlength="120" required value="{{ values.get('subject', '') }}" placeholder="One line about the problem"></label>
+      <label>What happened<textarea name="description" rows="5" maxlength="4000" required placeholder="Dates, names and what you'd like done">{{ values.get('description', '') }}</textarea></label>
+      <label class="check"><input type="checkbox" name="confidential" value="1" {{ 'checked' if values.get('confidential') }}> Keep this confidential (harassment tickets always are)</label>
+      <button class="btn primary wide">Raise ticket</button>
+    </form>
+    <p class="small muted">Not sure how to put it? <a href="{{ url_for('more.ask') }}">Ask HR in your own words</a> and the AI fills this in for you.</p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Work from home{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Policy section 5 · up to {{ per_week }} days a week, with your manager's approval</p><h1>Work from home</h1></div></header>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Request a day</h2><small class="muted">Tap the day you want to work from home.</small></div>
+  <form method="post" action="{{ url_for('more.wfh_apply') }}" class="picker" novalidate data-picker='{{ picker|tojson }}' data-mode="wfh">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="pk-cal">
+      <div class="pk-head"><b data-pk-title>Month</b><div class="pk-nav"><button type="button" data-pk-prev aria-label="Previous month">&lsaquo;</button><button type="button" data-pk-next aria-label="Next month">&rsaquo;</button></div></div>
+      <div class="pk-grid" data-pk-grid role="grid" aria-label="Pick a day"></div>
+      <div class="pk-legend"><span><i style="background:var(--hot)"></i>Your pick</span><span><i style="background:#fff0d8"></i>Holiday</span><span><i style="background:#efe4d4"></i>Already requested</span></div>
+    </div>
+    <div class="pk-side">
+      <div class="meter-ring">
+        <div class="gauge"><svg viewBox="0 0 92 92" aria-hidden="true"><circle class="track" cx="46" cy="46" r="38"/><circle class="fill" data-pk-ring cx="46" cy="46" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"/></svg><span data-pk-left>{{ per_week }}</span></div>
+        <div class="summary-line"><b data-pk-days>Pick a day</b><span data-pk-range>Days left that week</span></div>
+      </div>
+      <div class="warn-box" data-pk-warn role="alert"></div>
+      <div class="ok-box" data-pk-ok></div>
+      <label>Day<input type="date" name="date" value="{{ values.get('date', '') }}" required data-pk-start></label>
+      <label>Reason<textarea name="reason" rows="2" maxlength="300" placeholder="Optional">{{ values.get('reason', '') }}</textarea></label>
+      <button class="btn primary wide" type="submit">Send for approval</button>
+    </div>
+  </form>
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>My requests</h2></div>
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr><th>Day</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.date|nice_date }}</td>
+        <td><span class="status s-{{ r.status }}">{{ r.status|capitalize }}</span>{% if r.decided_by_name and r.status in ('approved', 'rejected') %}<small class="muted block">by {{ r.decided_by_name }}</small>{% endif %}</td>
+        <td class="muted small">{{ r.reason or '' }}</td>
+        <td class="right">{% if r.status == 'pending' or (r.status == 'approved' and r.date > today.isoformat()) %}
+          <form method="post" action="{{ url_for('more.wfh_action', rid=r.id, action='cancel') }}" data-confirm="You'll be expected in the office that day." data-confirm-title="Cancel this work from home day?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('laptop') }}No work from home requests yet.</div>{% endif %}
+</section>
+{% endblock %}

@@ -13,6 +13,13 @@
   <a class="btn primary" href="{{ url_for('pages.leave_page') }}">Apply for leave</a>
 </section>
 
+<nav class="quick" data-reveal aria-label="Quick actions">
+  <a href="{{ url_for('pages.leave_page') }}"><span class="qi">{{ icon('leaf') }}</span><span>Apply leave<small>Pick dates on a calendar</small></span></a>
+  <a href="{{ url_for('more.wfh_page') }}"><span class="qi">{{ icon('laptop') }}</span><span>Work from home<small>Up to 2 days a week</small></span></a>
+  <a href="{{ url_for('more.payslips') }}"><span class="qi">{{ icon('wallet') }}</span><span>Payslips<small>Download any month</small></span></a>
+  <a href="{{ url_for('more.helpdesk') }}"><span class="qi">{{ icon('help') }}</span><span>Raise a ticket<small>HR replies here</small></span></a>
+</nav>
+
 {% if g.user.role in (HR, MANAGER) %}
 <section class="stats">
   <div class="stat" data-tilt data-reveal>
@@ -34,8 +41,8 @@
   <a class="stat" href="{{ url_for('pages.approvals') }}" data-tilt data-reveal>
     <span class="ico pop">{{ icon('inbox') }}</span>
     <span class="eyebrow">Pending approvals</span>
-    <b data-count="{{ d.pending_approvals.count }}">{{ d.pending_approvals.count }}</b>
-    <small>{{ 'waiting on you' if d.pending_approvals.count else 'all clear' }}</small>
+    <b data-count="{{ d.pending_approvals.count + wfh_pending + res_pending }}">{{ d.pending_approvals.count + wfh_pending + res_pending }}</b>
+    <small>{{ d.pending_approvals.count }} leave · {{ wfh_pending }} work from home · {{ res_pending }} resignation{% if g.user.role == HR %} · {{ open_tickets }} open tickets{% endif %}</small>
   </a>
 </section>
 
@@ -94,10 +101,57 @@
 </div>
 {% endif %}
 
+<div class="grid2">
+  <section class="card" data-reveal>
+    <div class="card-head"><h2>Celebrations this week</h2></div>
+    {% if my_wishes %}<div class="celeb today" style="margin-bottom:12px"><span class="emo">{{ icon('cake') }}</span><div><b>{{ my_wishes|length }} {{ 'person' if my_wishes|length == 1 else 'people' }} sent you wishes</b><small>{% for w in my_wishes[:4] %}{{ w.name }}{{ ', ' if not loop.last }}{% endfor %}{{ ' and more' if my_wishes|length > 4 }}</small></div></div>{% endif %}
+    {% if cel.birthdays or cel.anniversaries %}
+    <div class="celebs">
+      {% for b in cel.birthdays %}
+      <div class="celeb{{ ' today' if b.is_today }}"><span class="emo">{{ icon('cake') }}</span>
+        <div><b>{{ b.name }}</b><small>{{ 'Birthday today' if b.is_today else 'Birthday on ' ~ (b.date|nice_date)[:3] ~ ' ' ~ b.date|short_date }} · {{ b.department }}</small></div>
+        {% if b.id != g.user.id %}{% if (b.id, 'birthday') in wished %}<span class="status s-approved" style="margin-left:auto">Wished</span>{% else %}<form method="post" action="{{ url_for('more.wish', eid=b.id, kind='birthday') }}" style="margin-left:auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Send wishes</button></form>{% endif %}{% endif %}</div>
+      {% endfor %}
+      {% for a in cel.anniversaries %}
+      <div class="celeb anniv{{ ' today' if a.is_today }}"><span class="emo">{{ icon('star') }}</span>
+        <div><b>{{ a.name }}</b><small>{{ a.years }} year{{ '' if a.years == 1 else 's' }} at Northwind {{ 'today' if a.is_today else 'on ' ~ a.date|short_date }}</small></div>
+        {% if a.id != g.user.id %}{% if (a.id, 'anniversary') in wished %}<span class="status s-approved" style="margin-left:auto">Sent</span>{% else %}<form method="post" action="{{ url_for('more.wish', eid=a.id, kind='anniversary') }}" style="margin-left:auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Congratulate</button></form>{% endif %}{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">{{ icon('cake') }}No birthdays or work anniversaries in the next 7 days.</div>{% endif %}
+  </section>
+
+  <section class="card" data-reveal>
+    <div class="card-head"><h2>Announcements</h2></div>
+    {% if g.user.role == HR %}
+    <details class="compose">
+      <summary>+ Post an announcement</summary>
+      <form method="post" action="{{ url_for('more.announce') }}" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Title<input name="title" maxlength="120" required></label>
+        <label>Message<textarea name="body" rows="3" maxlength="2000" required></textarea></label>
+        <label class="check"><input type="checkbox" name="pinned" value="1"> Pin to the top</label>
+        <p><button class="btn primary small" type="submit">Post for everyone</button></p>
+      </form>
+    </details>
+    {% endif %}
+    {% if news %}
+    <ul class="news">
+      {% for n in news %}
+      <li class="{{ 'pin' if n.pinned }}"><h3>{{ n.title }}</h3><p>{{ n.body }}</p><small>{{ n.author_name or 'HR' }} · {{ n.created_at|nice_date }}{{ ' · pinned' if n.pinned }}</small>
+        {% if g.user.role == HR %}<form method="post" action="{{ url_for('more.announcement_delete', aid=n.id) }}" data-confirm="It disappears for everyone." data-confirm-title="Remove this announcement?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost" aria-label="Remove">Remove</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="empty">{{ icon('megaphone') }}No announcements yet.</div>{% endif %}
+  </section>
+</div>
+
 <section class="card" data-reveal>
   <div class="card-head"><h2>Your leave</h2><a href="{{ url_for('pages.leave_page') }}">Apply or see history</a></div>
   {% include "_balance.html" %}
   {% if d.my_pending %}<p class="muted small">{{ d.my_pending }} of your requests {{ 'is' if d.my_pending == 1 else 'are' }} waiting for approval.</p>{% endif %}
+  {% if team.manager %}<p class="small">Your reporting manager is <a href="{{ url_for('pages.employee_detail', eid=team.manager.id) if g.user.role == HR else '#' }}"><b>{{ team.manager.name }}</b></a>, {{ team.manager.designation }}.</p>{% endif %}
 </section>
 
 {% if d.upcoming_holidays %}

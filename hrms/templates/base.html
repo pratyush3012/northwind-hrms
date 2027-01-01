@@ -13,8 +13,8 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="g-casual" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d6b26a"/><stop offset="1" stop-color="#2f7a62"/></linearGradient>
-    <linearGradient id="g-sick" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e29a7c"/><stop offset="1" stop-color="#bf5b3c"/></linearGradient>
+    <linearGradient id="g-casual" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ffb547"/><stop offset="1" stop-color="#ff5a4e"/></linearGradient>
+    <linearGradient id="g-sick" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#5fd3a6"/><stop offset="1" stop-color="#1c9b72"/></linearGradient>
   </defs>
 </svg>
 {% if g.user %}
@@ -26,17 +26,25 @@
     <nav aria-label="Main">
       {% set ep = request.endpoint %}
       <a href="{{ url_for('pages.dashboard') }}" class="{{ 'on' if ep == 'pages.dashboard' }}">{{ icon('home') }}Dashboard</a>
+      <a href="{{ url_for('pages.employee_detail', eid=g.user.id) }}" class="{{ 'on' if ep == 'pages.employee_detail' and request.view_args.eid == g.user.id }}">{{ icon('user') }}My profile</a>
       {% if g.user.role in (HR, MANAGER) %}
       <a href="{{ url_for('pages.employee_list') }}" class="{{ 'on' if ep in ('pages.employee_list', 'pages.employee_new', 'pages.employee_edit') or (ep == 'pages.employee_detail' and request.view_args.eid != g.user.id) }}">{{ icon('users') }}{{ 'Employees' if g.user.role == HR else 'My team' }}</a>
       {% endif %}
-      <a href="{{ url_for('pages.employee_detail', eid=g.user.id) }}" class="{{ 'on' if ep == 'pages.employee_detail' and request.view_args.eid == g.user.id }}">{{ icon('user') }}My profile</a>
+      <a href="{{ url_for('more.org') }}" class="{{ 'on' if ep == 'more.org' }}">{{ icon('tree') }}Org chart</a>
+      <div class="navlabel">Time</div>
       <a href="{{ url_for('pages.attendance_today') }}" class="{{ 'on' if ep and ep.startswith('pages.attendance') }}">{{ icon('calendar') }}Attendance</a>
-      <a href="{{ url_for('pages.leave_page') }}" class="{{ 'on' if ep == 'pages.leave_page' }}">{{ icon('leaf') }}My leave</a>
+      <a href="{{ url_for('pages.leave_page') }}" class="{{ 'on' if ep == 'pages.leave_page' }}">{{ icon('leaf') }}Leave</a>
+      <a href="{{ url_for('more.wfh_page') }}" class="{{ 'on' if ep == 'more.wfh_page' }}">{{ icon('laptop') }}Work from home</a>
       {% if g.user.role in (HR, MANAGER) %}
-      <a href="{{ url_for('pages.approvals') }}" class="{{ 'on' if ep == 'pages.approvals' }}">{{ icon('check') }}Approvals</a>
+      <a href="{{ url_for('pages.approvals') }}" class="{{ 'on' if ep == 'pages.approvals' }}">{{ icon('check') }}Approvals{% if nav_counts.approvals %}<span class="pill off" style="margin-left:auto">{{ nav_counts.approvals }}</span>{% endif %}</a>
       {% endif %}
       <a href="{{ url_for('pages.holidays') }}" class="{{ 'on' if ep == 'pages.holidays' }}">{{ icon('sun') }}Holidays</a>
+      <div class="navlabel">Me and HR</div>
+      <a href="{{ url_for('more.payslips') }}" class="{{ 'on' if ep == 'more.payslips' or ep == 'more.payslip_explain' }}">{{ icon('wallet') }}Payslips</a>
+      <a href="{{ url_for('more.helpdesk') }}" class="{{ 'on' if ep and ep.startswith('more.ticket') or ep == 'more.helpdesk' }}">{{ icon('help') }}Helpdesk{% if nav_counts.tickets %}<span class="pill off" style="margin-left:auto">{{ nav_counts.tickets }}</span>{% endif %}</a>
+      <a href="{{ url_for('more.resignation') }}" class="{{ 'on' if ep == 'more.resignation' }}">{{ icon('exit') }}Resignation</a>
       <div class="navlabel">AI tools {% if not ai_on %}<span class="pill off">off</span>{% endif %}</div>
+      <a href="{{ url_for('more.ask') }}" class="{{ 'on' if ep == 'more.ask' }}">{{ icon('bot') }}Ask HR</a>
       <a href="{{ url_for('pages.assistant') }}" class="{{ 'on' if ep == 'pages.assistant' }}">{{ icon('chat') }}Policy assistant</a>
       {% if g.user.role == HR %}
       <a href="{{ url_for('pages.screening_page') }}" class="{{ 'on' if ep == 'pages.screening_page' }}">{{ icon('doc') }}Resume screening</a>
@@ -52,6 +60,12 @@
     </div>
   </aside>
   <main class="main">
+    <div class="topbar">
+      <span class="crumb">Northwind Labs · {{ today_nice }}</span>
+      <div class="tools">
+        <a class="bell" href="{{ url_for('pages.approvals') if g.user.role in (HR, MANAGER) else url_for('pages.leave_page') }}" title="Things waiting" aria-label="{{ nav_counts.total }} things waiting">{{ icon('bell') }}{% if nav_counts.total %}<b>{{ nav_counts.total }}</b>{% endif %}</a>
+      </div>
+    </div>
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ m }}</div>{% endfor %}
     {% endwith %}

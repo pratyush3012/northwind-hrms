@@ -5,39 +5,41 @@
 <section class="card" data-reveal>{% include "_balance.html" %}
   <p class="muted small">Casual leave lands 1 day on the 1st of each month and doesn't carry over to next year. You can book a later month using the credit you'll have by then. Sick leave is all credited on 1 January. Weekends and <a href="{{ url_for('pages.holidays') }}">company holidays</a> aren't counted. Pending requests hold days until they're decided.</p>
 </section>
-<div class="grid2 wide-left">
-  <section class="card" data-reveal>
-    <h2>Apply for leave</h2>
-    <p class="muted small">It goes to {{ 'your manager' if g.user.manager_id else 'HR' }} for approval.</p>
-    <form method="post" action="{{ url_for('pages.leave_apply') }}" class="form" novalidate data-holidays='{{ holidays|tojson }}'>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<section class="card" id="apply" data-reveal>
+  <div class="card-head"><h2>Apply for leave</h2><small class="muted">Tap a start day, then an end day. It goes to {{ 'your manager' if g.user.manager_id else 'HR' }}.</small></div>
+  <form method="post" action="{{ url_for('pages.leave_apply') }}" class="picker" novalidate data-picker='{{ picker|tojson }}' data-mode="leave">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="pk-cal">
+      <div class="pk-head"><b data-pk-title>Month</b><div class="pk-nav"><button type="button" data-pk-prev aria-label="Previous month">&lsaquo;</button><button type="button" data-pk-next aria-label="Next month">&rsaquo;</button></div></div>
+      <div class="pk-grid" data-pk-grid role="grid" aria-label="Pick your leave dates"></div>
+      <div class="pk-legend"><span><i style="background:var(--hot)"></i>Your dates</span><span><i style="background:#fff0d8"></i>Holiday</span><span><i style="background:#f6f0e7"></i>Weekend</span><span><i style="background:#efe4d4"></i>Already booked</span></div>
+    </div>
+    <div class="pk-side">
       {% if others %}
-      <label>For<select name="employee_id"><option value="{{ g.user.id }}">Myself</option>
-        {% for o in others if o.id != g.user.id %}<option value="{{ o.id }}" {{ 'selected' if values.get('employee_id')|string == o.id|string }}>{{ o.name }}</option>{% endfor %}</select></label>
+      <label>For<select name="employee_id" data-pk-for><option value="{{ g.user.id }}">Myself</option>
+        {% for o in others if o.id != g.user.id %}<option value="{{ o.id }}" {{ 'selected' if values.get('employee_id')|string == o.id|string }}>{{ o.name }}</option>{% endfor %}</select>
+        <small>Warnings here are for your own balance. For someone else, the server checks theirs.</small></label>
       {% endif %}
-      <label>Type<select name="leave_type">
-        <option value="casual" {{ 'selected' if values.get('leave_type') != 'sick' }}>Casual</option>
-        <option value="sick" {{ 'selected' if values.get('leave_type') == 'sick' }}>Sick</option></select></label>
-      <div class="cols2">
-        <label>From<input type="date" name="start_date" value="{{ values.get('start_date', '') }}" required></label>
-        <label>To<input type="date" name="end_date" value="{{ values.get('end_date', '') }}"><small>Leave empty for one day</small></label>
+      <div class="type-pick" role="radiogroup" aria-label="Leave type">
+        <label><input type="radio" name="leave_type" value="casual" {{ 'checked' if values.get('leave_type') != 'sick' }}><span>Casual<small>{{ bal.casual.available }} free now</small></span></label>
+        <label><input type="radio" name="leave_type" value="sick" {{ 'checked' if values.get('leave_type') == 'sick' }}><span>Sick<small>{{ bal.sick.available }} left</small></span></label>
       </div>
-      <div class="live-count" id="live-count" hidden aria-live="polite"></div>
-      <label>Reason<textarea name="reason" rows="2" maxlength="500">{{ values.get('reason', '') }}</textarea></label>
-      <button class="btn primary" type="submit">Send for approval</button>
-    </form>
-  </section>
-  <section class="card" data-reveal>
-    <h2>How days are counted</h2>
-    <ul class="plain small">
-      <li>A Friday to Monday request counts 2 days, because Saturday and Sunday are skipped.</li>
-      <li>A company holiday inside your dates is skipped too.</li>
-      <li>You can't book dates that overlap a request that's pending or approved.</li>
-      <li>Cancel a pending request any time, or an approved one before it starts. The days come back.</li>
-      <li>The count above is a preview. The server checks every rule again when you send it.</li>
-    </ul>
-  </section>
-</div>
+      <div class="meter-ring">
+        <div class="gauge"><svg viewBox="0 0 92 92" aria-hidden="true"><circle class="track" cx="46" cy="46" r="38"/><circle class="fill" data-pk-ring cx="46" cy="46" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"/></svg><span data-pk-left>0</span></div>
+        <div class="summary-line"><b data-pk-days>0 days</b><span data-pk-range>Pick your dates on the calendar</span></div>
+      </div>
+      <div class="warn-box" data-pk-warn role="alert"></div>
+      <div class="ok-box" data-pk-ok></div>
+      <div class="cols2">
+        <label>From<input type="date" name="start_date" value="{{ values.get('start_date', '') }}" required data-pk-start></label>
+        <label>To<input type="date" name="end_date" value="{{ values.get('end_date', '') }}" data-pk-end></label>
+      </div>
+      <label>Reason<textarea name="reason" rows="2" maxlength="500" placeholder="Optional, a few words help your manager">{{ values.get('reason', '') }}</textarea></label>
+      <button class="btn primary wide" type="submit">Send for approval</button>
+      <p class="muted small">The calendar warns you early. The server checks every rule again when you send it.</p>
+    </div>
+  </form>
+</section>
 <section class="card flush" data-reveal>
   <div class="card-head pad"><h2>My requests</h2></div>
   {% include "_requests.html" %}

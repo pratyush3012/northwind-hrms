@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ emp.name }}{% endblock %}
+{% from "_icons.html" import icon %}
 {% block content %}
 {% set hr = g.user.role == HR %}{% set me = g.user.id == emp.id %}
 <header class="head" data-reveal>
@@ -21,6 +22,13 @@
   </div>
 </header>
 
+{% if resignation and resignation.status in ('pending', 'accepted') and (hr or me or g.user.id == emp.manager_id) %}
+<div class="card notice resign-banner" data-reveal>{{ icon('exit') }}
+  <div><b>{{ 'Resignation accepted' if resignation.status == 'accepted' else 'Resignation waiting for a decision' }}</b>
+  <small>Submitted {{ resignation.submitted_on|nice_date }} · last working day {{ resignation.last_working_day|nice_date }}</small></div>
+  {% if resignation.status == 'pending' and not me %}<a class="btn small" href="{{ url_for('pages.approvals', kind='resignation') }}">Decide</a>{% elif me %}<a class="btn small" href="{{ url_for('more.resignation') }}">View</a>{% endif %}
+</div>
+{% endif %}
 <div class="grid2">
   <section class="card" data-reveal>
     <h2>Details</h2>
@@ -31,6 +39,17 @@
       <div><dt>Joined</dt><dd>{{ emp.join_date|nice_date }}</dd></div>
       <div><dt>Manager</dt><dd>{% if mgr %}<a href="{{ url_for('pages.employee_detail', eid=mgr.id) }}">{{ mgr.name }}</a>{% else %}—{% endif %}</dd></div>
     </dl>
+    {% if team.manager %}
+    <h3 class="sub">Reporting manager</h3>
+    <a class="mgr-card" href="{{ url_for('pages.employee_detail', eid=team.manager.id) }}" data-tilt>
+      <span class="av">{{ team.manager.name[:1] }}</span>
+      <span><b>{{ team.manager.name }}</b><small>{{ team.manager.designation or '' }}</small><small class="muted">{{ team.manager.email }}</small></span>
+    </a>
+    {% endif %}
+    {% if team.peers %}
+    <h3 class="sub">Works with ({{ team.peers|length }})</h3>
+    <ul class="chips">{% for p in team.peers %}<li><a href="{{ url_for('pages.employee_detail', eid=p.id) }}">{{ p.name }}</a></li>{% endfor %}</ul>
+    {% endif %}
     {% if reports %}
     <h3 class="sub">Direct reports ({{ reports|length }})</h3>
     <ul class="chips">{% for r in reports %}<li class="{{ 'dim' if not r.is_active }}"><a href="{{ url_for('pages.employee_detail', eid=r.id) }}">{{ r.name }}</a></li>{% endfor %}</ul>

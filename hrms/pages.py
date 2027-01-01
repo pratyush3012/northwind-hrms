@@ -25,6 +25,21 @@ def register_filters(app):
         d = date.fromisoformat(str(value)[:10])
         return d.strftime("%a, %d %b %Y")
 
+    @app.template_filter("inr")
+    def inr(value):
+        """Indian digit grouping: 1234567 -> 12,34,567."""
+        n = int(round(float(value or 0)))
+        sign, s = ("-" if n < 0 else ""), str(abs(n))
+        if len(s) > 3:
+            head, tail = s[:-3], s[-3:]
+            parts = []
+            while len(head) > 2:
+                parts.insert(0, head[-2:]); head = head[:-2]
+            if head:
+                parts.insert(0, head)
+            s = ",".join(parts) + "," + tail
+        return "₹" + sign + s
+
     @app.template_filter("short_date")
     def short_date(value):
         if not value:
@@ -34,7 +49,25 @@ def register_filters(app):
     @app.context_processor
     def inject():
         from .ai import llm
-        return {"ai_on": llm.enabled(), "today_iso": today().isoformat()}
+        t = today()
+        counts = {"approvals": 0, "tickets": 0, "total": 0}
+        if g.get("user") is not None:
+            db = get_db()
+            u = g.user
+            if u["role"] in (HR, MANAGER):
+                team = "" if is_hr(u) else "AND e.manager_id = :me"
+                q = lambda table: db.execute(
+                    f"SELECT COUNT(*) FROM {table} r JOIN employees e ON e.id = r.employee_id "
+                    f"WHERE r.status = 'pending' AND r.employee_id != :me {team}", {"me": u["id"]}).fetchone()[0]
+                counts["approvals"] = q("leave_requests") + q("wfh_requests") + q("resignations")
+            if is_hr(u):
+                counts["tickets"] = db.execute("SELECT COUNT(*) FROM tickets WHERE status = 'open'").fetchone()[0]
+            else:
+                counts["own"] = db.execute("SELECT COUNT(*) FROM leave_requests WHERE employee_id = ? AND status = 'pending'",
+                                           (u["id"],)).fetchone()[0]
+            counts["total"] = counts["approvals"] + counts["tickets"] + counts.get("own", 0)
+        return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts,
+                "today_nice": t.strftime("%A, %d %B %Y")}
 
     @app.errorhandler(PermissionDenied)
     def _denied(e):
@@ -77,9 +110,17 @@ def dashboard_page():
 def dashboard():
     db = get_db()
     t = today()
+    from . import workplace
     data = dashboard_service.summary(db, g.user, t)
     bal = leave.balances(db, g.user, g.user["id"], t)
-    return render_template("dashboard.html", d=data, bal=bal, today=t)
+    wfh_pending = len(workplace.wfh_list(db, g.user, "team", "pending")) if g.user["role"] in (HR, MANAGER) else 0
+    res_pending = sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending") \
+        if g.user["role"] in (HR, MANAGER) else 0
+    open_tickets = len(workplace.ticket_list(db, g.user, "open")) if is_hr(g.user) else 0
+    return render_template("dashboard.html", d=data, bal=bal, today=t, cel=workplace.celebrations(db, t),
+                           news=workplace.announcements(db), wfh_pending=wfh_pending, res_pending=res_pending,
+                           open_tickets=open_tickets, team=workplace.team_of(db, g.user),
+                           my_wishes=workplace.wishes_for(db, g.user, t), wished=workplace.wished_by(db, g.user, t))
 
 
 # ------------------------------------------------------------------ employees
@@ -130,8 +171,10 @@ def employee_detail(eid):
                          (emp["id"],)).fetchall()
     bal = leave.balances(db, g.user, eid, t)
     reqs = leave.list_for(db, g.user, "employee", employee_id=eid)[:10]
+    from . import workplace
     return render_template("employee_detail.html", emp=emp, mgr=mgr, reports=reports, bal=bal, reqs=reqs,
-                           can_decide=can_decide_leave(g.user, emp), today=t)
+                           can_decide=can_decide_leave(g.user, emp), today=t, team=workplace.team_of(db, emp),
+                           resignation=workplace.resignation_current(db, emp["id"]))
 
 
 @bp.route("/employees/<int:eid>/edit", methods=["GET", "POST"])
@@ -272,7 +315,7 @@ def leave_page():
     others = employees.search(db, g.user, status="active") if is_hr(g.user) else []
     hols = [dict(r) for r in db.execute("SELECT date, name FROM holidays ORDER BY date")]
     return render_template("leave.html", bal=bal, reqs=reqs, today=t, others=others, holidays=hols,
-                           values=request.args)
+                           picker=leave.picker_data(db, g.user, t), values=request.args)
 
 
 @bp.post("/leave/apply")
@@ -280,7 +323,7 @@ def leave_page():
 def leave_apply():
     try:
         leave.apply(get_db(), g.user, form_data(), today())
-        flash("Leave request sent for approval. The days are held from your balance until it's decided.", "ok")
+        flash("Leave request sent for approval. The days are held from your balance until it's decided.", "celebrate")
         return redirect(url_for("pages.leave_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -292,10 +335,24 @@ def leave_apply():
 def approvals():
     if g.user["role"] not in (HR, MANAGER):
         raise PermissionDenied("Only managers and HR approve leave.")
+    from . import workplace
     db = get_db()
+    kind = request.args.get("kind", "leave")
     status = request.args.get("status", "pending")
-    rows = leave.list_for(db, g.user, "team", status if status != "all" else "")
-    return render_template("approvals.html", rows=rows, status=status)
+    st = status if status != "all" else ""
+    rows = wfh = res = []
+    if kind == "wfh":
+        wfh = workplace.wfh_list(db, g.user, "team", st)
+    elif kind == "resignation":
+        res = [r for r in workplace.resignations_to_decide(db, g.user) if not st or r["status"] == st or
+               (st == "approved" and r["status"] == "accepted")]
+    else:
+        kind = "leave"
+        rows = leave.list_for(db, g.user, "team", st)
+    counts = {"leave": len(leave.list_for(db, g.user, "team", "pending")),
+              "wfh": len(workplace.wfh_list(db, g.user, "team", "pending")),
+              "resignation": sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending")}
+    return render_template("approvals.html", rows=rows, wfh=wfh, res=res, status=status, kind=kind, counts=counts)
 
 
 @bp.post("/leave/<int:rid>/<action>")

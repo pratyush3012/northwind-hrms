@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Resignation{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Policy section 6 · notice is 60 days, or 15 days during probation</p><h1>Resignation</h1></div></header>
+{% if cur and cur.status in ('pending', 'accepted') %}
+<section class="card resign-state s-{{ cur.status }}" data-reveal>
+  <div class="rs-steps">
+    <div class="on"><i>1</i><b>Submitted</b><small>{{ cur.submitted_on|nice_date }}</small></div>
+    <div class="{{ 'on' if cur.status == 'accepted' }}"><i>2</i><b>{{ 'Accepted' if cur.status == 'accepted' else 'Waiting for manager' }}</b><small>{% if cur.decided_by_name %}by {{ cur.decided_by_name }}{% else %}Your manager or HR decides{% endif %}</small></div>
+    <div><i>3</i><b>Last working day</b><small>{{ cur.last_working_day|nice_date }}</small></div>
+  </div>
+  <p>Notice period: <b>{{ cur.notice_days }} days</b>.{% if cur.note %} Note: {{ cur.note }}{% endif %}</p>
+  {% if cur.status == 'pending' %}
+  <form method="post" action="{{ url_for('more.resignation_action', rid=cur.id, action='withdraw') }}" data-confirm="Your resignation will be taken back and nothing changes." data-confirm-title="Withdraw your resignation?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Withdraw</button></form>
+  {% else %}<p class="muted small">It's accepted, so talk to HR if you want to change it.</p>{% endif %}
+</section>
+{% else %}
+{% if cur %}<div class="card notice" data-reveal>Your last resignation was {{ cur.status }}{% if cur.decided_by_name %} by {{ cur.decided_by_name }}{% endif %}.</div>{% endif %}
+<div class="grid2">
+  <section class="card" data-reveal>
+    <h2>Submit a resignation</h2>
+    <p class="muted small">It goes to your manager. You can withdraw it until they decide.</p>
+    <form method="post" class="form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Reason<textarea name="reason" rows="4" maxlength="1000" placeholder="Optional. Only your manager and HR see it."></textarea></label>
+      <label class="check"><input type="checkbox" name="confirm" value="1" required> I want to resign from Northwind Labs</label>
+      <button class="btn danger wide">Submit resignation</button>
+    </form>
+  </section>
+  <section class="card" data-reveal>
+    <h2>If you resign today</h2>
+    <div class="big-date"><small>Last working day</small><b>{{ lwd|nice_date }}</b><span>{{ notice_days }} day notice</span></div>
+    <ul class="plain small">
+      <li>Your manager or HR accepts or rejects it.</li>
+      <li>Leave you apply for in the notice period still follows the normal rules.</li>
+      <li>Hand back your laptop on the last day (policy section 8).</li>
+    </ul>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

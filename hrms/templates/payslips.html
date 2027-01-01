@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Payslips{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head no-print" data-reveal><div><p class="eyebrow">Sample salary data · Northwind Labs is a made up company</p><h1>Payslips{% if emp.id != g.user.id %} · {{ emp.name }}{% endif %}</h1></div>
+  {% if hr and people %}
+  <form method="get" class="inline-filter">
+    <label class="sr" for="pe">Employee</label>
+    <select id="pe" name="employee_id" onchange="this.form.submit()">
+      {% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == emp.id }}>{{ p.name }}</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</header>
+{% if not months %}
+<section class="card" data-reveal><div class="empty">{{ icon('wallet') }}No payslips yet. The first one comes after your first full month.</div></section>
+{% else %}
+<div class="slip-wrap">
+  <nav class="months no-print" aria-label="Months" data-reveal>
+    {% for m in months %}<a href="?employee_id={{ emp.id }}&year={{ m.year }}&month={{ m.month }}" class="{{ 'on' if slip and slip.year == m.year and slip.month == m.month }}">{{ m.label }}</a>{% endfor %}
+  </nav>
+  {% if slip %}
+  <article class="card slip" data-reveal>
+    <header class="slip-head">
+      <div><b class="brand-mark">Northwind Labs</b><small>Payslip for {{ slip.month_name }} {{ slip.year }}</small></div>
+      <div class="right"><b>{{ slip.employee.name }}</b><small>{{ slip.employee.emp_code }} · {{ slip.employee.designation or '' }}</small></div>
+    </header>
+    <div class="slip-net"><span>Take home</span><b data-count="{{ slip.net }}" data-prefix="₹">{{ slip.net|inr }}</b>
+      <small>{{ slip.paid_days }} paid of {{ slip.working_days }} working days{% if slip.lop_days %} · {{ slip.lop_days }} day loss of pay{% endif %}</small></div>
+    <div class="slip-cols">
+      <table class="slip-t"><thead><tr><th>Earnings</th><th class="right">Amount</th></tr></thead><tbody>
+        {% for k, v in slip.earnings %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}
+        <tr class="tot"><td>Gross</td><td class="right">{{ slip.gross|inr }}</td></tr></tbody></table>
+      <table class="slip-t"><thead><tr><th>Deductions</th><th class="right">Amount</th></tr></thead><tbody>
+        {% for k, v in slip.deductions %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}
+        <tr class="tot"><td>Total</td><td class="right">{{ slip.total_deductions|inr }}</td></tr></tbody></table>
+    </div>
+    <footer class="slip-foot"><small>Annual CTC {{ slip.annual_ctc|inr }}. Income tax is a simple new regime estimate, not real tax advice.</small>
+      <button type="button" class="btn small no-print" onclick="window.print()">{{ icon('download') }} Download PDF</button></footer>
+  </article>
+  <section class="card ai-box no-print" id="explain" data-reveal>
+    <div class="card-head"><h2>{{ icon('bot') }} Explain my payslip</h2><small class="muted">Uses AI</small></div>
+    {% if explanation %}
+      <p>{{ explanation.explanation }}</p>
+      {% if explanation.unchecked_numbers %}<p class="warn-inline small">Check these figures yourself, they aren't on the payslip: {{ explanation.unchecked_numbers|join(', ') }}</p>
+      {% else %}<p class="tiny muted">Every figure the AI used was checked against the payslip.</p>{% endif %}
+    {% else %}<p class="muted small">The AI explains each line in plain words. It only sees the figures on this payslip.</p>{% endif %}
+    <form method="post" action="{{ url_for('more.payslip_explain') }}" data-loading="explain">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="employee_id" value="{{ emp.id }}"><input type="hidden" name="year" value="{{ slip.year }}"><input type="hidden" name="month" value="{{ slip.month }}">
+      <button class="btn small" {{ 'disabled' if not ai_on }}>Explain it</button>
+      {% if not ai_on %}<small class="muted block">AI is off: no API key set.</small>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

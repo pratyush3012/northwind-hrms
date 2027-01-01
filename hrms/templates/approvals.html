@@ -1,10 +1,53 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Approvals{% endblock %}
 {% block content %}
-<header class="head" data-reveal><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Leave approvals</h1></div>
-  <nav class="tabs">{% for s in ('pending', 'approved', 'rejected', 'cancelled', 'all') %}<a href="?status={{ s }}" class="{{ 'on' if status == s }}">{{ s|capitalize }}</a>{% endfor %}</nav>
-</header>
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Approvals</h1></div></header>
+<nav class="kind-tabs" data-reveal aria-label="Request type">
+  {% for k, label, ic in [('leave', 'Leave', 'calendar'), ('wfh', 'Work from home', 'laptop'), ('resignation', 'Resignations', 'exit')] %}
+  <a href="?kind={{ k }}&status={{ status }}" class="{{ 'on' if kind == k }}">{{ icon(ic) }}<span>{{ label }}</span>{% if counts[k] %}<b class="count">{{ counts[k] }}</b>{% endif %}</a>
+  {% endfor %}
+</nav>
+<nav class="tabs sub-tabs" data-reveal>{% for s in (('pending', 'approved', 'rejected', 'cancelled', 'all') if kind != 'resignation' else ('pending', 'accepted', 'rejected', 'withdrawn', 'all')) %}<a href="?kind={{ kind }}&status={{ s }}" class="{{ 'on' if status == s }}">{{ s|capitalize }}</a>{% endfor %}</nav>
 <section class="card flush" data-reveal>
+{% if kind == 'leave' %}
   {% set reqs = rows %}{% set show_name = true %}{% include "_requests.html" %}
+{% elif kind == 'wfh' %}
+  {% if wfh %}
+  <table class="table stack">
+    <thead><tr><th>Employee</th><th>Day</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {% for r in wfh %}
+    <tr><td><a href="{{ url_for('pages.employee_detail', eid=r.employee_id) }}">{{ r.employee_name }}</a></td>
+      <td>{{ r.date|nice_date }}</td>
+      <td><span class="status s-{{ r.status }}">{{ r.status|capitalize }}</span>{% if r.decided_by_name and r.status != 'pending' %}<small class="muted block">by {{ r.decided_by_name }}</small>{% endif %}</td>
+      <td class="muted small">{{ r.reason or '' }}</td>
+      <td class="right row-actions">{% if r.status == 'pending' and r.employee_id != g.user.id %}
+        <form method="post" action="{{ url_for('more.wfh_action', rid=r.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
+        <form method="post" action="{{ url_for('more.wfh_action', rid=r.id, action='reject') }}" data-confirm="{{ r.employee_name }} will be expected in the office." data-confirm-title="Reject this work from home day?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+      {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('laptop') }}No work from home requests here.</div>{% endif %}
+{% else %}
+  {% if res %}
+  <table class="table stack">
+    <thead><tr><th>Employee</th><th>Submitted</th><th>Last working day</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {% for r in res %}
+    <tr><td><a href="{{ url_for('pages.employee_detail', eid=r.employee_id) }}">{{ r.employee_name }}</a></td>
+      <td>{{ r.submitted_on|nice_date }}</td><td>{{ r.last_working_day|nice_date }} <small class="muted">({{ r.notice_days }} days)</small></td>
+      <td><span class="status s-{{ 'approved' if r.status == 'accepted' else r.status }}">{{ r.status|capitalize }}</span></td>
+      <td class="muted small">{{ r.reason or '' }}{% if r.note %}<br><i>{{ r.note }}</i>{% endif %}</td>
+      <td class="right row-actions">{% if r.status == 'pending' %}
+        <form method="post" action="{{ url_for('more.resignation_action', rid=r.id, action='accept') }}" data-confirm="{{ r.employee_name }}'s last working day will be {{ r.last_working_day|nice_date }}." data-confirm-title="Accept this resignation?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Accept</button></form>
+        <form method="post" action="{{ url_for('more.resignation_action', rid=r.id, action='reject') }}" data-confirm="Do this after you've talked to them." data-confirm-title="Reject this resignation?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+      {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('exit') }}No resignations here.</div>{% endif %}
+{% endif %}
 </section>
 {% endblock %}

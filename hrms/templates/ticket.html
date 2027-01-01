@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ticket #{{ t.id }}{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow"><a href="{{ url_for('more.helpdesk') }}">Helpdesk</a> · #{{ t.id }} · {{ t.category }}</p><h1>{{ t.subject }}</h1>
+    <span class="status s-{{ t.status }}">{{ statuses[t.status] }}</span>{% if t.confidential %} <span class="pill off">Confidential</span>{% endif %}</div>
+  {% if hr %}
+  <form method="post" action="{{ url_for('more.ticket_status', tid=t.id) }}" class="actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in statuses.items() if k != t.status %}<button class="btn {{ 'ok' if k == 'resolved' }}" name="status" value="{{ k }}">Mark {{ v|lower }}</button>{% endfor %}
+  </form>
+  {% endif %}
+</header>
+<div class="grid2 wide-left">
+  <section class="card" data-reveal>
+    <div class="thread">
+      <div class="msg mine-{{ 'yes' if t.employee_id == g.user.id else 'no' }}">
+        <span class="av">{{ t.employee_name[:1] }}</span>
+        <div class="bubble"><b>{{ t.employee_name }}</b><small>{{ t.created_at|nice_date }}</small><p>{{ t.description }}</p></div>
+      </div>
+      {% for c in comments %}
+      <div class="msg mine-{{ 'yes' if c.author_id == g.user.id else 'no' }} {{ 'staff' if c.author_role == HR }}">
+        <span class="av">{{ c.author_name[:1] }}</span>
+        <div class="bubble"><b>{{ c.author_name }}{% if c.author_role == HR %} · HR{% endif %}</b><small>{{ c.created_at|nice_date }}</small><p>{{ c.body }}</p></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if t.status != 'resolved' or hr %}
+    <form method="post" action="{{ url_for('more.ticket_comment', tid=t.id) }}" class="reply-box" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="body" rows="2" maxlength="2000" required placeholder="Write a reply" aria-label="Reply"></textarea>
+      <button class="btn primary">Send</button>
+    </form>
+    {% else %}<p class="muted small">This ticket is resolved. <a href="{{ url_for('more.helpdesk') }}#raise">Raise a new one</a> if you still need help.</p>{% endif %}
+  </section>
+  <aside>
+    <section class="card" data-reveal>
+      <h2>Details</h2>
+      <dl class="facts">
+        <div><dt>Raised by</dt><dd>{{ t.employee_name }} ({{ t.emp_code }})</dd></div>
+        <div><dt>Opened</dt><dd>{{ t.created_at|nice_date }}</dd></div>
+        <div><dt>Last update</dt><dd>{{ t.updated_at|nice_date }}</dd></div>
+      </dl>
+    </section>
+    {% if hr %}
+    <section class="card ai-box" id="sum" data-reveal>
+      <div class="card-head"><h2>{{ icon('bot') }} AI summary</h2><small class="muted">Uses AI</small></div>
+      {% if summary %}
+        <p>{{ summary.summary }}</p>
+        <p><span class="pill u-{{ summary.urgency }}">Urgency: {{ summary.urgency }}</span></p>
+        <p class="small"><b>Suggested next step:</b> {{ summary.next_step }}</p>
+        <p class="tiny muted">Written by AI from this ticket only. Check it against the messages before acting.</p>
+      {% else %}
+        <p class="muted small">Get a two line summary, an urgency guess and a next step.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('more.ticket_summarize', tid=t.id) }}" data-loading="sum">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small" {{ 'disabled' if not ai_on }}>{{ 'Summarise again' if summary else 'Summarise with AI' }}</button>
+        {% if not ai_on %}<small class="muted block">AI is off: no API key set.</small>{% endif %}
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

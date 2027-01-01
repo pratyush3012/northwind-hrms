@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ask HR{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Uses AI · it only fills a form, you check it and send it</p><h1>Ask HR</h1></div></header>
+{% include "_ai_off.html" %}
+<div class="grid2 wide-left">
+  <section class="card" id="ask-card" data-reveal>
+    <div class="chat">
+      <div class="msg mine-no"><span class="av bot">{{ icon('bot') }}</span><div class="bubble"><p>Tell me what you need in your own words. For example "I'm down with fever, need Thursday and Friday off" or "my laptop charger stopped working". I'll fill the right form for you.</p></div></div>
+      {% if text %}<div class="msg mine-yes"><span class="av">{{ g.user.name[:1] }}</span><div class="bubble"><p>{{ text }}</p></div></div>{% endif %}
+      {% if draft %}
+      <div class="msg mine-no"><span class="av bot">{{ icon('bot') }}</span><div class="bubble">
+        {% if draft.reply %}<p>{{ draft.reply }}</p>{% endif %}
+        {% if draft.kind == 'leave' %}
+          <div class="chat-draft">
+            <p class="eyebrow">Draft · {{ draft.leave_type }} leave</p>
+            <b>{{ draft.start_date|nice_date if draft.start_date else 'Pick a date' }}{% if draft.end_date and draft.end_date != draft.start_date %} to {{ draft.end_date|nice_date }}{% endif %}</b>
+            {% if draft.details %}<p class="small">{{ draft.details }}</p>{% endif %}
+            <a class="btn primary small" href="{{ url_for('pages.leave_page', leave_type=draft.leave_type, start_date=draft.start_date, end_date=draft.end_date or draft.start_date, reason=draft.details) }}#apply">Open the leave form</a>
+          </div>
+        {% elif draft.kind == 'wfh' %}
+          <div class="chat-draft">
+            <p class="eyebrow">Draft · work from home</p>
+            <b>{{ draft.start_date|nice_date if draft.start_date else 'Pick a date' }}</b>
+            {% if draft.details %}<p class="small">{{ draft.details }}</p>{% endif %}
+            <a class="btn primary small" href="{{ url_for('more.wfh_page', date=draft.start_date, reason=draft.details) }}">Open the WFH form</a>
+          </div>
+        {% elif draft.kind == 'ticket' %}
+          <div class="chat-draft">
+            <p class="eyebrow">Draft ticket · {{ draft.category }}</p>
+            <b>{{ draft.subject }}</b>
+            <p class="small">{{ draft.details }}</p>
+            <a class="btn primary small" href="{{ url_for('more.helpdesk', category=draft.category, subject=draft.subject, description=draft.details) }}#raise">Open the ticket form</a>
+          </div>
+        {% elif draft.kind == 'question' %}
+          <div class="chat-draft"><p class="small">That sounds like a policy question.</p>
+            <a class="btn small" href="{{ url_for('pages.assistant') }}">Ask the policy assistant</a></div>
+        {% endif %}
+      </div></div>
+      {% endif %}
+    </div>
+    <form method="post" class="ask" novalidate data-loading="ask-card">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="text" rows="2" maxlength="1000" placeholder="Type what you need" aria-label="What you need" {{ 'disabled' if not status.enabled }}></textarea>
+      <button class="btn primary" {{ 'disabled' if not status.enabled }}>Send</button>
+    </form>
+    <div class="suggest">
+      {% for q in ['Fever since morning, need tomorrow off', 'Can I work from home next Monday? Plumber is coming', 'My salary for last month has not come yet', 'Laptop screen is flickering'] %}
+      <button type="button" data-q="{{ q }}" {{ 'disabled' if not status.enabled }}>{{ q }}</button>
+      {% endfor %}
+    </div>
+    <div class="skeleton" aria-hidden="true"><div class="sk w60"></div><div class="sk big"></div><div class="sk w80"></div></div>
+  </section>
+  <section class="card" data-reveal>
+    <h2>What the AI does here</h2>
+    <ul class="plain small">
+      <li>It reads your message and picks leave, work from home or a helpdesk ticket.</li>
+      <li>It fills the dates and words into that form. Nothing is sent until you press the button on the form.</li>
+      <li>The form then checks every rule in plain code: balance, overlaps, weekends, the weekly WFH limit.</li>
+      <li>Policy questions go to the policy assistant, which quotes the policy.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

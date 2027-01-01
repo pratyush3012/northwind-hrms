@@ -132,3 +132,26 @@ def list_for(conn, user, scope: str = "mine", status: str = "", employee_id=None
 
 def as_dict(row) -> dict:
     return {k: row[k] for k in row.keys()}
+
+
+def picker_data(conn, user, today: date) -> dict:
+    """What the interactive leave calendar needs to warn before the server does."""
+    from .leave_rules import _casual_room, _requests_in_year, holiday_dates
+    emp = employees.get(conn, user["id"])
+    join = date.fromisoformat(emp["join_date"])
+    year = today.year
+    booked = [(date.fromisoformat(r["start_date"]).month, r["days"]) for r in _requests_in_year(conn, emp["id"], "casual", year)]
+    rows = conn.execute("""SELECT start_date, end_date, status, leave_type FROM leave_requests
+                           WHERE employee_id = ? AND status IN ('pending', 'approved')""", (emp["id"],)).fetchall()
+    wfh = conn.execute("""SELECT date FROM wfh_requests WHERE employee_id = ? AND status IN ('pending', 'approved')""",
+                       (emp["id"],)).fetchall()
+    bal = balances(conn, user, user["id"], today)
+    return {
+        "today": today.isoformat(), "year": year, "join_date": emp["join_date"],
+        "holidays": {d.isoformat(): n for d, n in holiday_dates(conn).items()},
+        "taken": [dict(r) for r in rows],
+        "wfh": [r["date"] for r in wfh],
+        "casual_room": {m: _casual_room(join, year, booked, m) for m in range(1, 13)},
+        "sick_left": bal["sick"]["available"],
+        "entitlement": {"casual": bal["casual"]["entitlement"], "sick": bal["sick"]["entitlement"]},
+    }
