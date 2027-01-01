@@ -94,7 +94,9 @@
   chat.querySelector("[data-buddy-close]").addEventListener("click", close);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !chat.hidden) close(); });
 
+  var history = [];
   function add(who, text) {
+    if (who === "me" || who === "bot") { history.push({ who: who, text: text }); history = history.slice(-10); }
     var m = document.createElement("div");
     m.className = "b-msg " + who;
     m.textContent = text;
@@ -141,10 +143,10 @@
     e.preventDefault();
     var t = input.value.trim(); if (!t) return;
     add("me", t); input.value = "";
-    send("/api/buddy/chat", { message: t });
+    send("/api/buddy/chat", { message: t, history: history.slice(0, -1) });
   });
   chat.querySelectorAll("[data-say]").forEach(function (b) {
-    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say") }); });
+    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1) }); });
   });
 
   /* ----------------------------------------------------------- start */

@@ -388,7 +388,9 @@ def _buddy_out(res: dict) -> dict:
 @api_login_required
 def buddy_chat():
     from . import buddy
-    return jsonify(_buddy_out(buddy.chat(get_db(), g.user, str(body().get("message") or ""), today())))
+    hist = body().get("history") or []
+    hist = hist[-8:] if isinstance(hist, list) else []
+    return jsonify(_buddy_out(buddy.chat(get_db(), g.user, str(body().get("message") or ""), today(), hist)))
 
 
 @bp.post("/buddy/confirm")

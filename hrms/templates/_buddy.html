@@ -47,6 +47,8 @@
     <div class="b-msg bot">Hi {{ g.user.name.split(' ')[0] }}! I can answer questions about leave, POSH, the portal's terms and more, and do things for you, like apply for leave or clock you in. I only do what your role allows.{% if not ai_on %} AI is off right now, so I'll keep it simple.{% endif %}</div>
   </div>
   <div class="buddy-chips">
+    <button type="button" data-say="What can you do for me?">What can you do?</button>
+    {% if g.user.role == HR or can.view_team %}<button type="button" data-say="Who is present today?">Who's in today</button>{% endif %}
     <button type="button" data-say="How many leaves do I have?">My leave balance</button>
     <button type="button" data-say="Apply casual leave tomorrow">Leave tomorrow</button>
     <button type="button" data-say="How do I raise a POSH complaint?">POSH complaint</button>
