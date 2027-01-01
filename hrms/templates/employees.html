@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Employees' if g.user.role == HR else 'My team' }}{% endblock %}
+{% block content %}
+<header class="head">
+  <div><p class="eyebrow">{{ rows|length }} {{ 'person' if rows|length == 1 else 'people' }}</p>
+  <h1>{{ 'Employees' if g.user.role == HR else 'My team' }}</h1></div>
+  {% if g.user.role == HR %}<a class="btn primary" href="{{ url_for('pages.employee_new') }}">Add employee</a>{% endif %}
+</header>
+<form class="filters card" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, email, code, department or title">
+  {% if g.user.role == HR %}
+  <select name="department"><option value="">All departments</option>
+    {% for d in departments %}<option {{ 'selected' if d == dept }}>{{ d }}</option>{% endfor %}</select>
+  {% endif %}
+  <select name="status">
+    <option value="active" {{ 'selected' if status == 'active' }}>Active</option>
+    <option value="inactive" {{ 'selected' if status == 'inactive' }}>Deactivated</option>
+    <option value="all" {{ 'selected' if status == 'all' }}>Everyone</option>
+  </select>
+  <button class="btn">Search</button>
+</form>
+<div class="card flush">
+<table class="table">
+  <thead><tr><th>Name</th><th>Department</th><th>Manager</th><th>Joined</th><th>Role</th><th></th></tr></thead>
+  <tbody>
+  {% for e in rows %}
+    <tr class="{{ 'dim' if not e.is_active }}">
+      <td><a href="{{ url_for('pages.employee_detail', eid=e.id) }}" class="person"><span class="av">{{ e.name[:1] }}</span><span><b>{{ e.name }}</b><small>{{ e.emp_code }} · {{ e.designation or '' }}</small></span></a></td>
+      <td>{{ e.department or '—' }}</td>
+      <td>{{ e.manager_name or '—' }}</td>
+      <td>{{ e.join_date|short_date }} {{ e.join_date[:4] }}</td>
+      <td><span class="role r-{{ e.role }}">{{ ROLE_LABELS[e.role] }}</span>{% if not e.is_active %} <span class="pill off">Deactivated</span>{% endif %}</td>
+      <td class="right"><a href="{{ url_for('pages.attendance_month', eid=e.id) }}">Attendance</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Nobody matches that search.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

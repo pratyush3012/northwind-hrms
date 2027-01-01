@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Northwind HR{% endblock %} · Northwind Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if g.user %}
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="{{ url_for('pages.dashboard') }}">
+      <span class="mark">N</span><span><b>Northwind</b><small>People portal</small></span>
+    </a>
+    <nav>
+      {% set ep = request.endpoint %}
+      <a href="{{ url_for('pages.dashboard') }}" class="{{ 'on' if ep == 'pages.dashboard' }}">Dashboard</a>
+      {% if g.user.role in (HR, MANAGER) %}
+      <a href="{{ url_for('pages.employee_list') }}" class="{{ 'on' if ep and ep.startswith('pages.employee') and ep != 'pages.employee_detail' }}">{{ 'Employees' if g.user.role == HR else 'My team' }}</a>
+      {% endif %}
+      <a href="{{ url_for('pages.employee_detail', eid=g.user.id) }}" class="{{ 'on' if ep == 'pages.employee_detail' and request.view_args.eid == g.user.id }}">My profile</a>
+      <a href="{{ url_for('pages.attendance_today') }}" class="{{ 'on' if ep and ep.startswith('pages.attendance') }}">Attendance</a>
+      <a href="{{ url_for('pages.leave_page') }}" class="{{ 'on' if ep == 'pages.leave_page' }}">My leave</a>
+      {% if g.user.role in (HR, MANAGER) %}
+      <a href="{{ url_for('pages.approvals') }}" class="{{ 'on' if ep == 'pages.approvals' }}">Approvals</a>
+      {% endif %}
+      <a href="{{ url_for('pages.holidays') }}" class="{{ 'on' if ep == 'pages.holidays' }}">Holidays</a>
+      <div class="navlabel">AI tools {% if not ai_on %}<span class="pill off">off</span>{% endif %}</div>
+      <a href="{{ url_for('pages.assistant') }}" class="{{ 'on' if ep == 'pages.assistant' }}">Policy assistant</a>
+      {% if g.user.role == HR %}
+      <a href="{{ url_for('pages.screening_page') }}" class="{{ 'on' if ep == 'pages.screening_page' }}">Resume screening</a>
+      {% endif %}
+    </nav>
+    <div class="me">
+      <div class="who"><b>{{ g.user.name }}</b><span class="role r-{{ g.user.role }}">{{ ROLE_LABELS[g.user.role] }}</span></div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="link">Log out</button>
+      </form>
+    </div>
+  </aside>
+  <main class="main">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}
+  {% block bare %}{% endblock %}
+{% endif %}
+</body>
+</html>

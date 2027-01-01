@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Policy assistant{% endblock %}
+{% block content %}
+<header class="head"><div><p class="eyebrow">Uses AI · answers only from {{ doc.name or 'the policy document' }}</p><h1>Policy assistant</h1></div></header>
+{% include "_ai_off.html" %}
+{% if doc.error %}<div class="card notice">{{ doc.error }}</div>{% endif %}
+<div class="grid2 wide-left">
+  <section class="card">
+    <form method="post" class="ask" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="question" rows="2" maxlength="500" placeholder="For example: How many sick days do I get in a year?" {{ 'disabled' if not status.enabled }}>{{ question }}</textarea>
+      <button class="btn primary" {{ 'disabled' if not status.enabled }}>Ask</button>
+    </form>
+    {% if result %}
+    <div class="answer {{ 'ok' if result.answered else 'idk' }}">
+      <p class="eyebrow">{{ result.question }}</p>
+      <p class="big-answer">{{ result.answer }}</p>
+      {% if result.answered %}
+        <div class="source"><span>Source</span><b>Section {{ result.section.title }}</b><small>page {{ result.section.page }}</small></div>
+        <blockquote>“{{ result.quote }}”</blockquote>
+      {% else %}
+        <p class="muted">{{ result.note }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if history %}
+    <h3 class="sub">Your recent questions</h3>
+    <ul class="list">{% for h in history %}<li><div><b>{{ h.question }}</b><small>{{ h.answer[:140] }}{% if h.section %} · {{ h.section }}{% endif %}</small></div></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>How it works</h2>
+    <ul class="plain small">
+      <li>The AI reads the policy document, split into its numbered sections, and nothing else.</li>
+      <li>It must copy the exact line it used. The portal then checks that line really is in that section.</li>
+      <li>If the policy doesn't cover the question, or the line can't be found, you get “I don't know.” instead of a guess.</li>
+    </ul>
+    {% if doc.sections %}
+    <h3 class="sub">Sections found ({{ doc.sections|length }})</h3>
+    <ul class="plain small">{% for s in doc.sections %}<li>{{ s.title }} <span class="muted">p.{{ s.page }}</span></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Attendance · {{ v.employee.name }}{% endblock %}
+{% block content %}
+<header class="head">
+  <div><p class="eyebrow"><a href="{{ url_for('pages.employee_detail', eid=v.employee.id) }}">{{ v.employee.name }}</a></p>
+  <h1>{{ v.month_name }} {{ v.year }}</h1></div>
+  <div class="inline-form">
+    <a class="btn ghost" href="?month={{ prev_m }}">&larr; Previous</a>
+    <a class="btn ghost" href="?month={{ next_m }}">Next &rarr;</a>
+  </div>
+</header>
+<section class="stats small">
+  <div class="stat"><span class="eyebrow">Present</span><b>{{ v.counts.present }}</b></div>
+  <div class="stat"><span class="eyebrow">Half day</span><b>{{ v.counts.half_day }}</b></div>
+  <div class="stat"><span class="eyebrow">Absent</span><b>{{ v.counts.absent }}</b></div>
+  <div class="stat"><span class="eyebrow">On leave</span><b>{{ v.counts.leave }}</b></div>
+  <div class="stat"><span class="eyebrow">Not marked</span><b>{{ v.counts.unmarked }}</b></div>
+</section>
+<section class="card">
+  <div class="cal">
+    {% for w in ('Mon','Tue','Wed','Thu','Fri','Sat','Sun') %}<div class="cal-h">{{ w }}</div>{% endfor %}
+    {% for _ in range(v.lead_blanks) %}<div class="cal-d blank"></div>{% endfor %}
+    {% for d in v.days %}
+      <div class="cal-d k-{{ d.kind }}{{ ' today' if d.date == today.isoformat() }}" title="{{ d.label }}">
+        <b>{{ d.day }}</b><span>{{ d.label }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

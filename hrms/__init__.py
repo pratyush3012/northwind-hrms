@@ -1,0 +1,40 @@
+"""Northwind Labs HRMS portal."""
+import os
+from pathlib import Path
+
+from flask import Flask
+
+from .config import INSTANCE_DIR, SEED_DIR, get_secret_key, load_dotenv
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    load_dotenv()
+    app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY=get_secret_key(),
+        DATABASE=os.environ.get("HRMS_DATABASE", str(INSTANCE_DIR / "hrms.db")),
+        SEED_DIR=os.environ.get("HRMS_SEED_DIR", str(SEED_DIR)),
+        DEMO_PASSWORD=os.environ.get("DEMO_PASSWORD", "northwind123"),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+    )
+    if test_config:
+        app.config.update(test_config)
+
+    from . import db
+    db.init_database(app)
+    app.teardown_appcontext(db.close_db)
+
+    from .auth import bp as auth_bp, load_user
+    from .api import bp as api_bp
+    from .pages import bp as pages_bp
+
+    app.before_request(load_user)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(pages_bp)
+    app.register_blueprint(api_bp, url_prefix="/api")
+
+    from .pages import register_filters
+    register_filters(app)
+    return app

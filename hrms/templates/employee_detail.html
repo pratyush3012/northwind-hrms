@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ emp.name }}{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}{% set me = g.user.id == emp.id %}
+<header class="head">
+  <div class="person big"><span class="av">{{ emp.name[:1] }}</span>
+    <span><p class="eyebrow">{{ emp.emp_code }} · {{ emp.department or 'No department' }}</p><h1>{{ emp.name }}</h1>
+    <span class="role r-{{ emp.role }}">{{ ROLE_LABELS[emp.role] }}</span>{% if not emp.is_active %} <span class="pill off">Deactivated {{ (emp.deactivated_at or '')[:10] }}</span>{% endif %}</span></div>
+  <div class="actions">
+    {% if hr or me %}<a class="btn" href="{{ url_for('pages.employee_edit', eid=emp.id) }}">Edit</a>{% endif %}
+    <a class="btn" href="{{ url_for('pages.attendance_month', eid=emp.id) }}">Attendance</a>
+    {% if hr and not me %}
+      {% if emp.is_active %}
+      <form method="post" action="{{ url_for('pages.employee_deactivate', eid=emp.id) }}" onsubmit="return confirm('Deactivate {{ emp.name }}? They will not be able to log in. Their records stay.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Deactivate</button></form>
+      {% else %}
+      <form method="post" action="{{ url_for('pages.employee_reactivate', eid=emp.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Reactivate</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</header>
+
+<div class="grid2">
+  <section class="card">
+    <h2>Details</h2>
+    <dl class="facts">
+      <div><dt>Email</dt><dd>{{ emp.email }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ emp.phone or '—' }}</dd></div>
+      <div><dt>Job title</dt><dd>{{ emp.designation or '—' }}</dd></div>
+      <div><dt>Joined</dt><dd>{{ emp.join_date|nice_date }}</dd></div>
+      <div><dt>Manager</dt><dd>{% if mgr %}<a href="{{ url_for('pages.employee_detail', eid=mgr.id) }}">{{ mgr.name }}</a>{% else %}—{% endif %}</dd></div>
+    </dl>
+    {% if reports %}
+    <h3 class="sub">Direct reports ({{ reports|length }})</h3>
+    <ul class="chips">{% for r in reports %}<li class="{{ 'dim' if not r.is_active }}"><a href="{{ url_for('pages.employee_detail', eid=r.id) }}">{{ r.name }}</a></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Leave balance</h2>
+    {% include "_balance.html" %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Recent leave</h2>{% if me %}<a href="{{ url_for('pages.leave_page') }}">Apply</a>{% endif %}</div>
+  {% include "_requests.html" %}
+</section>
+
+{% if me %}
+<section class="card narrow-l">
+  <h2>Change password</h2>
+  <form method="post" action="{{ url_for('pages.change_password') }}" class="form inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Current password<input type="password" name="current_password" autocomplete="current-password"></label>
+    <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="8"></label>
+    <button class="btn">Change</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

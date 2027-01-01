@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<header class="head">
+  <div><p class="eyebrow">{{ day|nice_date }}</p><h1>Attendance</h1></div>
+  <form method="get" class="inline-form">
+    <input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}">
+    <button class="btn">Go</button>
+    <a class="btn ghost" href="{{ url_for('pages.attendance_month', eid=g.user.id) }}">My month</a>
+  </form>
+</header>
+{% if holiday or weekend %}
+  <div class="card notice">{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
+{% elif day > today %}
+  <div class="card notice">Attendance can't be marked for a future date.</div>
+{% else %}
+<form method="post" action="{{ url_for('pages.attendance_mark') }}" class="card flush">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="date" value="{{ day.isoformat() }}">
+  {% if g.user.role == 'employee' %}<p class="pad muted">You can mark your own attendance for today. Your manager or HR can fix other days.</p>{% endif %}
+  <table class="table">
+    <thead><tr><th>Person</th><th>Status</th><th class="right">Month</th></tr></thead>
+    <tbody>
+    {% for p in people %}
+      {% set mine_locked = g.user.role == 'employee' and day != today %}
+      <tr>
+        <td class="person"><span class="av">{{ p.name[:1] }}</span><span><b>{{ p.name }}</b><small>{{ p.designation or '' }}</small></span></td>
+        <td>
+          {% if p.id in leave_today %}
+            <span class="status s-leave">On {{ leave_today[p.id] }} leave</span>
+          {% elif p.join_date > day.isoformat() %}
+            <span class="muted">Joins {{ p.join_date|short_date }}</span>
+          {% else %}
+          <div class="seg">
+            {% for key, label in statuses.items() %}
+            <label><input type="radio" name="status_{{ p.id }}" value="{{ key }}" {{ 'checked' if marks.get(p.id) == key }} {{ 'disabled' if mine_locked }}><span>{{ label }}</span></label>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </td>
+        <td class="right"><a href="{{ url_for('pages.attendance_month', eid=p.id) }}">View</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="pad actions"><button class="btn primary">Save attendance</button></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block bare %}
+<div class="auth">
+  <section class="auth-art">
+    <div class="mark big">N</div>
+    <h1>Northwind Labs<br><em>people portal</em></h1>
+    <p>Leave, attendance and the team, in one place instead of five spreadsheets.</p>
+    <div class="orbs"><span></span><span></span><span></span></div>
+  </section>
+  <section class="auth-form">
+    <form method="post" class="card" novalidate>
+      <h2>Log in</h2>
+      {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+      {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+      <label>Work email<input name="email" type="email" value="{{ email }}" autocomplete="username" required autofocus></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary wide">Log in</button>
+    </form>
+    {% if demo %}
+    <div class="demo">
+      <p class="eyebrow">Demo logins · password <code>{{ demo_password }}</code></p>
+      {% for d in demo %}
+      <button type="button" class="demo-row" onclick="document.querySelector('[name=email]').value='{{ d.email }}';document.querySelector('[name=password]').value='{{ demo_password }}';">
+        <span class="role r-{{ d.role }}">{{ ROLE_LABELS[d.role] }}</span><b>{{ d.name }}</b><small>{{ d.email }}</small>
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

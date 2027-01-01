@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}My leave{% endblock %}
+{% block content %}
+<header class="head"><div><p class="eyebrow">Leave year {{ today.year }}</p><h1>My leave</h1></div></header>
+<section class="card">{% include "_balance.html" %}
+  <p class="muted small">Casual leave lands 1 day on the 1st of each month and doesn't carry over to next year. You can book a future month using the credit you'll have by then. Sick leave is all credited on 1 January. Weekends and <a href="{{ url_for('pages.holidays') }}">company holidays</a> aren't counted. Pending requests hold days until they're decided.</p>
+</section>
+<div class="grid2 wide-left">
+  <section class="card">
+    <h2>Apply for leave</h2>
+    <form method="post" action="{{ url_for('pages.leave_apply') }}" class="form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if others %}
+      <label>For<select name="employee_id"><option value="{{ g.user.id }}">Myself</option>
+        {% for o in others if o.id != g.user.id %}<option value="{{ o.id }}" {{ 'selected' if values.get('employee_id')|string == o.id|string }}>{{ o.name }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label>Type<select name="leave_type">
+        <option value="casual" {{ 'selected' if values.get('leave_type') != 'sick' }}>Casual</option>
+        <option value="sick" {{ 'selected' if values.get('leave_type') == 'sick' }}>Sick</option></select></label>
+      <div class="cols2">
+        <label>From<input type="date" name="start_date" value="{{ values.get('start_date', '') }}" required></label>
+        <label>To<input type="date" name="end_date" value="{{ values.get('end_date', '') }}"><small>Leave empty for one day</small></label>
+      </div>
+      <label>Reason<textarea name="reason" rows="2" maxlength="500">{{ values.get('reason', '') }}</textarea></label>
+      <button class="btn primary">Send for approval</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>How days are counted</h2>
+    <ul class="plain small">
+      <li>A Friday to Monday request counts 2 days, because Saturday and Sunday are skipped.</li>
+      <li>A company holiday inside your dates is skipped too.</li>
+      <li>You can't book dates that overlap a request that's pending or approved.</li>
+      <li>Cancel a pending request any time, or an approved one before it starts. The days come back.</li>
+    </ul>
+  </section>
+</div>
+<section class="card flush">
+  <div class="card-head pad"><h2>My requests</h2></div>
+  {% set reqs = reqs %}{% include "_requests.html" %}
+</section>
+{% endblock %}

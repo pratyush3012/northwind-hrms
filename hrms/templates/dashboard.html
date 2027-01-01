@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="head">
+  <div>
+    <p class="eyebrow">{{ today|nice_date }}</p>
+    <h1>Good to see you, {{ g.user.name.split(' ')[0] }}</h1>
+  </div>
+  <a class="btn primary" href="{{ url_for('pages.leave_page') }}">Apply for leave</a>
+</header>
+
+{% if g.user.role in (HR, MANAGER) %}
+<section class="stats">
+  <div class="stat">
+    <span class="eyebrow">{{ d.scope }} headcount</span>
+    <b>{{ d.headcount.active }}</b>
+    <small>active{% if d.headcount.inactive %} · {{ d.headcount.inactive }} deactivated{% endif %}</small>
+  </div>
+  <div class="stat">
+    <span class="eyebrow">Today's attendance</span>
+    {% if d.today.working_day %}
+      <b>{{ d.today.counts.present + d.today.counts.half_day }}<small>/{{ d.today.expected }}</small></b>
+      <small>in today · {{ d.today.counts.half_day }} half day · {{ d.today.counts.on_leave }} on leave · {{ d.today.counts.absent }} absent · {{ d.today.counts.not_marked }} not marked</small>
+    {% else %}
+      <b class="quiet">{{ d.today.holiday or 'Weekend' }}</b><small>No attendance needed today</small>
+    {% endif %}
+  </div>
+  <a class="stat link-stat" href="{{ url_for('pages.approvals') }}">
+    <span class="eyebrow">Pending approvals</span>
+    <b>{{ d.pending_approvals.count }}</b>
+    <small>{{ 'waiting on you' if d.pending_approvals.count else 'all clear' }}</small>
+  </a>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Waiting for approval</h2><a href="{{ url_for('pages.approvals') }}">See all</a></div>
+    {% if d.pending_approvals.items %}
+    <ul class="list">
+      {% for p in d.pending_approvals.items %}
+      <li>
+        <div><b>{{ p.employee_name }}</b><small>{{ p.leave_type|capitalize }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></div>
+        <div class="row-actions">
+          <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
+          <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nothing is waiting. Nice.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Today</h2><a href="{{ url_for('pages.attendance_today') }}">Mark attendance</a></div>
+    {% if d.today.working_day %}
+      <div class="donut-row">
+        {% set c = d.today.counts %}{% set tot = d.today.expected or 1 %}
+        <div class="stack">
+          <i class="s-present" style="flex: {{ c.present }}"></i><i class="s-half" style="flex: {{ c.half_day }}"></i>
+          <i class="s-leave" style="flex: {{ c.on_leave }}"></i><i class="s-absent" style="flex: {{ c.absent }}"></i>
+          <i class="s-none" style="flex: {{ c.not_marked }}"></i>
+        </div>
+        <ul class="legend">
+          <li><i class="s-present"></i>Present {{ c.present }}</li><li><i class="s-half"></i>Half day {{ c.half_day }}</li>
+          <li><i class="s-leave"></i>On leave {{ c.on_leave }}</li><li><i class="s-absent"></i>Absent {{ c.absent }}</li>
+          <li><i class="s-none"></i>Not marked {{ c.not_marked }}</li>
+        </ul>
+      </div>
+      {% if d.today.on_leave %}<p class="muted small">On leave: {% for p in d.today.on_leave %}{{ p.name }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% else %}
+      <p class="muted">Today is {{ 'a holiday: ' ~ d.today.holiday if d.today.holiday else 'a weekend' }}.</p>
+    {% endif %}
+    {% if g.user.role == HR and d.headcount.by_department %}
+    <h3 class="sub">People by department</h3>
+    <ul class="bars">
+      {% set top = d.headcount.by_department[0].count %}
+      {% for r in d.headcount.by_department %}<li><span>{{ r.department }}</span><i style="width: {{ 100 * r.count / top }}%"></i><b>{{ r.count }}</b></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>Your leave</h2><a href="{{ url_for('pages.leave_page') }}">History</a></div>
+  {% include "_balance.html" %}
+  {% if d.my_pending %}<p class="muted small">{{ d.my_pending }} of your requests are waiting for approval.</p>{% endif %}
+</section>
+
+{% if d.upcoming_holidays %}
+<section class="card">
+  <div class="card-head"><h2>Coming up</h2><a href="{{ url_for('pages.holidays') }}">All holidays</a></div>
+  <ul class="chips">{% for h in d.upcoming_holidays %}<li><b>{{ h.date|short_date }}</b> {{ h.name }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

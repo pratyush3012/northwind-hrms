@@ -1,0 +1,368 @@
+"""HTML pages. Each view calls the same service functions as the JSON API, so the
+server checks permissions no matter how a request arrives."""
+from datetime import date
+
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+
+from . import attendance, employees, leave
+from . import dashboard as dashboard_service
+from .auth import csrf_token, login_required
+from .config import today
+from .db import get_db
+from .errors import AppError, NotFound, PermissionDenied
+from .permissions import HR, MANAGER, ROLE_LABELS, can_decide_leave, is_hr
+
+bp = Blueprint("pages", __name__)
+
+
+def register_filters(app):
+    app.jinja_env.globals.update(csrf_token=csrf_token, ROLE_LABELS=ROLE_LABELS, HR=HR, MANAGER=MANAGER)
+
+    @app.template_filter("nice_date")
+    def nice_date(value):
+        if not value:
+            return ""
+        d = date.fromisoformat(str(value)[:10])
+        return d.strftime("%a, %d %b %Y")
+
+    @app.template_filter("short_date")
+    def short_date(value):
+        if not value:
+            return ""
+        return date.fromisoformat(str(value)[:10]).strftime("%d %b")
+
+    @app.context_processor
+    def inject():
+        from .ai import llm
+        return {"ai_on": llm.enabled(), "today_iso": today().isoformat()}
+
+    @app.errorhandler(PermissionDenied)
+    def _denied(e):
+        return render_template("error.html", title="Not allowed", message=e.message), 403
+
+    @app.errorhandler(NotFound)
+    def _nf(e):
+        return render_template("error.html", title="Not found", message=e.message), 404
+
+    @app.errorhandler(404)
+    def _404(_e):
+        return render_template("error.html", title="Not found", message="That page doesn't exist."), 404
+
+    @app.errorhandler(400)
+    def _400(e):
+        return render_template("error.html", title="Something was off", message=e.description), 400
+
+
+def back(default="pages.dashboard", **kw):
+    ref = request.form.get("next") or request.referrer
+    if ref and ref.startswith(request.host_url):
+        return redirect(ref)
+    return redirect(url_for(default, **kw))
+
+
+def form_data():
+    return {k: v for k, v in request.form.items() if k not in ("csrf_token", "next")}
+
+
+# ------------------------------------------------------------------ dashboard
+
+@bp.route("/")
+@login_required
+def dashboard_page():
+    return redirect(url_for("pages.dashboard"))
+
+
+@bp.route("/dashboard")
+@login_required
+def dashboard():
+    db = get_db()
+    t = today()
+    data = dashboard_service.summary(db, g.user, t)
+    bal = leave.balances(db, g.user, g.user["id"], t)
+    return render_template("dashboard.html", d=data, bal=bal, today=t)
+
+
+# ------------------------------------------------------------------ employees
+
+@bp.route("/employees")
+@login_required
+def employee_list():
+    if g.user["role"] not in (HR, MANAGER):
+        return redirect(url_for("pages.employee_detail", eid=g.user["id"]))
+    db = get_db()
+    q = request.args.get("q", "")
+    status = request.args.get("status", "active")
+    dept = request.args.get("department", "")
+    rows = employees.search(db, g.user, q, status, dept)
+    return render_template("employees.html", rows=rows, q=q, status=status, dept=dept,
+                           departments=employees.departments(db))
+
+
+@bp.route("/employees/new", methods=["GET", "POST"])
+@login_required
+def employee_new():
+    from .permissions import require_hr
+    require_hr(g.user, "add employees")
+    db = get_db()
+    values = {"role": "employee", "join_date": today().isoformat()}
+    error_field = None
+    if request.method == "POST":
+        values = form_data()
+        try:
+            eid = employees.create(db, g.user, values, current_app.config["DEMO_PASSWORD"])
+            flash(f"{values.get('name')} was added. Their first password is the demo password.", "ok")
+            return redirect(url_for("pages.employee_detail", eid=eid))
+        except AppError as e:
+            flash(e.message, "error")
+            error_field = e.field
+    return render_template("employee_form.html", emp=None, values=values, error_field=error_field,
+                           managers=employees.possible_managers(db), departments=employees.departments(db))
+
+
+@bp.route("/employees/<int:eid>")
+@login_required
+def employee_detail(eid):
+    db = get_db()
+    emp = employees.get_for(db, g.user, eid)
+    t = today()
+    mgr = db.execute("SELECT id, name FROM employees WHERE id = ?", (emp["manager_id"],)).fetchone() if emp["manager_id"] else None
+    reports = db.execute("SELECT id, name, designation, is_active FROM employees WHERE manager_id = ? ORDER BY name",
+                         (emp["id"],)).fetchall()
+    bal = leave.balances(db, g.user, eid, t)
+    reqs = leave.list_for(db, g.user, "employee", employee_id=eid)[:10]
+    return render_template("employee_detail.html", emp=emp, mgr=mgr, reports=reports, bal=bal, reqs=reqs,
+                           can_decide=can_decide_leave(g.user, emp), today=t)
+
+
+@bp.route("/employees/<int:eid>/edit", methods=["GET", "POST"])
+@login_required
+def employee_edit(eid):
+    db = get_db()
+    emp = employees.get_for(db, g.user, eid)
+    if not is_hr(g.user) and g.user["id"] != emp["id"]:
+        raise PermissionDenied("Only HR can edit someone else's record.")
+    values = dict(emp)
+    error_field = None
+    if request.method == "POST":
+        values = {**values, **form_data()}
+        try:
+            employees.update(db, g.user, eid, form_data())
+            flash("Saved.", "ok")
+            return redirect(url_for("pages.employee_detail", eid=eid))
+        except AppError as e:
+            flash(e.message, "error")
+            error_field = e.field
+    return render_template("employee_form.html", emp=emp, values=values, error_field=error_field,
+                           managers=[m for m in employees.possible_managers(db) if m["id"] != emp["id"]],
+                           departments=employees.departments(db))
+
+
+@bp.post("/employees/<int:eid>/deactivate")
+@login_required
+def employee_deactivate(eid):
+    try:
+        n = employees.deactivate(get_db(), g.user, eid)
+        msg = "Deactivated. They can't log in now, and their records are kept."
+        if n:
+            msg += f" {n} pending leave request(s) were cancelled."
+        flash(msg, "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=eid))
+
+
+@bp.post("/employees/<int:eid>/reactivate")
+@login_required
+def employee_reactivate(eid):
+    try:
+        employees.reactivate(get_db(), g.user, eid)
+        flash("Reactivated. They can log in again.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=eid))
+
+
+@bp.post("/account/password")
+@login_required
+def change_password():
+    try:
+        employees.set_password(get_db(), g.user, g.user["id"], request.form.get("current_password"),
+                               request.form.get("new_password"))
+        flash("Password changed.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=g.user["id"]))
+
+
+# ----------------------------------------------------------------- attendance
+
+@bp.route("/attendance")
+@login_required
+def attendance_today():
+    db = get_db()
+    t = today()
+    day = request.args.get("date", t.isoformat())
+    try:
+        day_d = date.fromisoformat(day)
+    except ValueError:
+        day_d = t
+    people = employees.search(db, g.user, status="active")
+    if g.user["role"] == "employee":
+        people = [p for p in people if p["id"] == g.user["id"]]
+    marks = {r["employee_id"]: r["status"] for r in db.execute(
+        "SELECT employee_id, status FROM attendance WHERE date = ?", (day_d.isoformat(),))}
+    leave_today = {r["employee_id"]: r["leave_type"] for r in db.execute(
+        "SELECT employee_id, leave_type FROM leave_requests WHERE status = 'approved' AND start_date <= ? AND end_date >= ?",
+        (day_d.isoformat(), day_d.isoformat()))}
+    from .leave_rules import holiday_dates, is_weekend
+    hol = holiday_dates(db).get(day_d)
+    return render_template("attendance.html", people=people, marks=marks, leave_today=leave_today,
+                           day=day_d, today=t, holiday=hol, weekend=is_weekend(day_d),
+                           statuses=attendance.STATUSES)
+
+
+@bp.post("/attendance/mark")
+@login_required
+def attendance_mark():
+    db = get_db()
+    day = request.form.get("date", today().isoformat())
+    done, errors = 0, []
+    # a form can send many people at once: status_<employee_id>=present
+    items = [(k.split("_", 1)[1], v) for k, v in request.form.items() if k.startswith("status_") and v]
+    for eid, status in items:
+        try:
+            attendance.mark(db, g.user, eid, day, status, today())
+            done += 1
+        except AppError as e:
+            name = db.execute("SELECT name FROM employees WHERE id = ?", (eid,)).fetchone()
+            errors.append(f"{name['name'] if name else eid}: {e.message}")
+    if done:
+        flash(f"Saved attendance for {done} {'person' if done == 1 else 'people'}.", "ok")
+    for e in errors[:5]:
+        flash(e, "error")
+    if not items:
+        flash("Pick a status for at least one person.", "error")
+    return back("pages.attendance_today")
+
+
+@bp.route("/attendance/<int:eid>")
+@login_required
+def attendance_month(eid):
+    t = today()
+    month = request.args.get("month", f"{t.year}-{t.month:02d}")
+    try:
+        y, m = (int(x) for x in month.split("-"))
+    except ValueError:
+        y, m = t.year, t.month
+    view = attendance.month_view(get_db(), g.user, eid, y, m, t)
+    prev_m = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+    next_m = f"{y + 1}-01" if m == 12 else f"{y}-{m + 1:02d}"
+    return render_template("attendance_month.html", v=view, prev_m=prev_m, next_m=next_m, today=t)
+
+
+# ---------------------------------------------------------------------- leave
+
+@bp.route("/leave")
+@login_required
+def leave_page():
+    db = get_db()
+    t = today()
+    bal = leave.balances(db, g.user, g.user["id"], t)
+    reqs = leave.list_for(db, g.user, "mine")
+    others = employees.search(db, g.user, status="active") if is_hr(g.user) else []
+    return render_template("leave.html", bal=bal, reqs=reqs, today=t, others=others,
+                           values=request.args)
+
+
+@bp.post("/leave/apply")
+@login_required
+def leave_apply():
+    try:
+        leave.apply(get_db(), g.user, form_data(), today())
+        flash("Leave request sent for approval. The days are held from your balance until it's decided.", "ok")
+        return redirect(url_for("pages.leave_page"))
+    except AppError as e:
+        flash(e.message, "error")
+        return redirect(url_for("pages.leave_page", **form_data()))
+
+
+@bp.route("/leave/approvals")
+@login_required
+def approvals():
+    if g.user["role"] not in (HR, MANAGER):
+        raise PermissionDenied("Only managers and HR approve leave.")
+    db = get_db()
+    status = request.args.get("status", "pending")
+    rows = leave.list_for(db, g.user, "team", status if status != "all" else "")
+    return render_template("approvals.html", rows=rows, status=status)
+
+
+@bp.post("/leave/<int:rid>/<action>")
+@login_required
+def leave_action(rid, action):
+    db = get_db()
+    try:
+        if action == "approve":
+            leave.decide(db, g.user, rid, True, request.form.get("note", ""))
+            flash("Approved.", "ok")
+        elif action == "reject":
+            leave.decide(db, g.user, rid, False, request.form.get("note", ""))
+            flash("Rejected. The days are back in their balance.", "ok")
+        elif action == "cancel":
+            leave.cancel(db, g.user, rid, today())
+            flash("Cancelled. The days are back in the balance.", "ok")
+        else:
+            abort(404)
+    except AppError as e:
+        flash(e.message, "error")
+    return back("pages.leave_page")
+
+
+@bp.route("/holidays")
+@login_required
+def holidays():
+    rows = get_db().execute("SELECT date, name FROM holidays ORDER BY date").fetchall()
+    return render_template("holidays.html", rows=rows, today=today())
+
+
+# ------------------------------------------------------------------------- AI
+
+@bp.route("/assistant", methods=["GET", "POST"])
+@login_required
+def assistant():
+    from .ai import llm, policy
+    db = get_db()
+    result, question = None, ""
+    if request.method == "POST":
+        question = request.form.get("question", "")
+        try:
+            result = policy.ask(db, g.user, question)
+        except AppError as e:
+            flash(e.message, "error")
+    history = db.execute(
+        "SELECT question, answer, section, answered, created_at FROM assistant_log WHERE employee_id = ? ORDER BY id DESC LIMIT 6",
+        (g.user["id"],)).fetchall()
+    doc = policy.load_policy()
+    return render_template("assistant.html", result=result, question=question, history=history,
+                           doc=doc, status=llm.status())
+
+
+@bp.route("/screening", methods=["GET", "POST"])
+@login_required
+def screening_page():
+    from .ai import llm, screening
+    from .permissions import require_hr
+    require_hr(g.user, "use resume screening")
+    db = get_db()
+    result = None
+    if request.method == "POST":
+        try:
+            result = screening.run(db, force=request.form.get("force") == "1")
+            if result.get("errors"):
+                for e in result["errors"][:3]:
+                    flash(e, "error")
+        except AppError as e:
+            flash(e.message, "error")
+    if result is None:
+        result = screening.cached(db)
+    return render_template("screening.html", result=result, inputs=screening.load_inputs(), status=llm.status())

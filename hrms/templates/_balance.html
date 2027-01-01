@@ -1,0 +1,15 @@
+{# balance cards; needs `bal` #}
+<div class="balances">
+  {% for t, b in bal.items() %}
+  <div class="bal bal-{{ t }}">
+    <div class="bal-top"><span>{{ t|capitalize }} leave</span><small>{{ b.year }}</small></div>
+    <div class="bal-num">{{ b.available }}<small> day{{ '' if b.available == 1 else 's' }} free now</small></div>
+    <div class="meter"><i style="width: {{ (100 * (b.used + b.pending) / b.entitlement) if b.entitlement else 0 }}%"></i></div>
+    <dl>
+      <div><dt>{{ 'Credited so far' if t == 'casual' else 'Credited' }}</dt><dd>{{ b.credited }}{% if t == 'casual' %} of {{ b.entitlement }}{% endif %}</dd></div>
+      <div><dt>Approved</dt><dd>{{ b.used }}</dd></div>
+      <div><dt>Pending</dt><dd>{{ b.pending }}</dd></div>
+    </dl>
+  </div>
+  {% endfor %}
+</div>

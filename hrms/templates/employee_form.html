@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit ' ~ emp.name if emp else 'Add employee' }}{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head"><div><p class="eyebrow">{{ 'Edit record' if emp else 'New employee' }}</p>
+<h1>{{ emp.name if emp else 'Add an employee' }}</h1></div></header>
+<form method="post" class="card form narrow-l" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% macro field(name, label, type='text', required=false, hint='') %}
+    <label class="{{ 'bad' if error_field == name }}">{{ label }}{% if required %} <em>*</em>{% endif %}
+      <input name="{{ name }}" type="{{ type }}" value="{{ values.get(name) or '' }}" {{ 'required' if required }}>
+      {% if hint %}<small>{{ hint }}</small>{% endif %}
+    </label>
+  {% endmacro %}
+  {% if hr %}
+  <div class="cols2">
+    {{ field('name', 'Full name', required=true) }}
+    {{ field('email', 'Work email', 'email', required=true) }}
+    {{ field('emp_code', 'Employee code', hint='Leave empty to make one automatically' if not emp else '') }}
+    {{ field('phone', 'Phone') }}
+    <label class="{{ 'bad' if error_field == 'department' }}">Department
+      <input name="department" list="depts" value="{{ values.get('department') or '' }}">
+      <datalist id="depts">{% for d in departments %}<option value="{{ d }}">{% endfor %}</datalist>
+    </label>
+    {{ field('designation', 'Job title') }}
+    {{ field('join_date', 'Joining date', 'date', required=true, hint='Leave for this year is pro-rated from this date') }}
+    <label class="{{ 'bad' if error_field == 'role' }}">Portal role <em>*</em>
+      <select name="role">{% for r in ('employee', 'manager', 'hr_admin') %}<option value="{{ r }}" {{ 'selected' if values.get('role') == r }}>{{ ROLE_LABELS[r] }}</option>{% endfor %}</select>
+    </label>
+    <label class="{{ 'bad' if error_field == 'manager_id' }}">Manager
+      <select name="manager_id"><option value="">No manager</option>
+        {% for m in managers %}<option value="{{ m.id }}" {{ 'selected' if values.get('manager_id')|string == m.id|string }}>{{ m.name }} ({{ ROLE_LABELS[m.role] }})</option>{% endfor %}
+      </select>
+      <small>Only managers and HR admins can have reports</small>
+    </label>
+  </div>
+  {% else %}
+    <p class="muted">You can change your phone number here. For anything else, ask HR.</p>
+    {{ field('phone', 'Phone') }}
+  {% endif %}
+  <div class="actions"><button class="btn primary">Save</button>
+  <a class="btn ghost" href="{{ url_for('pages.employee_detail', eid=emp.id) if emp else url_for('pages.employee_list') }}">Cancel</a></div>
+</form>
+{% endblock %}
