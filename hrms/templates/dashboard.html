@@ -35,9 +35,9 @@
 <div class="grid2">
   <section class="card">
     <div class="card-head"><h2>Waiting for approval</h2><a href="{{ url_for('pages.approvals') }}">See all</a></div>
-    {% if d.pending_approvals.items %}
+    {% if d.pending_approvals['items'] %}
     <ul class="list">
-      {% for p in d.pending_approvals.items %}
+      {% for p in d.pending_approvals['items'] %}
       <li>
         <div><b>{{ p.employee_name }}</b><small>{{ p.leave_type|capitalize }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></div>
         <div class="row-actions">
