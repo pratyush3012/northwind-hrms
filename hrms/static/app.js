@@ -1,6 +1,6 @@
 /* Small progressive enhancements. The portal works fully without this file:
    forms post normally and the server does every check. This only adds motion,
-   toasts, a confirm dialog, loading states and a live leave day counter. */
+   toasts, a confirm dialog, loading states, a calendar picker for leave and WFH, and confetti. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -18,7 +18,7 @@
     var box = document.getElementById("toasts");
     if (!box) { box = document.createElement("div"); box.id = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
     var t = document.createElement("div");
-    t.className = "toast " + (kind === "error" ? "error" : "ok");
+    t.className = "toast " + (kind === "error" ? "error" : kind === "celebrate" ? "celebrate" : "ok");
     t.setAttribute("role", kind === "error" ? "alert" : "status");
     var icon = document.createElement("span"); icon.className = "ti"; icon.innerHTML = ICONS[kind === "error" ? "error" : "ok"];
     var msg = document.createElement("span"); msg.textContent = text;
@@ -30,7 +30,7 @@
     setTimeout(gone, kind === "error" ? 7000 : 4200);
   }
   window.hrmsToast = toast;
-  $$(".main > .flash, .glass .flash.ok").forEach(function (f) { toast(f.textContent.trim(), f.classList.contains("error") ? "error" : "ok"); });
+  $$(".main > .flash, .glass .flash.ok").forEach(function (f) { toast(f.textContent.trim(), f.classList.contains("error") ? "error" : f.classList.contains("celebrate") ? "celebrate" : "ok"); });
 
   /* ---------------------------------------------------------------- phone tables: label each cell */
   $$("table.stack").forEach(function (t) {
@@ -194,34 +194,150 @@
     });
   });
 
-  /* ---------------------------------------------------------------- leave form: live day count */
-  var lf = document.querySelector("[data-holidays]");
-  if (lf) {
-    var hol = {};
-    try { JSON.parse(lf.getAttribute("data-holidays")).forEach(function (h) { hol[h.date] = h.name; }); } catch (err) { /* keep going without */ }
-    var out = document.getElementById("live-count");
-    var s = lf.querySelector("[name=start_date]"), en = lf.querySelector("[name=end_date]");
-    var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-    var parse = function (v) { var p = v.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); };
-    var update = function () {
-      if (!s.value) { out.hidden = true; return; }
-      var a = parse(s.value), b = parse(en.value || s.value);
-      out.hidden = false; out.classList.remove("err");
-      if (b < a) { out.classList.add("err"); out.innerHTML = "<span>The end date is before the start date.</span>"; return; }
-      var n = 0, skipped = [], d = new Date(a);
-      while (d <= b && n < 400) {
-        var k = iso(d), wd = d.getDay();
-        if (wd === 0 || wd === 6) { /* weekend */ }
-        else if (hol[k]) skipped.push(hol[k]);
-        else n++;
-        d.setDate(d.getDate() + 1);
-      }
-      var b1 = document.createElement("b"); b1.textContent = n;
-      var t = document.createElement("span");
-      t.textContent = (n === 1 ? "working day" : "working days") + (skipped.length ? ". Skipping " + skipped.join(", ") + " and weekends." : ". Weekends aren't counted.");
-      if (n === 0) { out.classList.add("err"); t.textContent = "No working days in these dates, so there's nothing to apply for."; }
-      out.innerHTML = ""; out.appendChild(b1); out.appendChild(t);
-    };
-    s.addEventListener("input", update); en.addEventListener("input", update); update();
+  /* ---------------------------------------------------------------- confetti for good news */
+  function confetti() {
+    if (calm) return;
+    var c = document.createElement("canvas"); c.id = "confetti"; document.body.appendChild(c);
+    var ctx = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight;
+    var colors = ["#ff9a3d", "#ff5a4e", "#ffb547", "#1c9b72", "#e83e6b", "#ffffff"];
+    var bits = [];
+    for (var i = 0; i < 140; i++) bits.push({ x: W / 2 + (Math.random() - .5) * 160, y: H * .35, vx: (Math.random() - .5) * 14,
+      vy: -Math.random() * 14 - 4, r: Math.random() * 6 + 3, c: colors[i % colors.length], a: Math.random() * 6, s: (Math.random() - .5) * .4 });
+    var t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, W, H);
+      bits.forEach(function (b) { b.vy += .35; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.a += b.s;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.c; ctx.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2); ctx.restore(); });
+      if (t - t0 < 2600) requestAnimationFrame(frame); else c.remove();
+    })(t0);
   }
+  window.hrmsConfetti = confetti;
+  if (document.querySelector(".main > .flash.celebrate")) setTimeout(confetti, 250);
+
+  /* ---------------------------------------------------------------- calendar picker (leave and WFH) */
+  $$("[data-picker]").forEach(function (form) {
+    var P; try { P = JSON.parse(form.getAttribute("data-picker")); } catch (e) { return; }
+    var mode = form.getAttribute("data-mode");
+    var grid = form.querySelector("[data-pk-grid]"), title = form.querySelector("[data-pk-title]");
+    var inStart = form.querySelector("[data-pk-start]"), inEnd = form.querySelector("[data-pk-end]");
+    var warnBox = form.querySelector("[data-pk-warn]"), okBox = form.querySelector("[data-pk-ok]");
+    var ring = form.querySelector("[data-pk-ring]"), left = form.querySelector("[data-pk-left]");
+    var daysEl = form.querySelector("[data-pk-days]"), rangeEl = form.querySelector("[data-pk-range]");
+    var forSel = form.querySelector("[data-pk-for]");
+    var C = 238.76, MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    var parse = function (v) { if (!v) return null; var p = v.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); };
+    var today = parse(P.today), join = parse(P.join_date);
+    var start = parse(inStart.value), end = inEnd ? parse(inEnd.value) : null, hover = null;
+    var view = new Date((start || today).getFullYear(), (start || today).getMonth(), 1);
+    var wfhSet = {}; (P.wfh || []).forEach(function (d) { wfhSet[d] = 1; });
+    var isWeekend = function (d) { var w = d.getDay(); return w === 0 || w === 6; };
+    var takenBy = function (k) { for (var i = 0; i < (P.taken || []).length; i++) { var t = P.taken[i]; if (t.start_date <= k && k <= t.end_date) return t; } return null; };
+    var type = function () { var r = form.querySelector("[name=leave_type]:checked"); return r ? r.value : "casual"; };
+    var forSelf = function () { return !forSel || forSel.value === forSel.options[0].value; };
+
+    function range() {
+      if (!start) return [];
+      var a = start, b = end || (hover && hover >= start ? hover : start), out = [], d = new Date(a);
+      while (d <= b && out.length < 400) { out.push(new Date(d)); d.setDate(d.getDate() + 1); }
+      return out;
+    }
+    function draw() {
+      title.textContent = MONTHS[view.getMonth()] + " " + view.getFullYear();
+      var html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(function (h) { return '<div class="h">' + h + "</div>"; }).join("");
+      var first = new Date(view), lead = (first.getDay() + 6) % 7;
+      for (var i = 0; i < lead; i++) html += '<div class="pk-day blank"></div>';
+      var sel = {}; range().forEach(function (d) { sel[iso(d)] = 1; });
+      var dcount = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+      for (var n = 1; n <= dcount; n++) {
+        var d = new Date(view.getFullYear(), view.getMonth(), n), k = iso(d), cls = ["pk-day"], lab = "";
+        var hol = P.holidays[k], tk = mode === "leave" ? takenBy(k) : (wfhSet[k] ? 1 : null);
+        if (isWeekend(d)) { cls.push("off"); }
+        if (hol) { cls.push("hol"); lab = hol; }
+        if (tk) { cls.push("taken"); lab = mode === "leave" ? (tk.status === "pending" ? "Pending" : "Booked") : "Requested"; }
+        if (mode === "wfh" && !tk && takenBy(k)) { cls.push("taken"); lab = "On leave"; }
+        if (d < today) cls.push("past");
+        if (k === P.today) cls.push("today");
+        if (sel[k]) cls.push("in");
+        if ((start && k === iso(start)) || (end && k === iso(end))) cls.push("edge");
+        html += '<button type="button" class="' + cls.join(" ") + '" data-d="' + k + '" aria-label="' + d.toDateString() + (lab ? ", " + lab : "") + '"' + (sel[k] ? ' aria-pressed="true"' : "") + ">" + n + (lab ? "<small>" + lab.replace(/[<>&"]/g, "") + "</small>" : "") + "</button>";
+      }
+      grid.innerHTML = html;
+      update();
+    }
+    function show(el, text) { el.textContent = text || ""; el.classList.toggle("show", !!text); }
+    function setRing(value, max) {
+      var frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+      ring.style.strokeDashoffset = String(C * (1 - frac));
+      left.textContent = String(Math.max(0, value));
+    }
+    function update() {
+      var warn = "", ok = "";
+      if (mode === "wfh") {
+        var perWeek = P.per_week || 2, lw = perWeek;
+        if (start) {
+          var k = iso(start), mon = new Date(start); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+          var used = 0; for (var i = 0; i < 7; i++) { var x = new Date(mon); x.setDate(mon.getDate() + i); if (wfhSet[iso(x)]) used++; }
+          lw = perWeek - used;
+          var probationEnd = new Date(join); probationEnd.setDate(probationEnd.getDate() + (P.probation_days || 30));
+          if (isWeekend(start)) warn = "That's a weekend, so there's nothing to request.";
+          else if (P.holidays[k]) warn = "That's a company holiday (" + P.holidays[k] + ").";
+          else if (wfhSet[k]) warn = "You already asked to work from home that day.";
+          else if (takenBy(k)) warn = "You have leave on that day.";
+          else if (start < probationEnd) warn = "New joiners work from the office for their first month.";
+          else if (lw <= 0) warn = "You already have " + used + " work from home days that week. The limit is " + perWeek + ".";
+          else ok = "Looks good. After this you'll have " + (lw - 1) + " left that week.";
+          daysEl.textContent = start.toDateString().slice(0, 10);
+          setRing(Math.max(0, lw - (warn ? 0 : 1)), perWeek);
+        } else { setRing(perWeek, perWeek); }
+        rangeEl.textContent = start ? "Days left that week after this one" : "Pick a day on the calendar";
+        show(warnBox, warn); show(okBox, warn ? "" : ok);
+        return;
+      }
+      var days = range().filter(function (d) { return !isWeekend(d) && !P.holidays[iso(d)]; }).length;
+      var t = type(), avail = t === "sick" ? P.sick_left : (start && start.getFullYear() === P.year ? P.casual_room[String(start.getMonth() + 1)] : P.casual_room[String(today.getMonth() + 1)]);
+      var ent = P.entitlement[t] || 1;
+      if (start) {
+        var b = end || start, skipped = range().length - days;
+        daysEl.textContent = days + (days === 1 ? " working day" : " working days");
+        rangeEl.textContent = start.toDateString().slice(4, 10) + (iso(b) !== iso(start) ? " to " + b.toDateString().slice(4, 10) : "") + (skipped ? " · " + skipped + " weekend or holiday day" + (skipped === 1 ? "" : "s") + " skipped" : "");
+        var clash = null; range().some(function (d) { clash = takenBy(iso(d)); return !!clash; });
+        if (start < join) warn = "That's before your joining date.";
+        else if (b.getFullYear() !== start.getFullYear()) warn = "A request can't cross into a new year. Split it into two.";
+        else if (days === 0) warn = "These dates are only weekends or holidays, so no leave is needed.";
+        else if (clash) warn = "These dates overlap your " + clash.status + " " + clash.leave_type + " leave (" + clash.start_date + " to " + clash.end_date + ").";
+        else if (forSelf() && start.getFullYear() === P.year && days > avail) warn = "Not enough " + t + " leave: this needs " + days + ", and " + avail + " can be booked for " + MONTHS[start.getMonth()] + (t === "casual" ? " (casual lands 1 a month)." : ".");
+        else ok = forSelf() ? "Looks good. You'll have " + Math.max(0, avail - days) + " " + t + " day" + (avail - days === 1 ? "" : "s") + " left after this." : "The server will check their balance when you send it.";
+        setRing(forSelf() ? Math.max(0, avail - (warn ? 0 : days)) : avail, ent);
+      } else {
+        daysEl.textContent = "0 days"; rangeEl.textContent = "Tap a start day, then an end day";
+        setRing(avail, ent);
+      }
+      show(warnBox, warn); show(okBox, warn ? "" : ok);
+    }
+    grid.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-d]"); if (!b) return;
+      var d = parse(b.getAttribute("data-d"));
+      if (mode === "wfh" || !start || end || d < start) { start = d; end = null; }
+      else { end = d; }
+      if (mode !== "wfh" && end && iso(end) === iso(start)) end = null;
+      inStart.value = iso(start); if (inEnd) inEnd.value = end ? iso(end) : "";
+      draw();
+    });
+    grid.addEventListener("mouseover", function (e) {
+      var b = e.target.closest("[data-d]"); if (!b || mode === "wfh" || !start || end) return;
+      hover = parse(b.getAttribute("data-d")); draw();
+    });
+    grid.addEventListener("mouseleave", function () { if (hover) { hover = null; draw(); } });
+    form.querySelector("[data-pk-prev]").addEventListener("click", function () { view.setMonth(view.getMonth() - 1); draw(); });
+    form.querySelector("[data-pk-next]").addEventListener("click", function () { view.setMonth(view.getMonth() + 1); draw(); });
+    $$("[name=leave_type]", form).forEach(function (r) { r.addEventListener("change", update); });
+    if (forSel) forSel.addEventListener("change", update);
+    [inStart, inEnd].forEach(function (inp) { if (inp) inp.addEventListener("change", function () {
+      start = parse(inStart.value); end = inEnd ? parse(inEnd.value) : null;
+      if (start) view = new Date(start.getFullYear(), start.getMonth(), 1);
+      draw();
+    }); });
+    draw();
+  });
 })();
