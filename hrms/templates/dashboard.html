@@ -17,7 +17,11 @@
   <a href="{{ url_for('pages.leave_page') }}"><span class="qi">{{ icon('leaf') }}</span><span>Apply leave<small>Pick dates on a calendar</small></span></a>
   <a href="{{ url_for('more.wfh_page') }}"><span class="qi">{{ icon('laptop') }}</span><span>Work from home<small>Up to 2 days a week</small></span></a>
   <a href="{{ url_for('more.payslips') }}"><span class="qi">{{ icon('wallet') }}</span><span>Payslips<small>Download any month</small></span></a>
+  {% if g.user.role == HR %}
+  <a href="{{ url_for('hiring.jobs') }}"><span class="qi">{{ icon('briefcase') }}</span><span>Jobs and candidates<small>{{ nav_counts.hiring }} new application{{ '' if nav_counts.hiring == 1 else 's' }}</small></span></a>
+  {% else %}
   <a href="{{ url_for('more.helpdesk') }}"><span class="qi">{{ icon('help') }}</span><span>Raise a ticket<small>HR replies here</small></span></a>
+  {% endif %}
 </nav>
 
 {% if g.user.role in (HR, MANAGER) %}
@@ -44,6 +48,14 @@
     <b data-count="{{ d.pending_approvals.count + wfh_pending + res_pending }}">{{ d.pending_approvals.count + wfh_pending + res_pending }}</b>
     <small>{{ d.pending_approvals.count }} leave · {{ wfh_pending }} work from home · {{ res_pending }} resignation{% if g.user.role == HR %} · {{ open_tickets }} open tickets{% endif %}</small>
   </a>
+  {% if hiring.jobs or g.user.role == HR %}
+  <a class="stat" href="{{ url_for('hiring.jobs') }}" data-tilt data-reveal>
+    <span class="ico pop">{{ icon('briefcase') }}</span>
+    <span class="eyebrow">{{ 'Hiring' if g.user.role == HR else 'Jobs you hire for' }}</span>
+    <b data-count="{{ hiring.new }}">{{ hiring.new }}</b>
+    <small>new application{{ '' if hiring.new == 1 else 's' }} · {{ hiring.active }} in process · {{ hiring.jobs }} open job{{ '' if hiring.jobs == 1 else 's' }}</small>
+  </a>
+  {% endif %}
 </section>
 
 <div class="grid2">
@@ -81,7 +93,7 @@
     <ul class="list">
       {% for p in d.pending_approvals['items'] %}
       <li>
-        <div class="person"><span class="av">{{ p.employee_name[:1] }}</span><span><b>{{ p.employee_name }}</b><small>{{ p.leave_type|capitalize }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></span></div>
+        <div class="person"><span class="av">{{ p.employee_name[:1] }}</span><span><b>{{ p.employee_name }}</b><small>{{ p.leave_type|capitalize }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %}{% if p.start_date[:4] != today_iso[:4] %} {{ p.start_date[:4] }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></span></div>
         <div class="row-actions">
           <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
           <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='reject') }}" data-confirm="{{ p.employee_name }}'s {{ p.days }} day{{ '' if p.days == 1 else 's' }} go back to their balance." data-confirm-title="Reject this leave?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>

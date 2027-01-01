@@ -1,16 +1,32 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Org chart{% endblock %}
-{% macro node(n) %}
-<li>
-  <a href="{{ url_for('pages.employee_detail', eid=n.id) }}" class="org-card r-{{ n.role }} {{ 'me' if n.id == g.user.id }}" data-tilt>
-    <span class="av">{{ n.name[:1] }}</span><span><b>{{ n.name }}</b><small>{{ n.designation or '' }}</small><small class="muted">{{ n.department or '' }}{% if n.reports %} · {{ n.reports|length }} report{{ 's' if n.reports|length != 1 }}{% endif %}</small></span>
-  </a>
-  {% if n.reports %}<ul>{% for k in n.reports %}{{ node(k) }}{% endfor %}</ul>{% endif %}
-</li>
+{% macro person(n, cls='') %}
+<a href="{{ url_for('pages.employee_detail', eid=n.id) }}" class="org-card r-{{ n.role }} {{ cls }} {{ 'me' if n.id == g.user.id }}">
+  <span class="av">{{ n.name[:1] }}</span><span><b>{{ n.name }}</b><small>{{ n.designation or '' }}</small></span>
+</a>
+{% endmacro %}
+{% macro reports(list) %}
+<ul class="org-list">
+  {% for k in list %}<li>{{ person(k, 'sm') }}{% if k.reports %}{{ reports(k.reports) }}{% endif %}</li>{% endfor %}
+</ul>
 {% endmacro %}
 {% block content %}
-<header class="head" data-reveal><div><p class="eyebrow">Who reports to whom</p><h1>Org chart</h1></div></header>
-<section class="card org-wrap" data-reveal>
-  <ul class="org">{% for n in tree %}{{ node(n) }}{% endfor %}</ul>
+<header class="head" data-reveal><div><p class="eyebrow">Who reports to whom · tap anyone you're allowed to see</p><h1>Org chart</h1></div></header>
+{% for root in tree %}
+<section class="org-top" data-reveal>
+  <div class="org-root">{{ person(root, 'lg') }}<span class="org-note">{{ root.reports|length }} direct report{{ '' if root.reports|length == 1 else 's' }}</span></div>
+  <div class="org-teams">
+    {% for m in root.reports %}
+    <article class="org-team card {{ 'has-me' if m.id == g.user.id }}">
+      {{ person(m) }}
+      {% if m.reports %}
+      <p class="eyebrow">{{ m.department or 'Team' }} · {{ m.reports|length }} {{ 'person' if m.reports|length == 1 else 'people' }}</p>
+      {{ reports(m.reports) }}
+      {% else %}<p class="muted small">No direct reports</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
 </section>
+{% endfor %}
 {% endblock %}

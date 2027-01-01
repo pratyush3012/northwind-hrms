@@ -65,15 +65,23 @@
   window.addEventListener("pageshow", function () { document.body.classList.remove("leaving"); bar.style.width = "0"; bar.style.opacity = "0"; });
 
   /* ---------------------------------------------------------------- count up numbers */
+  function inr(n) {   /* 173625 -> 1,73,625 (Indian grouping) */
+    var s = String(Math.abs(n)), head = s.slice(0, -3), tail = s.slice(-3), parts = [];
+    while (head.length > 2) { parts.unshift(head.slice(-2)); head = head.slice(0, -2); }
+    if (head) parts.unshift(head);
+    return (n < 0 ? "-" : "") + (parts.length ? parts.join(",") + "," : "") + tail;
+  }
   $$("[data-count]").forEach(function (el) {
     var end = parseFloat(el.getAttribute("data-count")) || 0;
-    if (calm || end === 0) { el.textContent = String(end); return; }
+    var prefix = el.getAttribute("data-prefix") || "", money = el.hasAttribute("data-prefix");
+    var fmt = function (v) { return prefix + (money ? inr(v) : String(v)); };
+    if (calm || end === 0) { el.textContent = fmt(end); return; }
     var t0 = null, dur = 900;
-    el.textContent = "0";
+    el.textContent = fmt(0);
     function step(t) {
       if (!t0) t0 = t;
       var p = Math.min(1, (t - t0) / dur), eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = String(Math.round(end * eased));
+      el.textContent = fmt(Math.round(end * eased));
       if (p < 1) requestAnimationFrame(step);
     }
     setTimeout(function () { requestAnimationFrame(step); }, 200);
@@ -212,7 +220,7 @@
     })(t0);
   }
   window.hrmsConfetti = confetti;
-  if (document.querySelector(".main > .flash.celebrate")) setTimeout(confetti, 250);
+  if (document.querySelector(".main > .flash.celebrate, .pub-main .flash.celebrate")) setTimeout(confetti, 250);
 
   /* ---------------------------------------------------------------- calendar picker (leave and WFH) */
   $$("[data-picker]").forEach(function (form) {
@@ -223,7 +231,7 @@
     var warnBox = form.querySelector("[data-pk-warn]"), okBox = form.querySelector("[data-pk-ok]");
     var ring = form.querySelector("[data-pk-ring]"), left = form.querySelector("[data-pk-left]");
     var daysEl = form.querySelector("[data-pk-days]"), rangeEl = form.querySelector("[data-pk-range]");
-    var forSel = form.querySelector("[data-pk-for]");
+    var forSel = form.querySelector("[data-pk-for]"), noteBox = form.querySelector("[data-pk-note]");
     var C = 238.76, MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     var parse = function (v) { if (!v) return null; var p = v.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); };
@@ -306,14 +314,18 @@
         else if (b.getFullYear() !== start.getFullYear()) warn = "A request can't cross into a new year. Split it into two.";
         else if (days === 0) warn = "These dates are only weekends or holidays, so no leave is needed.";
         else if (clash) warn = "These dates overlap your " + clash.status + " " + clash.leave_type + " leave (" + clash.start_date + " to " + clash.end_date + ").";
+        else if (t === "casual" && forSelf() && P.casual_earliest && iso(start) < P.casual_earliest) warn = "Casual leave needs 3 working days' notice, so the earliest start is " + parse(P.casual_earliest).toDateString().slice(0, 10) + ". If you're unwell, pick sick leave.";
         else if (forSelf() && start.getFullYear() === P.year && days > avail) warn = "Not enough " + t + " leave: this needs " + days + ", and " + avail + " can be booked for " + MONTHS[start.getMonth()] + (t === "casual" ? " (casual lands 1 a month)." : ".");
         else ok = forSelf() ? "Looks good. You'll have " + Math.max(0, avail - days) + " " + t + " day" + (avail - days === 1 ? "" : "s") + " left after this." : "The server will check their balance when you send it.";
+        if (!warn && t === "sick" && days > (P.note_after || 2)) ok += " Attach a doctor's note, since this is more than " + (P.note_after || 2) + " days.";
+        if (!warn && P.holiday_years && P.holiday_years.indexOf(start.getFullYear()) < 0) ok += " The " + start.getFullYear() + " holiday list isn't out yet, so every weekday counts.";
         setRing(forSelf() ? Math.max(0, avail - (warn ? 0 : days)) : avail, ent);
       } else {
         daysEl.textContent = "0 days"; rangeEl.textContent = "Tap a start day, then an end day";
         setRing(avail, ent);
       }
       show(warnBox, warn); show(okBox, warn ? "" : ok);
+      if (noteBox) noteBox.classList.toggle("show", t === "sick");
     }
     grid.addEventListener("click", function (e) {
       var b = e.target.closest("[data-d]"); if (!b) return;
