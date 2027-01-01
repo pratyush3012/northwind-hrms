@@ -72,7 +72,7 @@ def clock_out():
 def day_edit(eid):
     db = get_db()
     emp = employees.get_for(db, g.user, eid)
-    if not (is_hr(g.user) or manages(g.user, emp)):
+    if not (is_hr(g.user) or manages(g.user, emp, "edit_attendance")):
         raise PermissionDenied("Only HR or their manager can edit a day. To fix your own day, send a fix request.")
     d = request.values.get("date", today().isoformat())
     try:
@@ -208,8 +208,6 @@ def comp_off_action(cid, action):
 @bp.route("/attendance/register")
 @login_required
 def register():
-    if g.user["role"] not in (HR, MANAGER):
-        raise PermissionDenied("Only managers and HR see the attendance register.")
     y, m = _month_arg()
     reg = attendance.register(get_db(), g.user, y, m, today())
     if request.args.get("format") == "csv":

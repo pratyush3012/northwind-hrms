@@ -9,7 +9,9 @@ def summary(conn, user, today: date) -> dict:
     if is_hr(user):
         scope_sql, scope_args, scope_label = "", [], "Company"
     else:
-        scope_sql, scope_args, scope_label = "AND (e.manager_id = ?)", [user["id"]], "Your team"
+        from . import access
+        scope_sql, scope_args = access.team_filter(conn, user, "view_team")
+        scope_label = "Your team"
 
     iso = today.isoformat()
     # headcount counts people who have started; future joiners are shown separately
@@ -50,9 +52,11 @@ def summary(conn, user, today: date) -> dict:
             """SELECT r.*, e.name AS employee_name FROM leave_requests r JOIN employees e ON e.id = r.employee_id
                WHERE r.status = 'pending' AND r.employee_id != ? ORDER BY r.start_date""", (user["id"],)).fetchall()
     else:
+        from . import access
+        f, fa = access.team_filter(conn, user, "approve_requests")
         pending = conn.execute(
-            """SELECT r.*, e.name AS employee_name FROM leave_requests r JOIN employees e ON e.id = r.employee_id
-               WHERE r.status = 'pending' AND e.manager_id = ? ORDER BY r.start_date""", (user["id"],)).fetchall()
+            f"""SELECT r.*, e.name AS employee_name FROM leave_requests r JOIN employees e ON e.id = r.employee_id
+               WHERE r.status = 'pending' {f} ORDER BY r.start_date""", fa).fetchall()
     my_pending = conn.execute(
         "SELECT COUNT(*) FROM leave_requests WHERE employee_id = ? AND status = 'pending'", (user["id"],)).fetchone()[0]
 

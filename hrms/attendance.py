@@ -355,7 +355,9 @@ def regularise_list(conn, user, scope="mine", status=""):
     elif is_hr(user):
         sql.append("AND r.employee_id != ?"); args.append(user["id"])
     else:
-        sql.append("AND e.manager_id = ?"); args.append(user["id"])
+        from . import access
+        f, fa = access.team_filter(conn, user, "approve_requests")
+        sql.append(f); args += fa
     if status:
         sql.append("AND r.request_status = ?"); args.append(status)
     sql.append("ORDER BY CASE r.request_status WHEN 'pending' THEN 0 ELSE 1 END, r.date DESC, r.id DESC")
@@ -474,7 +476,9 @@ def comp_off_list(conn, user, scope="mine", status=""):
     elif is_hr(user):
         sql.append("AND c.employee_id != ?"); args.append(user["id"])
     else:
-        sql.append("AND e.manager_id = ?"); args.append(user["id"])
+        from . import access
+        f, fa = access.team_filter(conn, user, "approve_requests")
+        sql.append(f); args += fa
     if status == "pending":
         sql.append("AND (c.status = 'pending' OR c.use_status = 'pending')")
     elif status:
@@ -485,12 +489,13 @@ def comp_off_list(conn, user, scope="mine", status=""):
 
 def pending_counts(conn, user) -> dict:
     """Fixes and comp offs waiting for this person to decide."""
-    team = "" if is_hr(user) else "AND e.manager_id = :me"
+    from . import access
+    f, fa = access.team_filter(conn, user, "approve_requests")
     reg = conn.execute(f"""SELECT COUNT(*) FROM regularisations r JOIN employees e ON e.id = r.employee_id
-                           WHERE r.request_status = 'pending' AND r.employee_id != :me {team}""", {"me": user["id"]}).fetchone()[0]
+                           WHERE r.request_status = 'pending' AND r.employee_id != ? {f}""", [user["id"]] + fa).fetchone()[0]
     co = conn.execute(f"""SELECT COUNT(*) FROM comp_offs c JOIN employees e ON e.id = c.employee_id
-                          WHERE (c.status = 'pending' OR c.use_status = 'pending') AND c.employee_id != :me {team}""",
-                      {"me": user["id"]}).fetchone()[0]
+                          WHERE (c.status = 'pending' OR c.use_status = 'pending') AND c.employee_id != ? {f}""",
+                      [user["id"]] + fa).fetchone()[0]
     return {"regularise": reg, "compoff": co}
 
 
@@ -570,11 +575,13 @@ CODES = {"present": "P", "half_day": "HD", "absent": "A", "leave": "L", "comp_of
 
 def register(conn, user, year: int, month: int, today: date) -> dict:
     """The monthly register (muster roll): one row per person, one column per day."""
-    if user["role"] not in ("hr_admin", "manager"):
-        raise PermissionDenied("Only managers and HR see the attendance register.")
+    from . import access
+    if not access.has(conn, user, "view_register"):
+        raise PermissionDenied("You don't have access to the attendance register.")
     people = employees.search(conn, user, status="active")
     if not is_hr(user):
-        people = [p for p in people if p["id"] == user["id"] or manages(user, p)]
+        r = access.reach(conn, user, "view_register")
+        people = [p for p in people if p["id"] == user["id"] or r is None or p["id"] in r]
     rows = []
     for p in people:
         v = month_view(conn, user, p["id"], year, month, today)

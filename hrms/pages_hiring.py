@@ -300,4 +300,60 @@ def talent():
 @bp.route("/access")
 @login_required
 def access():
-    return render_template("access.html")
+    from . import access as acc
+    from .config import today
+    db = get_db()
+    u = g.user
+    delegable = [p for p, (_, d, _) in acc.PERMS.items() if d and acc.has(db, u, p)] if not is_hr(u) else []
+    if is_hr(u):
+        people = db.execute("SELECT id, name, role FROM employees WHERE is_active = 1 AND role != 'hr_admin' ORDER BY name").fetchall()
+    else:
+        below = acc.tree(db, u["id"])
+        people = [p for p in db.execute("SELECT id, name, role FROM employees WHERE is_active = 1 ORDER BY name").fetchall()
+                  if p["id"] in below]
+        if not people:
+            delegable = []
+    return render_template("access.html", perms=acc.PERMS, matrix=acc.matrix(db), mine=acc.my_access(db, u),
+                           delegable=delegable, people=people, grants=acc.all_grants(db, u),
+                           plog=acc.log(db) if is_hr(u) else [], today=today())
+
+
+@bp.post("/access/role")
+@login_required
+def access_role():
+    from . import access as acc
+    try:
+        acc.set_role_perm(get_db(), g.user, request.form.get("role", ""), request.form.get("perm", ""),
+                          request.form.get("allowed") == "1",
+                          request.form.get("reason") or "Changed in the roles table")
+        flash("Saved. Everyone with that role has the change now.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("hiring.access"))
+
+
+@bp.post("/access/grant")
+@login_required
+def access_grant():
+    from . import access as acc
+    try:
+        eid = int(request.form.get("employee_id") or 0)
+        acc.grant(get_db(), g.user, eid, _form())
+        flash("Access saved. It works straight away and is in the log.", "ok")
+    except (ValueError, TypeError):
+        flash("Pick a person.", "error")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("hiring.access"))
+
+
+@bp.post("/access/grant/<int:gid>/revoke")
+@login_required
+def access_revoke(gid):
+    from . import access as acc
+    try:
+        acc.revoke(get_db(), g.user, gid, request.form.get("reason", ""))
+        flash("Taken back.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("hiring.access"))

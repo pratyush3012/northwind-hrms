@@ -1,0 +1,88 @@
+{# roles and permissions that can be changed; included at the top of access.html #}
+<section class="card" data-reveal data-tour="my-access">
+  <div class="card-head"><h2>What you can do</h2><small class="muted">From your role, plus anything given to you</small></div>
+  <ul class="perm-list">
+    {% for r in mine.rows %}
+    <li class="{{ 'on' if r.has else 'off' }}"><span class="dot"></span><b>{{ r.desc }}</b><small class="muted">{{ r.scope if r.has else 'No' }}</small></li>
+    {% endfor %}
+  </ul>
+  {% if mine.grants %}
+  <p class="muted small">Given to you: {% for gr in mine.grants %}<b>{{ perms[gr.perm][0] }}</b>{% if gr.effect == 'deny' %} (taken away){% endif %} by {{ gr.granted_by_name }}{% if gr.ends_on %} until {{ gr.ends_on|nice_date }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}.</p>
+  {% endif %}
+</section>
+
+{% if g.user.role == HR %}
+<section class="card flush" data-reveal data-tour="role-matrix">
+  <div class="card-head pad"><h2>What each role can do</h2><small class="muted">HR admins always have everything. Changes apply at once and go in the log.</small></div>
+  <div class="table-scroll">
+  <table class="table perm-table">
+    <thead><tr><th>Permission</th><th class="c">Manager</th><th class="c">Employee</th><th>Can be passed on</th></tr></thead>
+    <tbody>
+    {% for m in matrix %}
+    <tr><td><b>{{ m.desc }}</b></td>
+      {% for role in ('manager', 'employee') %}
+      <td class="c">
+        <form method="post" action="{{ url_for('hiring.access_role') }}" class="perm-toggle">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="perm" value="{{ m.perm }}">
+          <input type="hidden" name="allowed" value="{{ '0' if m[role] else '1' }}">
+          <input type="hidden" name="reason" value="">
+          <button class="switch {{ 'on' if m[role] }}" type="submit" aria-pressed="{{ 'true' if m[role] else 'false' }}" aria-label="{{ m.desc }} for {{ role }}s" data-ask-reason="{{ ('Take this away from every ' if m[role] else 'Give this to every ') ~ role ~ '?' }}"><i></i></button>
+        </form>
+      </td>
+      {% endfor %}
+      <td class="muted small">{{ 'Yes, by a manager to their team' if m.delegable else 'Only HR gives it' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if g.user.role == HR or delegable %}
+<section class="card" data-reveal data-tour="grant-form">
+  <div class="card-head"><h2>{{ 'Give or take away access for one person' if g.user.role == HR else 'Pass on access to someone in your team' }}</h2>
+    <small class="muted">{{ 'For their team, or the whole company' if g.user.role == HR else "For example approvals while you're on holiday. It covers your team only, and you can take it back." }}</small></div>
+  <form method="post" action="{{ url_for('hiring.access_grant') }}" class="form grant-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Person<select name="employee_id" required>{% for p in people %}<option value="{{ p.id }}">{{ p.name }} ({{ ROLE_LABELS[p.role] }})</option>{% endfor %}</select></label>
+    <label>Access<select name="perm">{% for key in (perms.keys() if g.user.role == HR else delegable) %}<option value="{{ key }}">{{ perms[key][0] }}</option>{% endfor %}</select></label>
+    {% if g.user.role == HR %}
+    <label>Give or take away<select name="effect"><option value="grant">Give</option><option value="deny">Take away</option></select></label>
+    <label>Covers<select name="scope"><option value="team">Their own team</option><option value="all">The whole company</option></select></label>
+    {% endif %}
+    <label>Until (optional)<input type="date" name="ends_on" min="{{ today.isoformat() }}"></label>
+    <label class="grow">Reason<input name="reason" maxlength="300" required placeholder="For example: covering approvals while Vikram is on leave"></label>
+    <button class="btn primary">Save</button>
+  </form>
+  {% if grants %}
+  <h3 class="sub">{{ 'Active changes' if g.user.role == HR else 'What you passed on' }}</h3>
+  <div class="table-scroll">
+  <table class="table stack">
+    <thead><tr><th>Person</th><th>Access</th><th>Covers</th><th>Until</th><th>By</th><th></th></tr></thead>
+    <tbody>
+    {% for gr in grants %}
+    <tr><td><a href="{{ url_for('pages.employee_detail', eid=gr.employee_id) }}">{{ gr.employee_name }}</a></td>
+      <td>{% if gr.effect == 'deny' %}<span class="tag late">Taken away</span> {% endif %}{{ perms[gr.perm][0] }}<small class="muted block">{{ gr.reason }}</small></td>
+      <td>{{ (gr.on_behalf_name ~ "'s team") if gr.on_behalf_of else ('Whole company' if gr.scope == 'all' else 'Their team') }}</td>
+      <td>{{ gr.ends_on|nice_date if gr.ends_on else 'No end date' }}</td>
+      <td>{{ gr.granted_by_name }}</td>
+      <td class="right"><form method="post" action="{{ url_for('hiring.access_revoke', gid=gr.id) }}" data-confirm="{{ gr.employee_name }} goes back to what their role allows." data-confirm-title="Take this back?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Take back</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if g.user.role == HR and plog %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Access change log</h2><small class="muted">Every change, who made it and why</small></div>
+  <ul class="timeline pad">
+    {% for l in plog %}
+    <li><b>{{ l.detail }}</b>{% if l.target_name %} for {{ l.target_name }}{% endif %}
+      <small class="muted block">{{ l.actor_name }} · {{ l.at[:16] }} UTC{% if l.reason %} · {{ l.reason }}{% endif %}</small></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

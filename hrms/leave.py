@@ -38,9 +38,9 @@ def type_cards(conn, user, employee_id, today: date) -> list[dict]:
 
 def adjust(conn, user, employee_id, data: dict, today: date) -> None:
     """HR adds days to (or takes days from) someone's leave for this year, with a reason."""
-    if not is_hr(user):
-        raise PermissionDenied("Only HR can add or take away leave days.")
     emp = employees.get(conn, employee_id)
+    if not (is_hr(user) or manages(user, emp, "adjust_leave")):
+        raise PermissionDenied("Only HR can add or take away leave days.")
     t = (data.get("leave_type") or "").strip()
     if t not in LEAVE_TYPES or t == "lop":
         raise ValidationError("Pick a leave type that has a balance.", "leave_type")
@@ -248,8 +248,10 @@ def list_for(conn, user, scope: str = "mine", status: str = "", employee_id=None
             sql.append("AND r.employee_id != ?")
             args.append(user["id"])
         else:
-            sql.append("AND e.manager_id = ?")
-            args.append(user["id"])
+            from . import access
+            f, fa = access.team_filter(conn, user, "approve_requests")
+            sql.append(f)
+            args += fa
     else:
         raise ValidationError("Unknown list.")
     if status:

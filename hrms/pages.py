@@ -84,11 +84,12 @@ def register_filters(app):
         if g.get("user") is not None:
             db = get_db()
             u = g.user
-            if u["role"] in (HR, MANAGER):
-                team = "" if is_hr(u) else "AND e.manager_id = :me"
+            from . import access
+            if access.has(db, u, "approve_requests"):
+                f, fa = access.team_filter(db, u, "approve_requests")
                 q = lambda table: db.execute(
                     f"SELECT COUNT(*) FROM {table} r JOIN employees e ON e.id = r.employee_id "
-                    f"WHERE r.status = 'pending' AND r.employee_id != :me {team}", {"me": u["id"]}).fetchone()[0]
+                    f"WHERE r.status = 'pending' AND r.employee_id != ? {f}", [u["id"]] + fa).fetchone()[0]
                 counts["approvals"] = q("leave_requests") + q("wfh_requests") + q("resignations")
                 counts["approvals"] += sum(attendance.pending_counts(db, u).values())
             if is_hr(u):
@@ -102,7 +103,11 @@ def register_filters(app):
             counts["hiring_manager"] = bool(hc["jobs"]) and not is_hr(u)
             counts["total"] = counts["approvals"] + counts["tickets"] + counts.get("own", 0) + counts["hiring"]
         import os
-        return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts,
+        perms = {}
+        if g.get("user") is not None:
+            from . import access
+            perms = {p: access.has(get_db(), g.user, p) for p in access.PERMS}
+        return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts, "can": perms,
                 "hrms_tz": os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"),
                 "today_nice": t.strftime("%A, %d %B %Y")}
 
@@ -177,7 +182,8 @@ def dashboard():
 @bp.route("/employees")
 @login_required
 def employee_list():
-    if g.user["role"] not in (HR, MANAGER):
+    from . import access
+    if g.user["role"] not in (HR, MANAGER) and not access.has(get_db(), g.user, "view_team"):
         return redirect(url_for("pages.employee_detail", eid=g.user["id"]))
     db = get_db()
     q = request.args.get("q", "")
@@ -465,8 +471,9 @@ def photo_upload(eid):
 @bp.route("/leave/approvals")
 @login_required
 def approvals():
-    if g.user["role"] not in (HR, MANAGER):
-        raise PermissionDenied("Only managers and HR approve leave.")
+    from . import access
+    if not access.has(get_db(), g.user, "approve_requests"):
+        raise PermissionDenied("You don't approve requests. HR can give you that access.")
     from . import workplace
     db = get_db()
     kind = request.args.get("kind", "leave")

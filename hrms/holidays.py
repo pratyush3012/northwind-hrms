@@ -21,7 +21,8 @@ def has_list(conn, year: int) -> bool:
 
 
 def add(conn, user, data: dict) -> date:
-    if not is_hr(user):
+    from . import access
+    if not (is_hr(user) or (access.db() is not None and access.has(access.db(), user, "manage_holidays"))):
         raise PermissionDenied("Only HR can change the holiday list.")
     try:
         d = date.fromisoformat((data.get("date") or "").strip())
@@ -41,7 +42,8 @@ def add(conn, user, data: dict) -> date:
 
 
 def remove(conn, user, day: str) -> None:
-    if not is_hr(user):
+    from . import access
+    if not (is_hr(user) or (access.db() is not None and access.has(access.db(), user, "manage_holidays"))):
         raise PermissionDenied("Only HR can change the holiday list.")
     if not conn.execute("SELECT 1 FROM holidays WHERE date = ?", (day,)).fetchone():
         raise NotFound("No holiday on that date.")

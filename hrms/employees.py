@@ -37,7 +37,8 @@ def public(row, viewer=None) -> dict:
     unless the viewer is HR or the person themselves (a manager doesn't get their team's pay)."""
     d = {k: row[k] for k in row.keys() if k != "password_hash"}
     d["is_active"] = bool(d["is_active"])
-    if viewer is None or not (is_hr(viewer) or viewer["id"] == row["id"]):
+    from .permissions import manages
+    if viewer is None or not (is_hr(viewer) or viewer["id"] == row["id"] or manages(viewer, row, "view_salaries")):
         for k in PRIVATE_FIELDS:
             d.pop(k, None)
     return d
@@ -48,8 +49,18 @@ def search(conn, user, q: str = "", status: str = "active", department: str = ""
     sql = ["SELECT e.*, m.name AS manager_name FROM employees e LEFT JOIN employees m ON m.id = e.manager_id WHERE 1=1"]
     args: list = []
     if not is_hr(user):
-        sql.append("AND (e.id = ? OR e.manager_id = ?)")
-        args += [user["id"], user["id"]]
+        from . import access
+        conn_ = conn
+        ids = set()
+        for perm in ("view_team", "approve_requests", "edit_attendance"):
+            r = access.reach(conn_, user, perm)
+            ids = None if (r is None or ids is None) else ids | r
+        if ids is None:
+            pass
+        else:
+            ids.add(user["id"])
+            sql.append(f"AND e.id IN ({','.join('?' * len(ids))})")
+            args += sorted(ids)
     if status == "active":
         sql.append("AND e.is_active = 1")
     elif status == "inactive":

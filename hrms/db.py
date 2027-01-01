@@ -241,6 +241,40 @@ CREATE TABLE IF NOT EXISTS comp_offs (
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role    TEXT NOT NULL,
+    perm    TEXT NOT NULL,
+    allowed INTEGER NOT NULL,
+    PRIMARY KEY (role, perm)
+);
+
+CREATE TABLE IF NOT EXISTS permission_grants (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id  INTEGER NOT NULL REFERENCES employees(id),
+    perm         TEXT NOT NULL,
+    effect       TEXT NOT NULL CHECK (effect IN ('grant', 'deny')),
+    scope        TEXT NOT NULL CHECK (scope IN ('team', 'all')),
+    on_behalf_of INTEGER REFERENCES employees(id),
+    ends_on      TEXT,
+    reason       TEXT,
+    granted_by   INTEGER REFERENCES employees(id),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    revoked_at   TEXT,
+    revoked_by   INTEGER REFERENCES employees(id)
+);
+
+CREATE TABLE IF NOT EXISTS permission_log (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id  INTEGER REFERENCES employees(id),
+    action    TEXT NOT NULL,
+    target_id INTEGER REFERENCES employees(id),
+    role      TEXT,
+    perm      TEXT,
+    detail    TEXT,
+    reason    TEXT,
+    at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);

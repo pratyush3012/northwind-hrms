@@ -15,13 +15,20 @@ def is_hr(user) -> bool:
     return user["role"] == HR
 
 
-def manages(user, employee) -> bool:
-    """True if `employee` reports directly to `user`."""
-    return employee["manager_id"] is not None and employee["manager_id"] == user["id"]
+def manages(user, employee, perm: str = "view_team") -> bool:
+    """True if `user` may act on `employee` with `perm`: someone anywhere below them in the
+    reporting line (when their role or a grant gives them perm), or in the team of a manager who
+    delegated perm to them. See access.py."""
+    from . import access
+    if user["id"] == employee["id"]:
+        return False
+    return access.covers(user, employee, perm)
 
 
 def can_view_employee(user, employee) -> bool:
-    return is_hr(user) or user["id"] == employee["id"] or manages(user, employee)
+    return is_hr(user) or user["id"] == employee["id"] or manages(user, employee, "view_team") \
+        or manages(user, employee, "approve_requests") or manages(user, employee, "edit_attendance") \
+        or manages(user, employee, "view_salaries")
 
 
 def require_view_employee(user, employee) -> None:
@@ -36,7 +43,7 @@ def require_hr(user, action: str = "do this") -> None:
 
 
 def can_mark_attendance(user, employee, is_today: bool) -> bool:
-    if is_hr(user) or manages(user, employee):
+    if is_hr(user) or manages(user, employee, "edit_attendance"):
         return True
     return user["id"] == employee["id"] and is_today
 
@@ -45,4 +52,4 @@ def can_decide_leave(user, request_owner) -> bool:
     """Approve or reject. Nobody decides their own request."""
     if user["id"] == request_owner["id"]:
         return False
-    return is_hr(user) or manages(user, request_owner)
+    return is_hr(user) or manages(user, request_owner, "approve_requests")

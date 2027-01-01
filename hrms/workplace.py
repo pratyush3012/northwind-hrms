@@ -114,7 +114,9 @@ def wfh_list(conn, user, scope="mine", status=""):
     elif is_hr(user):
         sql.append("AND w.employee_id != ?"); args.append(user["id"])
     else:
-        sql.append("AND e.manager_id = ?"); args.append(user["id"])
+        from . import access
+        f, fa = access.team_filter(conn, user, "approve_requests")
+        sql.append(f); args += fa
     if status:
         sql.append("AND w.status = ?"); args.append(status)
     sql.append("ORDER BY CASE w.status WHEN 'pending' THEN 0 ELSE 1 END, w.date DESC")
@@ -255,7 +257,9 @@ def resignations_to_decide(conn, user):
              WHERE r.employee_id != ? {} ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.submitted_on DESC"""
     if is_hr(user):
         return conn.execute(sql.format(""), (user["id"],)).fetchall()
-    return conn.execute(sql.format("AND e.manager_id = ?"), (user["id"], user["id"])).fetchall()
+    from . import access
+    f, fa = access.team_filter(conn, user, "approve_requests")
+    return conn.execute(sql.format(f), [user["id"]] + fa).fetchall()
 
 
 # ===================================================================== announcements

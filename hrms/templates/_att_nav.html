@@ -4,5 +4,5 @@
   <a href="{{ url_for('pages.attendance_month', eid=g.user.id) }}" class="{{ 'on' if active == 'month' }}">My month</a>
   <a href="{{ url_for('time.fix') }}" class="{{ 'on' if active == 'fix' }}">Fix a day</a>
   <a href="{{ url_for('time.comp_off') }}" class="{{ 'on' if active == 'compoff' }}">Comp off</a>
-  {% if g.user.role in (HR, MANAGER) %}<a href="{{ url_for('time.register') }}" class="{{ 'on' if active == 'register' }}">Register</a>{% endif %}
+  {% if can.view_register %}<a href="{{ url_for('time.register') }}" class="{{ 'on' if active == 'register' }}">Register</a>{% endif %}
 </nav>

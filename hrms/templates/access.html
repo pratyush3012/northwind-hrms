@@ -4,11 +4,14 @@
 {% block content %}
 <header class="head" data-reveal><div><p class="eyebrow">Checked on the server for every page and API call, not only hidden in the menu</p><h1>Who can see and do what</h1></div></header>
 <p class="you-are card" data-reveal>You're signed in as <b>{{ g.user.name }}</b>, <b>{{ {'hr_admin': 'HR admin', 'manager': 'Manager', 'employee': 'Employee'}[g.user.role] }}</b>.</p>
+{% include "access_manage.html" %}
+<h2 class="section-title" data-reveal>Fixed rules</h2>
+<p class="muted small" data-reveal>These are built in. The switches above change the parts that can be changed. "Team" means everyone below a person in the reporting line.</p>
 {% set rows = [
   ("Own profile, leave, attendance, payslips", "Yes", "Yes", "Yes"),
   ("Salary and birth date of others", "Everyone", "No", "No"),
-  ("Other people's profiles", "Everyone", "Their team", "Basic card only"),
-  ("Approve leave and WFH", "Everyone", "Their direct reports", "No"),
+  ("Other people's profiles", "Everyone", "Their whole reporting line", "Basic card only"),
+  ("Approve leave and WFH", "Everyone", "Their team (switch above)", "If given"),
   ("Add, edit, deactivate employees", "Yes", "No", "No"),
   ("Holidays and announcements", "Add and remove", "Read", "Read"),
   ("Helpdesk tickets", "Answers all", "Raises own", "Raises own"),

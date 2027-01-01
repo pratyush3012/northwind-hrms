@@ -168,6 +168,23 @@ API directly returns 403, for example `GET /api/employees/5` as an employee who 
 A deactivated employee can't log in, and a session they already had stops working on their
 next request. Their records stay.
 
+### Changing access (roles, grants, delegation)
+
+On **Who sees what** (`/access`):
+
+- **HR** switches permissions on or off for the Manager and Employee roles: seeing the team,
+  approving requests, editing attendance, the attendance register, adjusting leave, the holiday
+  list and seeing salaries. HR admins always have everything, so HR can't be locked out.
+- **HR** can give one person an extra permission, or take one away, for their team or the whole
+  company, with an optional end date.
+- **A manager** can pass on (delegate) a permission they have, such as approvals, to someone in
+  their team, for example while on holiday. It covers only the manager's own team and never more
+  than the manager has. The manager or HR can take it back.
+- **Hierarchy.** "Team" is the whole reporting line below someone, so a manager's manager can also
+  see and approve for people two levels down.
+- Every change is in the access change log with who made it and why. All of it is checked on the
+  server (`hrms/access.py`, used by `hrms/permissions.py`), not just hidden in the menu.
+
 ## Leave rule decisions
 
 The brief says to decide where a rule is unclear and write it down. These are the decisions.

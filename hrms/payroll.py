@@ -31,7 +31,8 @@ def annual_tax(ctc: int) -> int:
 
 
 def _can_see(user, emp):
-    if not (is_hr(user) or user["id"] == emp["id"]):
+    from .permissions import manages
+    if not (is_hr(user) or user["id"] == emp["id"] or manages(user, emp, "view_salaries")):
         raise PermissionDenied("Payslips are private. You can only see your own.")
 
 
