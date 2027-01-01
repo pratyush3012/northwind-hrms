@@ -145,3 +145,34 @@ def test_unexpected_error_never_crashes(monkeypatch):
     with pytest.raises(llm.AIFailed):
         llm.call_json("s", "u", SCHEMA)
     assert llm.enabled()                                   # a one off failure doesn't switch it off
+
+
+def test_missing_model_switches_to_one_the_key_has(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    calls = []
+
+    def post(url, payload, key):
+        calls.append(payload["model"])
+        if payload["model"] != "llama-3.1-8b-instant":
+            raise urllib.error.HTTPError(url, 404, "nf", {}, io.BytesIO(
+                b'{"error": {"message": "The model does not exist or you do not have access to it.", "code": "model_not_found"}}'))
+        return {"choices": [{"message": {"content": '{"answer": "ok", "score": 1}'}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(llm, "_post", post)
+    monkeypatch.setattr(llm, "_list_models", lambda: ["whisper-large-v3", "llama-3.1-8b-instant", "some-other"])
+    assert llm.call_json("s", "u", SCHEMA)["answer"] == "ok"
+    assert calls[0] == "openai/gpt-oss-120b" and llm.model() == "llama-3.1-8b-instant"
+    calls.clear()
+    llm.call_json("s", "u", SCHEMA)
+    assert calls == ["llama-3.1-8b-instant"]             # remembered, no second miss
+    monkeypatch.setenv("AI_MODEL", "my-choice")           # a new choice in settings is tried first again
+    assert llm.model() == "my-choice"
+
+
+def test_missing_model_with_no_other_gives_a_clear_message(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setattr(llm, "_post", _http(404, '{"error": "model not found"}'))
+    monkeypatch.setattr(llm, "_list_models", lambda: [])
+    with pytest.raises(llm.AIFailed, match="AI_MODEL"):
+        llm.call_json("s", "u", SCHEMA)
+    assert llm.enabled()

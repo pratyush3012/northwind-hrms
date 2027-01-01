@@ -92,7 +92,7 @@ provider by itself. `AI_MODEL` changes the model.
 | `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-5-6` |
 | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
 | `gemini` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `gemini-2.5-flash` |
-| `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `groq` | `GROQ_API_KEY` | `openai/gpt-oss-120b` |
 | `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
 | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
 | `mistral` | `MISTRAL_API_KEY` | `mistral-small-latest` |
@@ -100,8 +100,11 @@ provider by itself. `AI_MODEL` changes the model.
 | `custom` | `AI_API_KEY` (optional), plus `AI_BASE_URL` | set `AI_MODEL` |
 
 `custom` is any server with an OpenAI compatible API, such as Ollama
-(`AI_BASE_URL=http://localhost:11434/v1`, `AI_MODEL=llama3.1`). If a default model has been
-retired by the provider, the app says so and `AI_MODEL` fixes it.
+(`AI_BASE_URL=http://localhost:11434/v1`, `AI_MODEL=llama3.1`). If the model (the default or
+the one in `AI_MODEL`) isn't on the account, for example because the provider renamed or retired it,
+the app asks the provider which models the key can use, switches to the first good chat model it finds
+(trying up to four) and remembers it for later calls. Setting a new `AI_MODEL` is tried first again.
+If no model answers, the AI pages say so and `AI_MODEL` fixes it.
 
 Anthropic goes through its official SDK with structured outputs. Every other provider goes
 through the OpenAI compatible chat API in JSON mode. Either way the app checks each answer's

@@ -50,7 +50,7 @@ PROVIDERS = {
     "openai": (("OPENAI_API_KEY",), "https://api.openai.com/v1", "gpt-4o-mini"),
     "gemini": (("GEMINI_API_KEY", "GOOGLE_API_KEY"),
                "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
-    "groq": (("GROQ_API_KEY",), "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "groq": (("GROQ_API_KEY",), "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
     "openrouter": (("OPENROUTER_API_KEY",), "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
     "deepseek": (("DEEPSEEK_API_KEY",), "https://api.deepseek.com/v1", "deepseek-chat"),
     "mistral": (("MISTRAL_API_KEY",), "https://api.mistral.ai/v1", "mistral-small-latest"),
@@ -58,6 +58,21 @@ PROVIDERS = {
                  "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
     "custom": ((), None, ""),
 }
+# If the chosen model isn't on the account (renamed, retired, not enabled), the app asks the provider
+# which models the key can use and takes the first of these that is there.
+PREFERRED = {
+    "openai": ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-mini", "gpt-4o", "gpt-4.1"],
+    "gemini": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro"],
+    "groq": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3-32b",
+             "moonshotai/kimi-k2-instruct", "llama-3.1-8b-instant"],
+    "openrouter": ["openai/gpt-4o-mini", "google/gemini-2.5-flash", "meta-llama/llama-3.3-70b-instruct"],
+    "deepseek": ["deepseek-chat"],
+    "mistral": ["mistral-small-latest", "mistral-medium-latest", "open-mistral-nemo"],
+    "together": ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "Qwen/Qwen2.5-72B-Instruct-Turbo"],
+}
+NOT_CHAT = ("whisper", "tts", "embed", "guard", "moderation", "audio", "image", "dall", "transcribe", "speech",
+            "vision", "ocr", "rerank", "search")
+
 LABELS = {"anthropic": "Anthropic", "openai": "OpenAI", "gemini": "Google Gemini", "groq": "Groq",
           "openrouter": "OpenRouter", "deepseek": "DeepSeek", "mistral": "Mistral",
           "together": "Together AI", "custom": "your AI server"}
@@ -95,13 +110,83 @@ def base_url() -> str:
     return (_env("AI_BASE_URL") or PROVIDERS.get(provider(), ((), None, ""))[1] or "").rstrip("/")
 
 
-def model() -> str:
+def configured_model() -> str:
     p = provider()
     if _env("AI_MODEL"):
         return _env("AI_MODEL")
     if p == "anthropic" and _env("ANTHROPIC_MODEL"):
         return _env("ANTHROPIC_MODEL")
     return PROVIDERS.get(p, ((), None, ""))[2] or ""
+
+
+def model() -> str:
+    """The configured model, or the one the app switched to after the configured one wasn't found."""
+    want = configured_model()
+    sw = _switched()
+    if sw and sw.get("from") == want and sw.get("to"):
+        return sw["to"]
+    return want
+
+
+def _account_id() -> str:
+    return hashlib.sha256(f"{provider()}|{api_key()}|{base_url()}".encode()).hexdigest()[:16]
+
+
+def _model_file():
+    return Path(str(_state_file()) + ".model")
+
+
+def _switched() -> dict | None:
+    try:
+        st = json.loads(_model_file().read_text())
+    except (OSError, ValueError, NameError):
+        return None
+    return st if st.get("account") == _account_id() else None
+
+
+def _remember_model(new: str) -> None:
+    try:
+        _model_file().write_text(json.dumps({"account": _account_id(), "from": configured_model(), "to": new}))
+    except OSError:
+        pass
+
+
+def _list_models() -> list[str]:
+    """Model ids this key can use, from the provider's OpenAI compatible /models list."""
+    headers = {"User-Agent": "northwind-hrms"}
+    if api_key():
+        headers["Authorization"] = f"Bearer {api_key()}"
+    req = urllib.request.Request(base_url() + "/models", headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as resp:   # noqa: S310 (fixed provider urls or AI_BASE_URL)
+        data = json.loads(resp.read().decode("utf-8"))
+    items = data.get("data") or data.get("models") or []
+    ids = []
+    for it in items:
+        mid = (it.get("id") or it.get("name") or "") if isinstance(it, dict) else str(it)
+        mid = mid.removeprefix("models/")
+        if mid and not any(w in mid.lower() for w in NOT_CHAT):
+            ids.append(mid)
+    return ids
+
+
+def _pick_model(tried: set[str]) -> str | None:
+    try:
+        ids = _list_models()
+    except Exception:  # noqa: BLE001  no list: nothing better to offer
+        return None
+    for m in PREFERRED.get(provider(), []):
+        if m in ids and m not in tried:
+            return m
+    return next((m for m in ids if m not in tried), None)
+
+
+def _model_missing(code: int, body: str) -> bool:
+    b = (body or "").lower()
+    if code == 404:
+        return True
+    return "model" in b and any(w in b for w in ("model_not_found", "does not exist", "not found", "decommissioned",
+                                                 "no longer supported", "not available", "unknown model",
+                                                 "invalid model"))
 
 
 def configured() -> bool:
@@ -306,7 +391,7 @@ def _http_error(e: urllib.error.HTTPError) -> str:
     return body
 
 
-def _openai_compatible(system, user, schema, max_tokens) -> dict:
+def _openai_compatible(system, user, schema, max_tokens, _tried=None) -> dict:
     who = LABELS.get(provider(), provider())
     url = base_url() + "/chat/completions"
     key = api_key()
@@ -333,8 +418,14 @@ def _openai_compatible(system, user, schema, max_tokens) -> dict:
                 raise _trip("quota", f"The {who} account is out of credit or over its limit.")
             if kind == "busy":
                 raise _trip("busy", "The AI service is busy right now (rate limit).")
-            if e.code == 404 or "model" in body.lower() and "not" in body.lower() and "found" in body.lower():
-                raise AIFailed(f"{who} didn't find the model '{model()}'. Set AI_MODEL to a model your account has.")
+            if _model_missing(e.code, body):
+                tried = (_tried or set()) | {model()}
+                alt = _pick_model(tried) if len(tried) < 4 else None
+                if alt:
+                    _remember_model(alt)      # later calls go straight to the model that works
+                    return _openai_compatible(system, user, schema, max_tokens, tried)
+                raise AIFailed(f"{who} didn't find the model '{model()}', and no other model on this key answered. "
+                               "Set AI_MODEL to a model your account has.")
             if e.code in (400, 422):
                 last = body
                 continue          # most likely the JSON mode isn't supported: try the next one
