@@ -2,13 +2,13 @@
 so the tests never depend on the real seed data."""
 import pytest
 
-EMPLOYEES = """Employee ID,Full Name,Email,Department,Designation,Manager Email,Date of Joining,Role,Status
-NW001,Hana HR,hr@test.local,HR,HR Manager,,2020-01-01,hr_admin,Active
-NW002,Manny Manager,manager@test.local,Engineering,Engineering Manager,hr@test.local,2020-01-01,manager,Active
-NW003,Esha Employee,esha@test.local,Engineering,Engineer,manager@test.local,2022-05-01,employee,Active
-NW004,Omar Other,omar@test.local,Sales,Sales Associate,hr@test.local,2022-05-01,employee,Active
-NW005,Jaya Joiner,jaya@test.local,Engineering,Engineer,manager@test.local,2027-07-10,employee,Active
-NW006,Dev Gone,dev@test.local,Engineering,Engineer,manager@test.local,2021-01-01,employee,Inactive
+EMPLOYEES = """Employee ID,Full Name,Email,Department,Designation,Manager Email,Date of Joining,Role,Status,Date of Birth,Annual CTC
+NW001,Hana HR,hr@test.local,HR,HR Manager,,2020-01-01,hr_admin,Active,1985-06-01,2400000
+NW002,Manny Manager,manager@test.local,Engineering,Engineering Manager,hr@test.local,2020-03-12,manager,Active,1988-09-09,3000000
+NW003,Esha Employee,esha@test.local,Engineering,Engineer,manager@test.local,2022-05-01,employee,Active,2000-03-13,1800000
+NW004,Omar Other,omar@test.local,Sales,Sales Associate,hr@test.local,2022-05-01,employee,Active,1999-11-20,600000
+NW005,Jaya Joiner,jaya@test.local,Engineering,Engineer,manager@test.local,2027-07-10,employee,Active,2001-01-01,900000
+NW006,Dev Gone,dev@test.local,Engineering,Engineer,manager@test.local,2021-01-01,employee,Inactive,1995-03-11,900000
 """
 HOLIDAYS = """Date,Holiday
 2027-01-26,Republic Day

@@ -65,7 +65,7 @@ def test_employee_leave_flow_with_manager_decisions(app):
     emp, mgr = Browser(app), Browser(app)
     emp.login("esha@test.local")
     html = emp.get("/leave")
-    assert "Apply for leave" in html and 'data-holidays' in html
+    assert "Apply for leave" in html and 'data-picker=' in html
     # across the Good Friday weekend: 2 days
     html = emp.post("/leave/apply", {"leave_type": "casual", "start_date": "2027-03-25", "end_date": "2027-03-29"}, page="/leave")
     assert "sent for approval" in html
