@@ -24,6 +24,7 @@
     <a class="brand" href="{{ url_for('pages.dashboard') }}">
       <span class="mark">N</span><span><b>Northwind</b><small>People portal</small></span>
     </a>
+    <button class="nav-toggle" type="button" aria-label="Open the menu" aria-expanded="false" data-nav-toggle><i><span></span><span></span><span></span></i></button>
     <nav aria-label="Main">
       {% set ep = request.endpoint %}
       <a href="{{ url_for('pages.dashboard') }}" class="{{ 'on' if ep == 'pages.dashboard' }}">{{ icon('home') }}Dashboard</a>
@@ -33,7 +34,7 @@
       {% endif %}
       <a href="{{ url_for('more.org') }}" class="{{ 'on' if ep == 'more.org' }}">{{ icon('tree') }}Org chart</a>
       <div class="navlabel">Time</div>
-      <a href="{{ url_for('pages.attendance_today') }}" class="{{ 'on' if ep and ep.startswith('pages.attendance') }}">{{ icon('calendar') }}Attendance</a>
+      <a href="{{ url_for('pages.attendance_today') }}" class="{{ 'on' if ep and (ep.startswith('pages.attendance') or ep.startswith('time.')) }}">{{ icon('calendar') }}Attendance</a>
       <a href="{{ url_for('pages.leave_page') }}" class="{{ 'on' if ep == 'pages.leave_page' }}">{{ icon('leaf') }}Leave</a>
       <a href="{{ url_for('more.wfh_page') }}" class="{{ 'on' if ep == 'more.wfh_page' }}">{{ icon('laptop') }}Work from home</a>
       {% if g.user.role in (HR, MANAGER) %}
@@ -67,6 +68,7 @@
       </form>
     </div>
   </aside>
+  <div class="nav-scrim" data-nav-close></div>
   <main class="main">
     <div class="topbar">
       <span class="crumb">Northwind Labs · {{ today_nice }}</span>

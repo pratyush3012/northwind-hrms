@@ -75,6 +75,35 @@
     });
   });
 
+  /* ---------------------------------------------------------------- phone menu drawer */
+  (function () {
+    var side = document.querySelector(".side"), btn = document.querySelector("[data-nav-toggle]");
+    if (!side || !btn) return;
+    function set(open) {
+      side.classList.toggle("open", open); document.body.classList.toggle("nav-open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-label", open ? "Close the menu" : "Open the menu");
+    }
+    btn.addEventListener("click", function () { set(!side.classList.contains("open")); });
+    $$("[data-nav-close]").forEach(function (el) { el.addEventListener("click", function () { set(false); }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+    window.addEventListener("resize", function () { if (window.innerWidth > 980) set(false); });
+  })();
+
+  /* ---------------------------------------------------------------- tables on small screens */
+  /* stacked tables get a label per cell from the header; other wide tables scroll sideways */
+  $$("table.table").forEach(function (t) {
+    var heads = $$("thead th", t).map(function (th) { return th.textContent.trim(); });
+    if (t.classList.contains("stack")) {
+      $$("tbody tr", t).forEach(function (tr) {
+        $$("td", tr).forEach(function (td, i) { if (!td.hasAttribute("data-l") && heads[i]) td.setAttribute("data-l", heads[i]); });
+      });
+    } else if (!t.closest(".table-scroll")) {
+      var wrap = document.createElement("div"); wrap.className = "table-scroll";
+      t.parentNode.insertBefore(wrap, t); wrap.appendChild(t);
+    }
+  });
+
   /* ---------------------------------------------------------------- selects that save on change (shift) */
   $$("[data-autosubmit]").forEach(function (sel) {
     sel.addEventListener("change", function () { sel.closest("form").submit(); });
