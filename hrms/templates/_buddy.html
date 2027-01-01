@@ -1,0 +1,60 @@
+{# Tara, the helper: a little original character that lives on the page, and a chat that opens on click. #}
+{% set sea = buddy_season %}
+<div class="buddy s-{{ sea.key }}" id="buddy" data-season="{{ sea.key }}" data-season-name="{{ sea.name }}">
+  <button type="button" class="buddy-me" aria-label="Ask Tara, the portal helper" aria-expanded="false" aria-controls="buddy-chat" data-buddy-open>
+    <svg viewBox="0 0 80 90" class="tara" aria-hidden="true">
+      <defs>
+        <radialGradient id="tb" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#ffc07a"/><stop offset=".55" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8456b"/></radialGradient>
+        <radialGradient id="tg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffd166"/></radialGradient>
+      </defs>
+      <ellipse class="t-shadow" cx="40" cy="86" rx="18" ry="3.5"/>
+      <g class="t-body">
+        <path class="t-star" d="M40 4l3.2 6.6 7.2 1-5.2 5 1.2 7.2L40 20.4l-6.4 3.4 1.2-7.2-5.2-5 7.2-1z" fill="url(#tg)"/>
+        <ellipse cx="40" cy="52" rx="27" ry="29" fill="url(#tb)"/>
+        <ellipse cx="31" cy="38" rx="9" ry="6" fill="#fff" opacity=".28"/>
+        <g class="t-eyes"><ellipse cx="31" cy="50" rx="4.2" ry="5.4" fill="#2b1b16"/><ellipse cx="49" cy="50" rx="4.2" ry="5.4" fill="#2b1b16"/>
+          <circle cx="32.4" cy="48" r="1.5" fill="#fff"/><circle cx="50.4" cy="48" r="1.5" fill="#fff"/></g>
+        <ellipse cx="25" cy="59" rx="4" ry="2.4" fill="#ff5f7e" opacity=".55"/><ellipse cx="55" cy="59" rx="4" ry="2.4" fill="#ff5f7e" opacity=".55"/>
+        <path d="M35 60q5 5 10 0" stroke="#2b1b16" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <ellipse class="t-arm l" cx="13" cy="58" rx="4" ry="7" fill="#ff7a45"/>
+        <ellipse class="t-arm r" cx="67" cy="58" rx="4" ry="7" fill="#f0603f"/>
+        <ellipse cx="31" cy="80" rx="6" ry="3.4" fill="#d63a60"/><ellipse cx="49" cy="80" rx="6" ry="3.4" fill="#d63a60"/>
+        <g class="prop p-winter"><path d="M17 66q23 9 46 0l-2 6q-21 7-42 0z" fill="#1f9d76"/><rect x="52" y="66" width="7" height="14" rx="2" fill="#1f9d76"/><circle cx="70" cy="50" r="5" fill="#fff" stroke="#dfe7ee"/></g>
+        <g class="prop p-holi"><path d="M60 62h16l-3 8H63z" fill="#ffd166"/><circle cx="64" cy="60" r="3" fill="#ff4fa0"/><circle cx="69" cy="59" r="3" fill="#1fc1b6"/><circle cx="73" cy="61" r="3" fill="#8bd346"/></g>
+        <g class="prop p-diwali"><path d="M60 66q8 6 16 0l-2 5h-12z" fill="#c2410c"/><path d="M68 63q-3-5 0-9q3 4 0 9z" fill="#ffd166"/></g>
+        <g class="prop p-christmas"><path d="M22 28q18-18 36 0z" fill="#e23b3b"/><rect x="21" y="26" width="38" height="5" rx="2.5" fill="#fff"/><circle cx="62" cy="18" r="3.5" fill="#fff"/></g>
+        <g class="prop p-newyear"><path d="M33 26l7-18 7 18z" fill="#1f9d76"/><circle cx="40" cy="7" r="2.5" fill="#ffd166"/></g>
+        <g class="prop p-kites"><path d="M70 20l8 9-8 9-8-9z" fill="#1fc1b6"/><path d="M70 38q-2 10-3 18" stroke="#8a8077" fill="none"/></g>
+        <g class="prop p-spring"><circle cx="68" cy="30" r="4" fill="#ff8fb1"/><circle cx="68" cy="30" r="1.6" fill="#ffd166"/><path d="M68 34v18" stroke="#1f9d76" stroke-width="1.6"/></g>
+        <g class="prop p-summer"><rect x="24" y="44" width="14" height="9" rx="4" fill="#2b1b16"/><rect x="42" y="44" width="14" height="9" rx="4" fill="#2b1b16"/><path d="M38 47h4" stroke="#2b1b16" stroke-width="2"/></g>
+        <g class="prop p-monsoon"><path d="M48 24q20-14 32 6z" fill="#1f9d76"/><path d="M64 20v40q0 4-4 4" stroke="#5b534c" stroke-width="1.6" fill="none"/></g>
+        <g class="prop p-autumn"><path d="M66 30q10 2 8 14q-10-2-8-14z" fill="#e07a1f"/></g>
+        <g class="prop p-tricolour"><path d="M66 24v36" stroke="#5b534c" stroke-width="1.6"/><rect x="66" y="24" width="14" height="4" fill="#ff9933"/><rect x="66" y="28" width="14" height="4" fill="#fff"/><rect x="66" y="32" width="14" height="4" fill="#138808"/></g>
+        <g class="prop p-eid"><path d="M70 26a8 8 0 1 0 6 12a6 6 0 1 1-6-12z" fill="#ffd166"/></g>
+        <g class="prop p-navratri"><path d="M62 44l14 14M64 60l12-14" stroke="#c2410c" stroke-width="3" stroke-linecap="round"/></g>
+        <g class="prop p-ganesh"><circle cx="70" cy="54" r="5" fill="#fff3c4" stroke="#f0a33a"/></g>
+        <g class="prop p-rakhi"><circle cx="67" cy="60" r="4" fill="#ffd166"/><circle cx="67" cy="60" r="2" fill="#e8456b"/></g>
+      </g>
+    </svg>
+    <span class="buddy-tip">Hi, I'm Tara. Ask me anything</span>
+  </button>
+  <div class="buddy-fx" aria-hidden="true"></div>
+</div>
+<section class="buddy-chat" id="buddy-chat" role="dialog" aria-modal="false" aria-labelledby="buddy-title" hidden>
+  <header><div><b id="buddy-title">Tara</b><small>Your HR helper · {{ sea.name }} mode</small></div>
+    <button type="button" class="iconbtn" data-buddy-close aria-label="Close the chat">×</button></header>
+  <div class="buddy-log" aria-live="polite">
+    <div class="b-msg bot">Hi {{ g.user.name.split(' ')[0] }}! I can answer questions about leave, POSH, the portal's terms and more, and do things for you, like apply for leave or clock you in. I only do what your role allows.{% if not ai_on %} AI is off right now, so I'll keep it simple.{% endif %}</div>
+  </div>
+  <div class="buddy-chips">
+    <button type="button" data-say="How many leaves do I have?">My leave balance</button>
+    <button type="button" data-say="Apply casual leave tomorrow">Leave tomorrow</button>
+    <button type="button" data-say="How do I raise a POSH complaint?">POSH complaint</button>
+    {% if can.approve_requests %}<button type="button" data-say="What is pending for my approval?">My approvals</button>{% endif %}
+    <button type="button" data-say="Clock me in">Clock in</button>
+  </div>
+  <form class="buddy-form" data-buddy-form>
+    <input name="message" maxlength="800" autocomplete="off" placeholder="Ask or tell Tara what to do" aria-label="Message to Tara">
+    <button class="btn primary small" type="submit">Send</button>
+  </form>
+</section>

@@ -470,8 +470,7 @@ document.addEventListener("click", function (e) {
 });
 
 /* ---------------------------------------------------------------- 3D moments: sent, approved, wish, goal */
-(function () {
-  var kind = document.body.getAttribute("data-moment");
+window.nwMoment = function (kind) {
   if (!kind) return;
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   var COLORS = ["#ff8a3d", "#e8456b", "#1f9d76", "#f0a33a", "#ffd166", "#c2410c"];
@@ -501,4 +500,5 @@ document.addEventListener("click", function (e) {
   document.body.appendChild(stage);
   setTimeout(function () { stage.classList.add("out"); }, 1700);
   setTimeout(function () { stage.remove(); }, 2200);
-})();
+};
+window.nwMoment(document.body.getAttribute("data-moment"));

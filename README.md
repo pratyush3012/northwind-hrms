@@ -368,6 +368,27 @@ and a finished goal a star. Your own request being approved shows the coin the n
 portal. Each lasts about 2 seconds, never blocks a click, and is off when the device asks for reduced
 motion.
 
+## Tara, the portal helper
+
+Tara is an original little character who lives on every signed in page. On a phone she waits in the
+bottom corner; on a bigger screen she wanders along the bottom of the page and plays with something for
+the season or festival (snowballs in winter, gulal on Holi, sparklers on Diwali, kites on Sankranti,
+petals in spring, rain in the monsoon and more, picked from the holiday list and the month). She stops
+when your pointer is on her, keeps away from fields you're typing in, and stays still when the device
+asks for reduced motion.
+
+Click her to chat. She answers from the HR handbook and `data/seed/northwind_workplace_guide.md`
+(POSH, the portal's terms of use, privacy, how to do things), always with the exact line she used; an
+answer that quotes something not in the documents is not shown. She can also do everyday things:
+apply for leave or work from home, clock in or out, show the leave balance, raise a helpdesk ticket,
+open a page, and for people with approval access, list and decide leave requests.
+
+What keeps her safe: the actions she can offer are cut down to the person's role and grants before
+the AI sees them; asking for more access is refused in plain code; nothing changes until the person
+presses Confirm, and then it runs through the same service functions and permission checks as the
+normal pages, as the signed in person. With AI off she still answers (keyword search of the same
+documents) and understands simple phrases like "leave tomorrow" or "clock in".
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

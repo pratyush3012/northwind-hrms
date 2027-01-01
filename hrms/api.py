@@ -371,3 +371,35 @@ def tour_reset():
     from . import accounts
     accounts.reset_tour(get_db(), g.user)
     return jsonify({"seen": []})
+
+
+# ----------------------------------------------------------------- Tara, the helper
+
+def _buddy_out(res: dict) -> dict:
+    from . import buddy
+    link = res.get("link")
+    if link and link.get("page"):
+        url = buddy.page_url(link["page"], g.user)
+        res["link"] = {"label": link["label"], "url": url} if url else None
+    return res
+
+
+@bp.post("/buddy/chat")
+@api_login_required
+def buddy_chat():
+    from . import buddy
+    return jsonify(_buddy_out(buddy.chat(get_db(), g.user, str(body().get("message") or ""), today())))
+
+
+@bp.post("/buddy/confirm")
+@api_login_required
+def buddy_confirm():
+    from . import buddy
+    return jsonify(_buddy_out(buddy.confirm(get_db(), g.user, str(body().get("id") or ""), today())))
+
+
+@bp.post("/buddy/cancel")
+@api_login_required
+def buddy_cancel():
+    session.pop("buddy_pending", None)
+    return jsonify({"reply": "Okay, I've dropped it."})

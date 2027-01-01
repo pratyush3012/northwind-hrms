@@ -116,7 +116,13 @@ def register_filters(app):
             play = moments.take(db, g.user) if g.user else None
         except Exception:  # noqa: BLE001  a missing column on an old database never breaks a page
             play = None
+        from . import buddy
+        try:
+            sea = buddy.season(get_db(), t)
+        except Exception:  # noqa: BLE001
+            sea = {"key": "winter", "name": "Winter"}
         return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts, "can": perms, "moment": play,
+                "buddy_season": sea,
                 "hrms_tz": os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"),
                 "today_nice": t.strftime("%A, %d %B %Y")}
 
