@@ -23,7 +23,9 @@ VERDICTS = {"supported": "Supported", "partial": "Partly supported", "not_suppor
 REQ_HEADING = re.compile(
     r"(requirement|qualification|must[- ]have|what you('ll| will)? (need|bring)|what we('re| are) looking for|"
     r"skills|you (have|bring)|who you are|eligibility|nice[- ]to[- ]have|preferred)", re.I)
-BULLET = re.compile(r"^\s*(?:[-*\u2022\u25cf\u25aa\u2013]|\d{1,2}[.)])\s+(.*\S)")
+BULLET_CHARS = "-*\u2022\u25cf\u25aa\u2013\u25e6\u00b7\x7f\uf0b7"
+BULLET = re.compile(r"^\s*(?:[" + re.escape(BULLET_CHARS) + r"]|\d{1,2}[.)])\s*(.*\S)")
+LONE_BULLET = re.compile(r"^\s*[" + re.escape(BULLET_CHARS) + r"]\s*$")
 
 
 def _seed() -> Path:
@@ -56,12 +58,18 @@ def find_resumes() -> list[Path]:
 
 def extract_requirements(jd_text: str) -> list[str]:
     """Bullet points under headings like "Requirements" or "What you'll need". Plain rules, no AI."""
-    reqs, in_section = [], False
+    reqs, in_section, pending = [], False, False
     for raw in jd_text.splitlines():
         line = raw.strip().lstrip("#").strip()
         if not line:
             continue
+        if LONE_BULLET.match(raw):        # some PDFs put the bullet sign on its own line
+            pending = True
+            continue
         bullet = BULLET.match(raw)
+        if pending and not bullet:
+            bullet = re.match(r"^\s*(.*\S)", raw)
+        pending = False
         looks_like_heading = not bullet and len(line.split()) <= 8 and not line.endswith(".")
         if looks_like_heading:
             in_section = bool(REQ_HEADING.search(line))

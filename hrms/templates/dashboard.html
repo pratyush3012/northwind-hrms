@@ -19,7 +19,7 @@
     <span class="ico pop">{{ icon('users') }}</span>
     <span class="eyebrow">{{ d.scope }} headcount</span>
     <b data-count="{{ d.headcount.active }}">{{ d.headcount.active }}</b>
-    <small>active{% if d.headcount.inactive %} · {{ d.headcount.inactive }} deactivated{% endif %}</small>
+    <small>active{% if d.headcount.joining_soon %} · {{ d.headcount.joining_soon }} joining soon{% endif %}{% if d.headcount.inactive %} · {{ d.headcount.inactive }} deactivated{% endif %}</small>
   </div>
   <div class="stat" data-tilt data-reveal>
     <span class="ico pop">{{ icon('clock') }}</span>

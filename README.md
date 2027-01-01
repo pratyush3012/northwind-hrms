@@ -22,6 +22,9 @@ On macOS and Linux, use `python3` if `python` isn't found. On Windows, `py` work
 (`py -m pip install -r requirements.txt`, then `py run.py`).
 
 The first start creates `instance/hrms.db` and loads the seed files from `data/seed/`.
+The brief's attached seed files weren't received, so `data/seed/` holds a realistic made up set
+(40 employees, 2027 holidays, a policy PDF, a job description and 5 resumes). See
+`data/seed/README.md` for how to swap in other files.
 Data stays in that file across refreshes and restarts. `python run.py --reset` deletes it
 and loads the seed files again.
 
@@ -46,7 +49,13 @@ right ones.
 The app runs without any API key. The policy assistant and resume screening pages then say
 clearly that AI is off, and everything else works.
 
-To turn AI on, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, then restart.
+To turn AI on, add one line to a file called `.env` in the project folder, then restart:
+
+```
+ANTHROPIC_API_KEY=your-key-here
+```
+
+(`.env.example` lists every setting.)
 `.env` is git ignored, so the key never goes into the repo. If you use the Anthropic CLI
 instead of a key, run `ant auth login` and set `AI_USE_ANT_PROFILE=1` in `.env`
 (CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).

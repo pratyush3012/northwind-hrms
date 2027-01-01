@@ -11,13 +11,18 @@ def summary(conn, user, today: date) -> dict:
     else:
         scope_sql, scope_args, scope_label = "AND (e.manager_id = ?)", [user["id"]], "Your team"
 
-    active = conn.execute(f"SELECT COUNT(*) FROM employees e WHERE is_active = 1 {scope_sql}", scope_args).fetchone()[0]
+    iso = today.isoformat()
+    # headcount counts people who have started; future joiners are shown separately
+    active = conn.execute(f"SELECT COUNT(*) FROM employees e WHERE is_active = 1 AND join_date <= ? {scope_sql}",
+                          [iso] + scope_args).fetchone()[0]
+    joining = conn.execute(f"SELECT COUNT(*) FROM employees e WHERE is_active = 1 AND join_date > ? {scope_sql}",
+                           [iso] + scope_args).fetchone()[0]
     inactive = conn.execute(f"SELECT COUNT(*) FROM employees e WHERE is_active = 0 {scope_sql}", scope_args).fetchone()[0]
     by_dept = conn.execute(
         f"""SELECT COALESCE(NULLIF(department, ''), 'Unassigned') AS dept, COUNT(*) AS n FROM employees e
-            WHERE is_active = 1 {scope_sql} GROUP BY dept ORDER BY n DESC, dept""", scope_args).fetchall()
+            WHERE is_active = 1 AND join_date <= ? {scope_sql} GROUP BY dept ORDER BY n DESC, dept""",
+        [iso] + scope_args).fetchall()
 
-    iso = today.isoformat()
     holiday = holiday_dates(conn).get(today)
     working_day = not is_weekend(today) and not holiday
     rows = conn.execute(
@@ -57,7 +62,7 @@ def summary(conn, user, today: date) -> dict:
     return {
         "scope": scope_label,
         "date": iso,
-        "headcount": {"active": active, "inactive": inactive,
+        "headcount": {"active": active, "inactive": inactive, "joining_soon": joining,
                       "by_department": [{"department": r["dept"], "count": r["n"]} for r in by_dept]},
         "today": {"working_day": working_day, "holiday": holiday, "weekend": is_weekend(today),
                   "counts": att, "expected": len(rows), "on_leave": on_leave_people,
