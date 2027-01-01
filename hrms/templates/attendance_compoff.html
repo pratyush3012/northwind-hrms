@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Comp off{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Worked on a weekend or holiday? Get a day off for it, used within {{ valid_days }} days</p><h1>Comp off</h1></div></header>
+{% set active = 'compoff' %}{% include "_att_nav.html" %}
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>1. Ask for a comp off</h2><small class="muted">For a weekend or holiday you worked, in the last {{ days_back }} days</small></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="part" value="earn">
+    <label>Day you worked<input type="date" name="date" max="{{ today.isoformat() }}" required></label>
+    <label>What you worked on<textarea name="reason" rows="2" maxlength="500" required placeholder="For example: release support for the payments launch"></textarea></label>
+    <button class="btn primary wide">Send for approval</button>
+  </form>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>2. Take the day off</h2><small class="muted">You have <b>{{ available|length }}</b> comp off to use</small></div>
+  {% if available %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="part" value="use">
+    <label>Day off<input type="date" name="date" min="{{ today.isoformat() }}" required></label>
+    <p class="muted small">Uses your oldest comp off first (for {{ available[0].worked_date|nice_date }}).</p>
+    <button class="btn primary wide">Ask for this day off</button>
+  </form>
+  {% else %}<div class="empty">{{ icon('calendar') }}Once a comp off is approved, you can pick your day off here.</div>{% endif %}
+</section>
+</div>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>My comp offs</h2></div>
+  {% if mine %}
+  <table class="table stack">
+    <thead><tr><th>Worked on</th><th>Status</th><th>Day off</th><th></th></tr></thead>
+    <tbody>
+    {% for c in mine %}
+    <tr><td data-l="Worked on">{{ c.worked_date|nice_date }}<small class="muted block">{{ c.reason }}</small></td>
+      <td data-l="Status"><span class="status s-{{ c.status }}">{{ c.status|capitalize }}</span></td>
+      <td data-l="Day off">{% if c.use_date %}{{ c.use_date|nice_date }} <span class="status s-{{ c.use_status }}">{{ c.use_status|capitalize }}</span>{% elif c.status == 'approved' %}<span class="muted">Not used yet</span>{% endif %}</td>
+      <td class="right">{% if c.status == 'pending' or c.use_status == 'pending' %}<form method="post" action="{{ url_for('time.comp_off_action', cid=c.id, action='cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('calendar') }}No comp offs yet.</div>{% endif %}
+</section>
+{% endblock %}

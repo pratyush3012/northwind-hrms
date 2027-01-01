@@ -80,6 +80,7 @@ def register_filters(app):
                     f"SELECT COUNT(*) FROM {table} r JOIN employees e ON e.id = r.employee_id "
                     f"WHERE r.status = 'pending' AND r.employee_id != :me {team}", {"me": u["id"]}).fetchone()[0]
                 counts["approvals"] = q("leave_requests") + q("wfh_requests") + q("resignations")
+                counts["approvals"] += sum(attendance.pending_counts(db, u).values())
             if is_hr(u):
                 counts["tickets"] = db.execute("SELECT COUNT(*) FROM tickets WHERE status = 'open'").fetchone()[0]
             else:
@@ -90,7 +91,9 @@ def register_filters(app):
             counts["hiring"] = hc["new"] if (is_hr(u) or hc["jobs"]) else 0
             counts["hiring_manager"] = bool(hc["jobs"]) and not is_hr(u)
             counts["total"] = counts["approvals"] + counts["tickets"] + counts.get("own", 0) + counts["hiring"]
+        import os
         return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts,
+                "hrms_tz": os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"),
                 "today_nice": t.strftime("%A, %d %B %Y")}
 
     @app.errorhandler(PermissionDenied)
@@ -295,9 +298,14 @@ def attendance_today():
         (day_d.isoformat(), day_d.isoformat()))}
     from .leave_rules import holiday_dates, is_weekend
     hol = holiday_dates(db).get(day_d)
+    times = {r["employee_id"]: r for r in db.execute(
+        "SELECT employee_id, check_in, check_out FROM attendance WHERE date = ?", (day_d.isoformat(),))}
     return render_template("attendance.html", people=people, marks=marks, leave_today=leave_today,
-                           day=day_d, today=t, holiday=hol, weekend=is_weekend(day_d),
-                           statuses=attendance.STATUSES)
+                           day=day_d, today=t, holiday=hol, weekend=is_weekend(day_d), times=times,
+                           late={p["id"] for p in people if p["id"] in times and times[p["id"]]["check_in"]
+                                 and attendance.day_facts(p, times[p["id"]]["check_in"], None)["late"]},
+                           statuses=attendance.STATUSES, card=attendance.today_card(db, g.user, t),
+                           comp_left=len(attendance.comp_off_available(db, g.user["id"], t)))
 
 
 @bp.post("/attendance/mark")
@@ -333,10 +341,18 @@ def attendance_month(eid):
         y, m = (int(x) for x in month.split("-"))
     except ValueError:
         y, m = t.year, t.month
-    view = attendance.month_view(get_db(), g.user, eid, y, m, t)
+    db = get_db()
+    view = attendance.month_view(db, g.user, eid, y, m, t)
     prev_m = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
     next_m = f"{y + 1}-01" if m == 12 else f"{y}-{m + 1:02d}"
-    return render_template("attendance_month.html", v=view, prev_m=prev_m, next_m=next_m, today=t)
+    emp = employees.get(db, eid)
+    can_edit = is_hr(g.user) or (emp["manager_id"] == g.user["id"])
+    first = view["days"][0]["date"]
+    last = view["days"][-1]["date"]
+    log = [l for l in attendance.day_log(db, g.user, eid, first, last) if l["source"] != "clock"]
+    fix_from = date.fromordinal(t.toordinal() - attendance.REGULARISE_DAYS_BACK).isoformat()
+    return render_template("attendance_month.html", v=view, prev_m=prev_m, next_m=next_m, today=t,
+                           can_edit=can_edit, is_me=eid == g.user["id"], log=log, fix_from=fix_from)
 
 
 # ---------------------------------------------------------------------- leave
@@ -433,7 +449,12 @@ def approvals():
         status = "pending"
     st = status if status != "all" else ""
     rows = wfh = res = []
-    if kind == "wfh":
+    regs = cos = []
+    if kind == "regularise":
+        regs = attendance.regularise_list(db, g.user, "team", st if st in ("pending", "approved", "rejected", "cancelled") else "")
+    elif kind == "compoff":
+        cos = attendance.comp_off_list(db, g.user, "team", st if st in ("pending", "approved", "rejected", "cancelled") else "")
+    elif kind == "wfh":
         wfh = workplace.wfh_list(db, g.user, "team", st)
     elif kind == "resignation":
         res = [r for r in workplace.resignations_to_decide(db, g.user) if not st or r["status"] == st or
@@ -443,8 +464,10 @@ def approvals():
         rows = leave.list_for(db, g.user, "team", st)
     counts = {"leave": len(leave.list_for(db, g.user, "team", "pending")),
               "wfh": len(workplace.wfh_list(db, g.user, "team", "pending")),
-              "resignation": sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending")}
-    return render_template("approvals.html", rows=rows, wfh=wfh, res=res, status=status, kind=kind, counts=counts)
+              "resignation": sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending"),
+              **attendance.pending_counts(db, g.user)}
+    return render_template("approvals.html", rows=rows, wfh=wfh, res=res, regs=regs, cos=cos, status=status,
+                           kind=kind, counts=counts)
 
 
 @bp.post("/leave/<int:rid>/<action>")

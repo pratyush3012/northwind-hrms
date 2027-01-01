@@ -1,30 +1,60 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Attendance · {{ v.employee.name }}{% endblock %}
 {% block content %}
 <header class="head" data-reveal>
-  <div><p class="eyebrow"><a href="{{ url_for('pages.employee_detail', eid=v.employee.id) }}">{{ v.employee.name }}</a></p>
+  <div><p class="eyebrow"><a href="{{ url_for('pages.employee_detail', eid=v.employee.id) }}">{{ v.employee.name }}</a> · {{ v.shift[1] }} shift {{ v.shift[2] }} to {{ v.shift[3] }}</p>
   <h1>{{ v.month_name }} {{ v.year }}</h1></div>
   <div class="inline-form">
-    <a class="btn ghost" href="?month={{ prev_m }}">&larr; Previous</a>
-    <a class="btn ghost" href="?month={{ next_m }}">Next &rarr;</a>
+    <a class="btn ghost" href="?month={{ prev_m }}">&larr; <span class="hide-sm">Previous</span></a>
+    <a class="btn ghost" href="?month={{ next_m }}"><span class="hide-sm">Next</span> &rarr;</a>
   </div>
 </header>
-<section class="stats small" data-reveal>
+{% if is_me %}{% set active = 'month' %}{% include "_att_nav.html" %}{% endif %}
+<section class="stats small att-stats" data-reveal>
   <div class="stat"><span class="eyebrow">Present</span><b data-count="{{ v.counts.present }}">{{ v.counts.present }}</b></div>
   <div class="stat"><span class="eyebrow">Half day</span><b data-count="{{ v.counts.half_day }}">{{ v.counts.half_day }}</b></div>
   <div class="stat"><span class="eyebrow">Absent</span><b data-count="{{ v.counts.absent }}">{{ v.counts.absent }}</b></div>
   <div class="stat"><span class="eyebrow">On leave</span><b data-count="{{ v.counts.leave }}">{{ v.counts.leave }}</b></div>
   <div class="stat"><span class="eyebrow">Not marked</span><b data-count="{{ v.counts.unmarked }}">{{ v.counts.unmarked }}</b></div>
+  <div class="stat"><span class="eyebrow">Late marks</span><b data-count="{{ v.counts.late }}">{{ v.counts.late }}</b></div>
+  <div class="stat"><span class="eyebrow">Hours worked</span><b>{{ v.counts.hours }}</b></div>
+  <div class="stat"><span class="eyebrow">Overtime</span><b>{{ v.counts.overtime }}h</b></div>
 </section>
 <section class="card" data-reveal>
+  <p class="muted small cal-hint">{% if can_edit %}Tap a working day to change it. Every change needs a reason and goes in the log below.{% elif is_me %}Tap a day from the last 30 days to ask your manager to fix it.{% endif %}</p>
   <div class="cal">
     {% for w in ('Mon','Tue','Wed','Thu','Fri','Sat','Sun') %}<div class="cal-h">{{ w }}</div>{% endfor %}
     {% for _ in range(v.lead_blanks) %}<div class="cal-d blank"></div>{% endfor %}
     {% for d in v.days %}
-      <div class="cal-d k-{{ d.kind }}{{ ' today' if d.date == today.isoformat() }}" title="{{ d.label }}">
+      {% set working = d.kind in ('present', 'absent', 'half_day', 'unmarked') %}
+      {% if can_edit and working %}{% set href = url_for('time.day_edit', eid=v.employee.id, date=d.date) %}
+      {% elif is_me and working and d.date >= fix_from and not d.pending_fix %}{% set href = url_for('time.fix', date=d.date) %}
+      {% else %}{% set href = '' %}{% endif %}
+      <{{ 'a' if href else 'div' }} {% if href %}href="{{ href }}"{% endif %} class="cal-d k-{{ d.kind }}{{ ' today' if d.date == today.isoformat() }}{{ ' act' if href }}" title="{{ d.label }}">
         <b>{{ d.day }}</b><span>{{ d.label }}</span>
-      </div>
+        {% if d.check_in %}<small class="cal-t">{{ d.check_in }} to {{ d.check_out or '...' }}</small>{% endif %}
+        {% if d.late %}<i class="tag late">Late</i>{% endif %}
+        {% if d.source == 'regularised' %}<i class="tag fixd">Fixed</i>{% endif %}
+        {% if d.pending_fix %}<i class="tag wait">Fix asked</i>{% endif %}
+      </{{ 'a' if href else 'div' }}>
     {% endfor %}
   </div>
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Change log</h2><small class="muted">Who changed what this month, and why</small></div>
+  {% if log %}
+  <table class="table stack">
+    <thead><tr><th>Day</th><th>Change</th><th>By</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for l in log %}
+    <tr><td>{{ l.date|nice_date }}</td>
+      <td>{{ (l.old_status or 'not marked')|replace('_', ' ') }}{% if l.old_in %} ({{ l.old_in }}{{ ' to ' ~ l.old_out if l.old_out }}){% endif %} &rarr; <b>{{ (l.new_status or 'not marked')|replace('_', ' ') }}</b>{% if l.new_in %} ({{ l.new_in }}{{ ' to ' ~ l.new_out if l.new_out }}){% endif %}</td>
+      <td>{{ l.changed_by_name or '' }} <small class="muted block">{{ {'self': 'marked it', 'clock': 'clock in or out', 'hr': 'HR edit', 'manager': 'manager edit', 'regularised': 'approved a fix'}.get(l.source, l.source or '') }} · {{ l.changed_at[:16] }} UTC</small></td>
+      <td class="muted small">{{ l.reason or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('clock') }}No changes this month.</div>{% endif %}
 </section>
 {% endblock %}

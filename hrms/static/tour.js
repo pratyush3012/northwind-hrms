@@ -31,7 +31,18 @@
       { el: ".table, .card.flush", title: "Your requests", text: "Track each request here, cancel one or attach a doctor's note." }
     ],
     "pages.attendance_today": [
-      { el: ".card", title: "Mark attendance", text: "Mark present, half day or absent for today. Managers and HR can mark their team." }
+      { el: ".clock-card", title: "Clock in and out", text: "Start and end your day here. Coming in more than 15 minutes after your shift starts shows as late, and under 4.5 hours counts as a half day." },
+      { el: ".att-nav", title: "Everything about attendance", text: "Your month, fixing a missed day, comp off for weekend work and, for managers and HR, the monthly register." },
+      { el: "form.card.flush", title: "Mark the team", text: "Managers and HR mark their people here. Edit changes one person's day with times and a reason, and it goes in the change log.", roles: ["hr_admin", "manager"] }
+    ],
+    "time.fix": [
+      { el: "[data-tour='fix-form']", title: "Fix a day", text: "Forgot to clock in, or a day shows wrong? Ask for a fix here. Your manager approves it and the day updates." }
+    ],
+    "time.comp_off": [
+      { el: ".grid2", title: "Comp off", text: "Worked on a weekend or holiday? Ask for a comp off, and once it's approved pick a day off within 60 days." }
+    ],
+    "time.register": [
+      { el: ".reg-wrap", title: "Monthly register", text: "Everyone's month at a glance. Tap any cell to edit that day, or download the whole month as a CSV." }
     ],
     "pages.approvals": [
       { el: ".kind-tabs, .tabs", title: "Leave, work from home and resignations", text: "Switch between the kinds of request waiting for you." },

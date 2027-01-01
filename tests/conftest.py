@@ -35,6 +35,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DEMO_PASSWORD", PASSWORD)
     monkeypatch.setenv("SECRET_KEY", "test-only")
     monkeypatch.setenv("HRMS_TODAY", "2027-03-10")
+    monkeypatch.setenv("HRMS_DEMO_ACTIVITY", "0")
     for var in AI_VARS:
         monkeypatch.delenv(var, raising=False)
     from hrms import create_app

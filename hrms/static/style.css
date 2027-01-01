@@ -926,3 +926,62 @@ blockquote.q { margin: 8px 0 0; padding: 8px 12px; background: rgba(255, 255, 25
 .ctc { background: var(--night, #1b1210); color: #fff; border-radius: 16px; padding: 12px 14px; display: grid; gap: 2px; margin: 6px 0; }
 .ctc b { font: 600 24px/1.1 "Fraunces", serif; color: #ffc27a; }
 .ctc small { color: #e9d9c8; font-size: 11.5px; }
+
+/* ===================================================================== attendance: clock, fixes, register */
+.att-nav { margin-bottom: 18px; width: fit-content; max-width: 100%; }
+.clock-card { display: flex; justify-content: space-between; align-items: center; gap: 22px; flex-wrap: wrap;
+  background: radial-gradient(120% 140% at 0% 0%, #3a2a24 0%, var(--night) 60%); color: #fff; border: 0; }
+.clock-card .eyebrow { color: #f3c9a6; }
+.clock-now { display: block; font: 600 clamp(38px, 7vw, 56px)/1.05 var(--serif); letter-spacing: -.01em; margin: 6px 0 8px;
+  background: linear-gradient(90deg, #ffd7a8, #ff8a5b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.clock-line { margin: 0; color: #eadfd6; }
+.clock-line.muted { color: #cdbfb3; }
+.clock-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; min-width: 220px; }
+.clock-actions form { margin: 0; }
+.clock-actions .btn.ghost { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.18); justify-content: center; }
+.btn.big { padding: 16px 26px; font-size: 17px; width: 100%; justify-content: center; }
+.btn.big svg { width: 20px; height: 20px; }
+.ok-pill { background: rgba(28,155,114,.2); color: #9fe3c8; padding: 12px 18px; border-radius: 14px; text-align: center; font-weight: 600; }
+.tag.late { background: #ffe3dc; color: #a8361f; }
+.tag.ot { background: var(--jade-soft); color: #15694f; }
+.tag.fixd { background: #e9e2f7; color: #4e3b74; }
+.tag.wait { background: #fff0d8; color: #9a5b00; }
+.cal-d .tag { font-style: normal; font-size: 10px; padding: 1px 7px; align-self: flex-start; }
+.cal-d.act { text-decoration: none; color: inherit; cursor: pointer; }
+.cal-d.act:hover { border-color: #ffb27a; }
+.cal-t { color: var(--ink-3); font-size: 11px; }
+.cal-hint { margin: 0 0 12px; }
+.att-stats.stats.small { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.big-seg { margin-bottom: 14px; }
+.big-seg span { padding: 10px 16px; font-size: 14px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.clear-form { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.timeline { list-style: none; margin: 0; }
+.timeline li { padding: 10px 0 10px 18px; border-left: 2px solid #f0d9c2; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: -6px; top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--hot); }
+.steps-list { margin: 0 0 12px; padding-left: 20px; line-height: 1.7; }
+.note-in { width: 140px; padding: 7px 10px; font-size: 13px; }
+.shift-form select { padding: 6px 10px; font-size: 13px; }
+.kind-tabs { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.reg { font-size: 12px; min-width: max-content; }
+.reg th, .reg td { padding: 7px 6px; }
+.reg .c { text-align: center; min-width: 30px; }
+.reg th.c small { display: block; color: var(--ink-3); font-weight: 400; }
+.reg .sticky { position: sticky; left: 0; background: var(--card); z-index: 1; min-width: 150px; box-shadow: 1px 0 0 var(--line); }
+.reg td a { text-decoration: none; color: inherit; font-weight: 600; }
+.reg td.k-present { background: #e8f6ef; color: #15694f; }
+.reg td.k-half_day { background: #fff3da; color: #9a5b00; }
+.reg td.k-absent { background: #fde6df; color: #a8361f; }
+.reg td.k-leave, .reg td.k-comp_off { background: #f3e8d0; color: #7a5a1f; }
+.reg td.k-weekend, .reg td.k-holiday { background: #f4eee3; color: var(--ink-3); }
+.reg td.k-unmarked { color: var(--clay); }
+.reg td.late { box-shadow: inset 0 -3px 0 #e0573a; }
+.late-dot { display: inline-block; width: 14px; height: 3px; background: #e0573a; vertical-align: middle; margin: 0 4px; }
+.legend-line { margin: -6px 0 12px; }
+@media (max-width: 600px) {
+  .clock-actions { min-width: 0; width: 100%; }
+  .row2 { grid-template-columns: minmax(0, 1fr); }
+  .att-stats.stats.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hide-sm { display: none; }
+}

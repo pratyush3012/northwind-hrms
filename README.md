@@ -232,9 +232,26 @@ deactivated until they're moved, and the last HR admin can't be deactivated or d
 
 ## Other decisions
 
-- **Attendance.** HR can mark anyone, managers their direct reports, for any past or current
-  working day. Employees can mark only themselves and only for today. Weekends, holidays, future
-  dates, dates before joining and days on approved leave can't be marked, and say why.
+- **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current
+  working day, with clock in and out times. An edit from the day page needs a reason. Employees clock
+  in and out for today only. Weekends, holidays, future dates, dates before joining and days on
+  approved leave or comp off can't be marked, and say why.
+- **Change log.** Every change to a day (clock, edit, approved fix, HR clear) is written to
+  `attendance_log` with the old and new value, who did it and why. The month page shows it.
+- **Shifts and late marks.** Three shifts: General 09:30 to 18:30 (default), Early 07:00 to 16:00,
+  Late 13:00 to 22:00. HR sets a person's shift on their profile. Clocking in more than 15 minutes
+  after the start is a late mark. Under 4.5 hours between in and out is a half day. Time past the
+  shift length is shown as overtime.
+- **Regularisation (fix a day).** An employee can ask to fix a working day from the last 30 days,
+  up to 5 a month, with what it should show, the times and a reason. Their manager or HR approves or
+  rejects (a rejection needs a note). Approval updates the day and logs who approved it.
+- **Comp off.** Working on a weekend or company holiday can earn a comp off (manager approves). It
+  must be used within 60 days on a working day, which the manager also approves.
+- **Attendance register.** HR and managers see a monthly grid (P, HD, A, L, CO, WO, H) for their
+  people with totals, late marks and hours, and can download it as CSV.
+- **Demo activity.** On first start the app adds the last few weeks of made up attendance (clock
+  times, a few late, half days, absences and missed punches), a few pending fix requests and comp
+  offs, relative to today. `HRMS_DEMO_ACTIVITY=0` turns this off.
 - **Managers.** A manager is someone with the manager (or HR admin) role. Assigning someone as a
   manager needs them to have that role, and reporting loops are refused. Managers see only direct
   reports, not their reports' reports.

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Attendance{% endblock %}
 {% block content %}
 <header class="head" data-reveal>
@@ -6,24 +7,52 @@
   <form method="get" class="inline-form">
     <input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}">
     <button class="btn">Go</button>
-    <a class="btn ghost" href="{{ url_for('pages.attendance_month', eid=g.user.id) }}">My month</a>
   </form>
 </header>
+{% set active = 'today' %}{% include "_att_nav.html" %}
+<section class="card clock-card" data-reveal data-tour="clock">
+  <div class="clock-face">
+    <span class="eyebrow">{{ today|nice_date }} · {{ card.shift[1] }} shift {{ card.shift[2] }} to {{ card.shift[3] }}</span>
+    <b class="clock-now" data-live-clock>--:--</b>
+    {% if card.row and card.row.check_in %}
+      <p class="clock-line">In at <b>{{ card.row.check_in }}</b>{% if card.facts.late %} <span class="tag late">Late by {{ card.facts.late_by }} min</span>{% endif %}
+        {% if card.row.check_out %} · Out at <b>{{ card.row.check_out }}</b> · {{ card.hours_label }}{% if card.facts.overtime %} <span class="tag ot">+{{ card.facts.overtime }}h overtime</span>{% endif %}{% endif %}</p>
+    {% elif card.row %}
+      <p class="clock-line">Today is marked <b>{{ statuses[card.row.status] }}</b>{% if card.row.source in ('hr', 'manager') %} by {{ 'HR' if card.row.source == 'hr' else 'your manager' }}{% endif %}.</p>
+    {% elif card.blocked %}
+      <p class="clock-line muted">{{ card.blocked }}</p>
+    {% else %}
+      <p class="clock-line muted">You haven't clocked in yet. Coming in after {{ card.shift[2] }} plus 15 minutes counts as late.</p>
+    {% endif %}
+  </div>
+  <div class="clock-actions">
+    {% if not card.blocked %}
+      {% if not card.row or not card.row.check_in %}
+      <form method="post" action="{{ url_for('time.clock_in') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary big">{{ icon('clock') }} Clock in</button></form>
+      {% elif not card.row.check_out %}
+      <form method="post" action="{{ url_for('time.clock_out') }}" data-confirm="You clocked in at {{ card.row.check_in }}. Under 4.5 hours counts as a half day." data-confirm-title="Clock out now?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary big">{{ icon('clock') }} Clock out</button></form>
+      {% else %}<span class="ok-pill">Done for today</span>{% endif %}
+    {% endif %}
+    <a class="btn ghost" href="{{ url_for('time.fix') }}">Missed a punch? Fix a day</a>
+    {% if comp_left %}<a class="btn ghost" href="{{ url_for('time.comp_off') }}">{{ comp_left }} comp off to use</a>{% endif %}
+  </div>
+</section>
 {% if holiday or weekend %}
   <div class="card notice" data-reveal>{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
 {% elif day > today %}
   <div class="card notice">Attendance can't be marked for a future date.</div>
+{% elif g.user.role == 'employee' %}
+  <div class="card notice" data-reveal>Your past days are in <a href="{{ url_for('pages.attendance_month', eid=g.user.id) }}">My month</a>. If one is wrong or missing, send a <a href="{{ url_for('time.fix') }}">fix request</a> to your manager.</div>
 {% else %}
 <form method="post" action="{{ url_for('pages.attendance_mark') }}" class="card flush" data-reveal>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="date" value="{{ day.isoformat() }}">
-  {% if g.user.role == 'employee' %}<p class="pad muted">You can mark your own attendance for today. Your manager or HR can fix other days.</p>
-  {% else %}<div class="pad quickbar"><span class="muted small">Quick fill</span><button type="button" class="btn small" data-mark-all="present">Everyone present</button><button type="button" class="btn small ghost" data-mark-all="absent">Everyone absent</button><span class="muted small">People on leave are skipped. Nothing is saved until you press Save.</span></div>{% endif %}
+  <div class="pad quickbar"><span class="muted small">Quick fill</span><button type="button" class="btn small" data-mark-all="present">Everyone present</button><button type="button" class="btn small ghost" data-mark-all="absent">Everyone absent</button><span class="muted small">People on leave are skipped. Nothing is saved until you press Save. To change times or add a reason, use Edit.</span></div>
   <table class="table stack">
-    <thead><tr><th>Person</th><th>Status</th><th class="right">Month</th></tr></thead>
+    <thead><tr><th>Person</th><th>Status</th><th>In and out</th><th class="right"></th></tr></thead>
     <tbody>
     {% for p in people %}
-      {% set mine_locked = g.user.role == 'employee' and day != today %}
+      {% set mine_locked = p.id == g.user.id and g.user.role != HR and day != today %}
       <tr>
         <td class="person">{{ avatar(p.id, p.name) }}<span><b>{{ p.name }}</b><small>{{ p.designation or '' }}</small></span></td>
         <td>
@@ -39,7 +68,8 @@
           </div>
           {% endif %}
         </td>
-        <td class="right"><a href="{{ url_for('pages.attendance_month', eid=p.id) }}">View</a></td>
+        <td class="muted small">{% set tm = times.get(p.id) %}{% if tm and tm.check_in %}{{ tm.check_in }} to {{ tm.check_out or '...' }}{% if p.id in late %} <span class="tag late">Late</span>{% endif %}{% else %}&nbsp;{% endif %}</td>
+        <td class="right row-actions">{% if p.id != g.user.id or g.user.role == HR %}<a class="btn small ghost" href="{{ url_for('time.day_edit', eid=p.id, date=day.isoformat()) }}">Edit</a>{% endif %}<a class="btn small ghost" href="{{ url_for('pages.attendance_month', eid=p.id) }}">Month</a></td>
       </tr>
     {% endfor %}
     </tbody>

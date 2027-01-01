@@ -4,7 +4,7 @@
 {% block content %}
 <header class="head" data-reveal><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Approvals</h1></div></header>
 <nav class="kind-tabs" data-reveal aria-label="Request type">
-  {% for k, label, ic in [('leave', 'Leave', 'calendar'), ('wfh', 'Work from home', 'laptop'), ('resignation', 'Resignations', 'exit')] %}
+  {% for k, label, ic in [('leave', 'Leave', 'calendar'), ('wfh', 'Work from home', 'laptop'), ('regularise', 'Attendance fixes', 'clock'), ('compoff', 'Comp off', 'sun'), ('resignation', 'Resignations', 'exit')] %}
   <a href="?kind={{ k }}&status={{ status }}" class="{{ 'on' if kind == k }}">{{ icon(ic) }}<span>{{ label }}</span>{% if counts[k] %}<b class="count">{{ counts[k] }}</b>{% endif %}</a>
   {% endfor %}
 </nav>
@@ -30,6 +30,46 @@
     </tbody>
   </table>
   {% else %}<div class="empty">{{ icon('laptop') }}No work from home requests here.</div>{% endif %}
+{% elif kind == 'regularise' %}
+  {% if regs %}
+  <table class="table stack">
+    <thead><tr><th>Employee</th><th>Day</th><th>Shows now</th><th>Asked for</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    {% for r in regs %}
+    <tr><td data-l="Employee"><a href="{{ url_for('pages.attendance_month', eid=r.employee_id, month=r.date[:7]) }}">{{ r.employee_name }}</a></td>
+      <td data-l="Day">{{ r.date|nice_date }}</td>
+      <td data-l="Shows now" class="muted">{{ (r.current_status or 'not marked')|replace('_', ' ')|capitalize }}{% if r.current_in %} · {{ r.current_in }} to {{ r.current_out or '...' }}{% endif %}</td>
+      <td data-l="Asked for"><b>{{ r.status|replace('_', ' ')|capitalize }}</b>{% if r.check_in %} · {{ r.check_in }} to {{ r.check_out or '...' }}{% endif %}</td>
+      <td data-l="Reason" class="muted small">{{ r.kind }}: {{ r.reason }}{% if r.request_status != 'pending' %}<br><span class="status s-{{ r.request_status }}">{{ r.request_status|capitalize }}</span>{% if r.decided_by_name %} by {{ r.decided_by_name }}{% endif %}{% if r.decision_note %}: {{ r.decision_note }}{% endif %}{% endif %}</td>
+      <td class="right row-actions">{% if r.request_status == 'pending' %}
+        <form method="post" action="{{ url_for('time.fix_action', rid=r.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
+        <form method="post" action="{{ url_for('time.fix_action', rid=r.id, action='reject') }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="note" placeholder="Why not?" maxlength="300" required class="note-in"><button class="btn small ghost">Reject</button></form>
+      {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('clock') }}No attendance fixes here.</div>{% endif %}
+{% elif kind == 'compoff' %}
+  {% if cos %}
+  <table class="table stack">
+    <thead><tr><th>Employee</th><th>Worked on</th><th>Day off</th><th></th></tr></thead>
+    <tbody>
+    {% for c in cos %}
+    <tr><td data-l="Employee"><a href="{{ url_for('pages.employee_detail', eid=c.employee_id) }}">{{ c.employee_name }}</a></td>
+      <td data-l="Worked on">{{ c.worked_date|nice_date }} <span class="status s-{{ c.status }}">{{ c.status|capitalize }}</span><small class="muted block">{{ c.reason }}</small></td>
+      <td data-l="Day off">{% if c.use_date %}{{ c.use_date|nice_date }} <span class="status s-{{ c.use_status }}">{{ c.use_status|capitalize }}</span>{% else %}<span class="muted">Not picked</span>{% endif %}</td>
+      <td class="right row-actions">
+        {% if c.status == 'pending' %}
+        <form method="post" action="{{ url_for('time.comp_off_action', cid=c.id, action='approve_earn') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve comp off</button></form>
+        <form method="post" action="{{ url_for('time.comp_off_action', cid=c.id, action='reject_earn') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+        {% elif c.use_status == 'pending' %}
+        <form method="post" action="{{ url_for('time.comp_off_action', cid=c.id, action='approve_use') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve day off</button></form>
+        <form method="post" action="{{ url_for('time.comp_off_action', cid=c.id, action='reject_use') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+        {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('sun') }}No comp off requests here.</div>{% endif %}
 {% else %}
   {% if res %}
   <table class="table stack">

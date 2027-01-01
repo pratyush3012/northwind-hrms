@@ -145,6 +145,73 @@ def mark_attendance():
     return jsonify({"ok": True})
 
 
+@bp.post("/attendance/clock-in")
+@api_login_required
+def api_clock_in():
+    return jsonify({"check_in": attendance.clock_in(get_db(), g.user, today())})
+
+
+@bp.post("/attendance/clock-out")
+@api_login_required
+def api_clock_out():
+    return jsonify(attendance.clock_out(get_db(), g.user, today()))
+
+
+@bp.patch("/employees/<int:eid>/attendance/<day>")
+@api_login_required
+def api_edit_day(eid, day):
+    d = body()
+    changed = attendance.mark(get_db(), g.user, eid, day, d.get("status", ""), today(), d.get("check_in"),
+                              d.get("check_out"), d.get("reason", ""), require_reason=True)
+    return jsonify({"ok": True, "changed": changed})
+
+
+@bp.get("/employees/<int:eid>/attendance-log")
+@api_login_required
+def api_attendance_log(eid):
+    rows = attendance.day_log(get_db(), g.user, eid, request.args.get("from", "0000-01-01"),
+                              request.args.get("to", "9999-12-31"))
+    return jsonify([dict(r) for r in rows])
+
+
+@bp.get("/regularisations")
+@api_login_required
+def api_reg_list():
+    rows = attendance.regularise_list(get_db(), g.user, request.args.get("scope", "mine"), request.args.get("status", ""))
+    return jsonify([dict(r) for r in rows])
+
+
+@bp.post("/regularisations")
+@api_login_required
+def api_reg_apply():
+    return jsonify({"id": attendance.regularise_apply(get_db(), g.user, body(), today())}), 201
+
+
+@bp.post("/regularisations/<int:rid>/<action>")
+@api_login_required
+def api_reg_action(rid, action):
+    d = body() if request.data else {}
+    if action in ("approve", "reject"):
+        attendance.regularise_decide(get_db(), g.user, rid, action == "approve", d.get("note", ""))
+    elif action == "cancel":
+        attendance.regularise_cancel(get_db(), g.user, rid)
+    else:
+        raise ValidationError("Action must be approve, reject or cancel.")
+    return jsonify({"ok": True})
+
+
+@bp.get("/attendance/register")
+@api_login_required
+def api_register():
+    t = today()
+    month = request.args.get("month", f"{t.year}-{t.month:02d}")
+    try:
+        y, m = (int(x) for x in month.split("-"))
+    except ValueError:
+        raise ValidationError("month must look like 2027-01.", "month")
+    return jsonify(attendance.register(get_db(), g.user, y, m, t))
+
+
 # --------------------------------------------------------------------- leave
 
 @bp.get("/employees/<int:eid>/leave-balance")

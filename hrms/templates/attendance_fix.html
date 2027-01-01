@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Fix a day{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Attendance regularisation · up to {{ days_back }} days back, {{ limit }} a month</p><h1>Fix a day</h1></div></header>
+{% set active = 'fix' %}{% include "_att_nav.html" %}
+<div class="grid2 wide-left">
+<section class="card" data-reveal data-tour="fix-form">
+  <div class="card-head"><h2>Ask for a fix</h2><small class="muted">Forgot to clock in, or the day shows wrong? Your manager approves it, and the day updates.</small></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Day<input type="date" name="date" value="{{ draft.get('date', '') }}" min="{{ min_date }}" max="{{ today.isoformat() }}" required></label>
+    <div class="seg big-seg" role="radiogroup" aria-label="What the day should show">
+      {% for key, label in statuses.items() %}
+      <label><input type="radio" name="status" value="{{ key }}" {{ 'checked' if draft.get('status', 'present') == key }}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="row2">
+      <label>Started work<input type="time" name="check_in" value="{{ draft.get('check_in', '') }}"></label>
+      <label>Finished work<input type="time" name="check_out" value="{{ draft.get('check_out', '') }}"></label>
+    </div>
+    <label>What happened<select name="kind">{% for r in reasons %}<option {{ 'selected' if draft.get('kind') == r }}>{{ r }}</option>{% endfor %}</select></label>
+    <label>A line for your manager<textarea name="reason" rows="2" maxlength="500" required placeholder="For example: badge reader was down, I was at my desk from 9:40">{{ draft.get('reason', '') }}</textarea></label>
+    <button class="btn primary wide">Send for approval</button>
+  </form>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>How it works</h2></div>
+  <ol class="steps-list">
+    <li>Pick the day and what it should show, with your times.</li>
+    <li>Your manager (or HR) approves or rejects it, with a note.</li>
+    <li>Once approved, the day changes and the change log shows who approved it.</li>
+  </ol>
+  <p class="muted small">Weekends, holidays and days on leave can't be fixed here. For days older than {{ days_back }} days, raise a helpdesk ticket.</p>
+</section>
+</div>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>My fix requests</h2></div>
+  {% if mine %}
+  <table class="table stack">
+    <thead><tr><th>Day</th><th>Asked for</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for r in mine %}
+    <tr><td data-l="Day">{{ r.date|nice_date }}</td>
+      <td data-l="Asked for">{{ statuses[r.status] }}{% if r.check_in %} · {{ r.check_in }} to {{ r.check_out or '...' }}{% endif %}</td>
+      <td data-l="Reason" class="muted small">{{ r.kind }}: {{ r.reason }}</td>
+      <td data-l="Status"><span class="status s-{{ r.request_status }}">{{ r.request_status|capitalize }}</span>{% if r.decided_by_name %}<small class="muted block">by {{ r.decided_by_name }}{% if r.decision_note %}: {{ r.decision_note }}{% endif %}</small>{% endif %}</td>
+      <td class="right">{% if r.request_status == 'pending' %}<form method="post" action="{{ url_for('time.fix_action', rid=r.id, action='cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('clock') }}No fix requests yet.</div>{% endif %}
+</section>
+{% endblock %}

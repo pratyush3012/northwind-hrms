@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Attendance register{% endblock %}
+{% block content %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }} · tap a cell to edit that day</p><h1>Register, {{ reg.month_name }} {{ reg.year }}</h1></div>
+  <div class="inline-form">
+    <a class="btn ghost" href="?month={{ prev_m }}">&larr;</a>
+    <form method="get" class="inline-form"><input type="month" name="month" value="{{ month_value }}"><button class="btn">Go</button></form>
+    <a class="btn ghost" href="?month={{ next_m }}">&rarr;</a>
+    <a class="btn primary" href="?month={{ month_value }}&format=csv">{{ icon('download') }} Download CSV</a>
+  </div>
+</header>
+{% set active = 'register' %}{% include "_att_nav.html" %}
+<p class="legend-line muted small" data-reveal><b>P</b> present · <b>HD</b> half day · <b>A</b> absent · <b>L</b> leave · <b>CO</b> comp off · <b>WO</b> weekend · <b>H</b> holiday · <b>-</b> not marked · <span class="late-dot"></span> late</p>
+<section class="card flush reg-wrap" data-reveal>
+  <div class="table-scroll">
+  <table class="table reg">
+    <thead><tr><th class="sticky">Person</th>{% for d in reg.days %}<th class="c"><small>{{ d.weekday }}</small>{{ d.day }}</th>{% endfor %}<th class="c">P</th><th class="c">A</th><th class="c">L</th><th class="c">Late</th><th class="c">Hours</th></tr></thead>
+    <tbody>
+    {% for r in reg.rows %}
+    <tr><td class="sticky"><a href="{{ url_for('pages.attendance_month', eid=r.id, month=month_value) }}">{{ r.name }}</a><small class="muted block">{{ r.emp_code }}</small></td>
+      {% for c in r.cells %}<td class="c k-{{ c.kind }}{{ ' late' if c.late }}" title="{{ c.date }} {{ c.title }}">{% if c.kind in ('present', 'absent', 'half_day', 'unmarked') and (g.user.role == HR or r.id != g.user.id) %}<a href="{{ url_for('time.day_edit', eid=r.id, date=c.date) }}">{{ c.code }}</a>{% else %}{{ c.code }}{% endif %}</td>{% endfor %}
+      <td class="c"><b>{{ r.counts.present + r.counts.half_day * 0.5 }}</b></td><td class="c">{{ r.counts.absent }}</td><td class="c">{{ r.counts.leave }}</td><td class="c">{{ r.counts.late }}</td><td class="c">{{ r.counts.hours }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

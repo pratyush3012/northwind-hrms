@@ -277,3 +277,80 @@ def load_hiring(conn, seed_dir) -> str:
             conn.execute("UPDATE jobs SET status = 'closed' WHERE id = ?", (job_id,))
     conn.commit()
     return json.dumps({"notes": [f"{n_jobs} jobs and {n_apps} applications from jobs.json"] + notes})
+
+
+def load_activity(conn) -> str:
+    """Made up recent activity so the demo isn't empty: the last few weeks of attendance with
+    clock times (a few late, half days, absences and missed punches), some fix requests and
+    comp offs waiting for a manager. Dates are relative to today, so it always looks recent."""
+    import random
+    from datetime import timedelta
+
+    from .attendance import SHIFTS
+    from .config import today
+    from .leave_rules import holiday_dates, is_weekend
+
+    t = today()
+    holidays = holiday_dates(conn)
+    people = conn.execute("SELECT * FROM employees WHERE is_active = 1 ORDER BY id").fetchall()
+    days = [t - timedelta(days=n) for n in range(24, 0, -1)]
+    days = [d for d in days if not is_weekend(d) and d not in holidays]
+    marked = missed = 0
+    missing = {}
+    for p in people:
+        rnd = random.Random(p["id"] * 7919)
+        start = SHIFTS.get(p["shift"] if "shift" in p.keys() else "general", SHIFTS["general"])[1]
+        sh, sm = (int(x) for x in start.split(":"))
+        for d in days:
+            if d < date.fromisoformat(p["join_date"]):
+                continue
+            if conn.execute("""SELECT 1 FROM leave_requests WHERE employee_id = ? AND status = 'approved'
+                               AND start_date <= ? AND end_date >= ?""", (p["id"], d.isoformat(), d.isoformat())).fetchone():
+                continue
+            roll = rnd.random()
+            if roll < 0.05:
+                missing.setdefault(p["id"], []).append(d)
+                missed += 1
+                continue
+            if roll < 0.08:
+                conn.execute("INSERT OR IGNORE INTO attendance (employee_id, date, status, marked_by, source) VALUES (?, ?, 'absent', ?, 'manager')",
+                             (p["id"], d.isoformat(), p["manager_id"] or p["id"]))
+                marked += 1
+                continue
+            late = rnd.random() < 0.12
+            offset = rnd.randint(17, 55) if late else rnd.randint(-20, 12)
+            cin = sh * 60 + sm + offset
+            length = rnd.randint(250, 290) if roll < 0.11 else rnd.randint(525, 600)
+            cout = cin + length
+            status = "half_day" if length < 270 else "present"
+            fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+            conn.execute("""INSERT OR IGNORE INTO attendance (employee_id, date, status, marked_by, check_in, check_out, source)
+                            VALUES (?, ?, ?, ?, ?, ?, 'clock')""", (p["id"], d.isoformat(), status, p["id"], fmt(cin), fmt(cout)))
+            marked += 1
+    # fix requests from people who missed a punch, for their manager to approve
+    reasons = ["Badge reader at the door wasn't working", "Was at the client office all day",
+               "Forgot to clock in after the morning stand up", "Laptop died and I couldn't open the portal"]
+    kinds = ["System or network problem", "Was at a client or on field work", "Forgot to clock in or out",
+             "System or network problem"]
+    fixes = 0
+    for i, (pid, ds) in enumerate(sorted(missing.items())):
+        if fixes >= 6:
+            break
+        d = ds[-1]
+        conn.execute("""INSERT INTO regularisations (employee_id, date, status, check_in, check_out, kind, reason, request_status)
+                        VALUES (?, ?, 'present', '09:40', '18:45', ?, ?, 'pending')""",
+                     (pid, d.isoformat(), kinds[i % 4], reasons[i % 4]))
+        fixes += 1
+    # comp offs: one waiting for approval, one approved and ready to use
+    last_sat = t - timedelta(days=(t.weekday() - 5) % 7 or 7)
+    reports = conn.execute("""SELECT e.id FROM employees e JOIN employees m ON m.id = e.manager_id
+                              WHERE e.is_active = 1 AND m.role = 'manager' ORDER BY e.id LIMIT 2""").fetchall()
+    if reports:
+        conn.execute("INSERT INTO comp_offs (employee_id, worked_date, reason, status) VALUES (?, ?, ?, 'pending')",
+                     (reports[0][0], last_sat.isoformat(), "Release support for the payments launch"))
+    if len(reports) > 1:
+        conn.execute("""INSERT INTO comp_offs (employee_id, worked_date, reason, status, decided_at)
+                        VALUES (?, ?, ?, 'approved', datetime('now'))""",
+                     (reports[1][0], (last_sat - timedelta(days=7)).isoformat(), "Weekend data migration"))
+    conn.commit()
+    return json.dumps({"notes": [f"{marked} attendance days, {missed} missed punches, {fixes} fix requests, comp offs"]})

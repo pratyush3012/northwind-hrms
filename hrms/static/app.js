@@ -75,6 +75,21 @@
     });
   });
 
+  /* ---------------------------------------------------------------- selects that save on change (shift) */
+  $$("[data-autosubmit]").forEach(function (sel) {
+    sel.addEventListener("change", function () { sel.closest("form").submit(); });
+  });
+
+  /* ---------------------------------------------------------------- live clock on the attendance card */
+  $$("[data-live-clock]").forEach(function (el) {
+    var tz = document.documentElement.getAttribute("data-tz") || "Asia/Kolkata";
+    function tick() {
+      try { el.textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: tz }); }
+      catch (err) { el.textContent = new Date().toTimeString().slice(0, 8); }
+    }
+    tick(); setInterval(tick, 1000);
+  });
+
   /* ---------------------------------------------------------------- count up numbers */
   function inr(n) {   /* 173625 -> 1,73,625 (Indian grouping) */
     var s = String(Math.abs(n)), head = s.slice(0, -3), tail = s.slice(-3), parts = [];

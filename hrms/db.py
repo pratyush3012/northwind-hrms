@@ -180,6 +180,55 @@ CREATE TABLE IF NOT EXISTS meta (
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS attendance_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    date        TEXT NOT NULL,
+    old_status  TEXT,
+    new_status  TEXT,
+    old_in      TEXT,
+    old_out     TEXT,
+    new_in      TEXT,
+    new_out     TEXT,
+    changed_by  INTEGER REFERENCES employees(id),
+    source      TEXT,
+    reason      TEXT,
+    changed_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS regularisations (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id    INTEGER NOT NULL REFERENCES employees(id),
+    date           TEXT NOT NULL,
+    status         TEXT NOT NULL CHECK (status IN ('present', 'absent', 'half_day')),
+    check_in       TEXT,
+    check_out      TEXT,
+    kind           TEXT,
+    reason         TEXT,
+    request_status TEXT NOT NULL CHECK (request_status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    decided_by     INTEGER REFERENCES employees(id),
+    decided_at     TEXT,
+    decision_note  TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS comp_offs (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id    INTEGER NOT NULL REFERENCES employees(id),
+    worked_date    TEXT NOT NULL,
+    reason         TEXT,
+    status         TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    decided_by     INTEGER REFERENCES employees(id),
+    decided_at     TEXT,
+    use_date       TEXT,
+    use_status     TEXT CHECK (use_status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    use_decided_by INTEGER REFERENCES employees(id),
+    use_decided_at TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
+CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);
 CREATE INDEX IF NOT EXISTS idx_att_emp ON attendance(employee_id, date);
 """
@@ -218,6 +267,14 @@ def init_database(app) -> None:
             report = seed_all(conn, app.config["SEED_DIR"])
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded', ?)", (report,))
             conn.commit()
+        import os
+        activity = conn.execute("SELECT value FROM meta WHERE key = 'seeded_activity'").fetchone()
+        if not activity and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .seed import load_activity
+
+            note = load_activity(conn)
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_activity', ?)", (note,))
+            conn.commit()
         hiring = conn.execute("SELECT value FROM meta WHERE key = 'seeded_hiring'").fetchone()
         if not hiring and app.config.get("AUTO_SEED", True):
             # a database made before recruitment existed gets the sample jobs once, too
@@ -243,6 +300,12 @@ def _migrate(conn) -> None:
         conn.execute("ALTER TABLE employees ADD COLUMN self_signup INTEGER NOT NULL DEFAULT 0")
     if "tour_seen" not in cols:     # JSON list of pages whose guided tour this account has finished
         conn.execute("ALTER TABLE employees ADD COLUMN tour_seen TEXT NOT NULL DEFAULT '[]'")
+    if "shift" not in cols:         # general, early or late (attendance.SHIFTS)
+        conn.execute("ALTER TABLE employees ADD COLUMN shift TEXT NOT NULL DEFAULT 'general'")
+    acols = {r[1] for r in conn.execute("PRAGMA table_info(attendance)")}
+    for col in ("check_in", "check_out", "source", "note"):
+        if col not in acols:
+            conn.execute(f"ALTER TABLE attendance ADD COLUMN {col} TEXT")
     lcols = {r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")}
     if "doctor_note" not in lcols:
         conn.execute("ALTER TABLE leave_requests ADD COLUMN doctor_note TEXT")

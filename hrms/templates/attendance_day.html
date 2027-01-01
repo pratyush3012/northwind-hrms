@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Edit attendance · {{ emp.name }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow"><a href="{{ url_for('pages.attendance_month', eid=emp.id, month=day.isoformat()[:7]) }}">{{ emp.name }}</a> · {{ shift[1] }} shift {{ shift[2] }} to {{ shift[3] }}</p>
+  <h1>{{ day|nice_date }}</h1></div>
+  <form method="get" class="inline-form"><input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}"><button class="btn">Go</button></form>
+</header>
+<div class="grid2 wide-left">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Set this day</h2><small class="muted">Now: {{ statuses[row.status] if row else 'Not marked' }}{% if row and row.check_in %}, {{ row.check_in }} to {{ row.check_out or '...' }}{% endif %}</small></div>
+  {% if blocked %}
+    <p class="notice">{{ blocked }}</p>
+  {% else %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="date" value="{{ day.isoformat() }}">
+    <div class="seg big-seg" role="radiogroup" aria-label="Status">
+      {% for key, label in statuses.items() %}
+      <label><input type="radio" name="status" value="{{ key }}" {{ 'checked' if (row.status if row else 'present') == key }}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="row2">
+      <label>Clock in<input type="time" name="check_in" value="{{ row.check_in if row and row.check_in else '' }}"></label>
+      <label>Clock out<input type="time" name="check_out" value="{{ row.check_out if row and row.check_out else '' }}"></label>
+    </div>
+    <label>Reason for the change<textarea name="reason" rows="2" maxlength="300" required placeholder="For example: was at the client office, confirmed by the manager"></textarea></label>
+    <div class="actions"><button class="btn primary" name="action" value="save">Save change</button></div>
+  </form>
+  {% if row and g.user.role == HR %}
+  <form method="post" class="form clear-form" data-confirm="The day goes back to not marked. The old value stays in the log." data-confirm-title="Clear this day?" data-danger>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ day.isoformat() }}">
+    <label>Or clear the day (HR only)<input name="reason" maxlength="300" placeholder="Reason, for example: marked by mistake" required></label>
+    <button class="btn ghost" name="action" value="clear">Clear day</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>History of this day</h2></div>
+  {% if log %}
+  <ul class="timeline pad">
+    {% for l in log %}
+    <li><b>{{ (l.old_status or 'not marked')|replace('_', ' ') }} &rarr; {{ (l.new_status or 'not marked')|replace('_', ' ') }}</b>{% if l.new_in %} · {{ l.new_in }} to {{ l.new_out or '...' }}{% endif %}
+      <small class="muted block">{{ l.changed_by_name }} · {{ l.changed_at[:16] }} UTC{% if l.reason %} · {{ l.reason }}{% endif %}</small></li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="empty">{{ icon('clock') }}No changes yet.</div>{% endif %}
+</section>
+</div>
+{% endblock %}
