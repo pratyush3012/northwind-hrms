@@ -18,6 +18,12 @@ HOLIDAYS = """Date,Holiday
 PASSWORD = "testpass123"
 
 
+AI_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "AI_USE_ANT_PROFILE", "ANTHROPIC_MODEL",
+           "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+           "DEEPSEEK_API_KEY", "MISTRAL_API_KEY", "TOGETHER_API_KEY",
+           "AI_PROVIDER", "AI_API_KEY", "AI_MODEL", "AI_BASE_URL")
+
+
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     seed = tmp_path / "seed"
@@ -29,9 +35,8 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DEMO_PASSWORD", PASSWORD)
     monkeypatch.setenv("SECRET_KEY", "test-only")
     monkeypatch.setenv("HRMS_TODAY", "2027-03-10")
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-    monkeypatch.delenv("AI_USE_ANT_PROFILE", raising=False)
+    for var in AI_VARS:
+        monkeypatch.delenv(var, raising=False)
     from hrms import create_app
     return create_app()
 

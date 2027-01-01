@@ -51,7 +51,8 @@ The repo has a `render.yaml`, so Render sets the service up by itself:
 
 1. On Render, choose **New > Blueprint** and connect this GitHub repo.
 2. Press **Apply**. It builds with `pip install -r requirements.txt` and starts with gunicorn.
-3. To turn AI on, add `ANTHROPIC_API_KEY` under the service's **Environment** tab.
+3. To turn AI on, open the service's **Environment** tab and add `AI_PROVIDER` (for example `openai`)
+   and `AI_API_KEY`. Save, and Render restarts the app with AI on. Any provider in the table below works.
 
 On the free plan the disk isn't kept: the database is seeded again after each restart or
 deploy, so demo data resets and uploaded photos and resumes go. The free service also sleeps
@@ -76,18 +77,38 @@ right ones.
 The app runs without any API key. The policy assistant and resume screening pages then say
 clearly that AI is off, and everything else works.
 
-To turn AI on, add one line to a file called `.env` in the project folder, then restart:
+Any AI provider works. Add two lines to the `.env` file in the project folder, then restart:
 
 ```
-ANTHROPIC_API_KEY=your-key-here
+AI_PROVIDER=openai
+AI_API_KEY=your-key-here
 ```
 
-(`.env.example` lists every setting.)
-The repo ships a `.env` with every value empty. After you add your key, don't commit that change (`git update-index --skip-worktree .env` makes git ignore it on your machine). If you use the Anthropic CLI
-instead of a key, run `ant auth login` and set `AI_USE_ANT_PROFILE=1` in `.env`
-(CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+Or set just the provider's own key (for example `GEMINI_API_KEY=...`) and the app picks the
+provider by itself. `AI_MODEL` changes the model.
 
-The model is set by `ANTHROPIC_MODEL` (default `claude-opus-5-6`).
+| `AI_PROVIDER` | Key variable it also reads | Default model |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-5-6` |
+| `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `gemini` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `gemini-2.5-flash` |
+| `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
+| `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `mistral` | `MISTRAL_API_KEY` | `mistral-small-latest` |
+| `together` | `TOGETHER_API_KEY` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
+| `custom` | `AI_API_KEY` (optional), plus `AI_BASE_URL` | set `AI_MODEL` |
+
+`custom` is any server with an OpenAI compatible API, such as Ollama
+(`AI_BASE_URL=http://localhost:11434/v1`, `AI_MODEL=llama3.1`). If a default model has been
+retired by the provider, the app says so and `AI_MODEL` fixes it.
+
+Anthropic goes through its official SDK with structured outputs. Every other provider goes
+through the OpenAI compatible chat API in JSON mode. Either way the app checks each answer's
+shape, and every quote the AI gives is checked against the source text before it is shown.
+
+The repo ships a `.env` with every value empty. After you add your key, don't commit that change
+(`git update-index --skip-worktree .env` makes git ignore it on your machine).
 
 ## What uses an LLM and what is plain rules
 

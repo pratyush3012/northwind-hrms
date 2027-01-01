@@ -16,5 +16,9 @@ services:
         value: northwind123
       - key: HRMS_TIMEZONE
         value: Asia/Kolkata
-      - key: ANTHROPIC_API_KEY
+      - key: AI_PROVIDER
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
         sync: false
