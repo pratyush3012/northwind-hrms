@@ -24,7 +24,8 @@ def read_pages(path: Path) -> list[str]:
 
 
 def read_text(path: Path) -> str:
-    return "\n".join(read_pages(path))
+    # PDF bullet glyphs often come out as private-use characters that show as boxes: make them bullets
+    return re.sub(r"[\ue000-\uf8ff]", "\u2022", "\n".join(read_pages(path)))
 
 
 def normalize(s: str) -> str:

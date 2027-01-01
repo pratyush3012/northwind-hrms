@@ -10,6 +10,9 @@
   {% if a.resume_file %}<div class="actions"><a class="btn ghost" href="{{ url_for('hiring.candidate_resume', aid=a.id) }}">{{ icon('download') }} Resume</a></div>{% endif %}
 </header>
 
+{% if not allowed and a.stage not in ('hired', 'rejected') %}
+<section class="card stage-bar" data-reveal><small class="muted">HR shortlists new applicants first. Once someone is shortlisted, you can move them to interview or turn them down, and add feedback below any time.</small></section>
+{% endif %}
 {% if allowed %}
 <section class="card stage-bar" data-reveal>
   <b>Move to</b>

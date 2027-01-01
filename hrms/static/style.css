@@ -804,7 +804,7 @@ details.compose[open] summary { margin-bottom: 12px; }
 .ai-strip.off { background: #f7f2ec; border-color: var(--line); }
 .ai-strip .grow { flex: 1 1 320px; }
 .ai-strip p { margin: 2px 0 0; }
-.kanban { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 22px; }
+.kanban { display: grid; grid-template-columns: repeat(6, minmax(160px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 22px; }
 .lane { background: #f8f1e8; border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
 .lane > header { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 6px; font-size: 13px; }
 .lane > header span { background: #fff; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
