@@ -10,6 +10,10 @@ birthdays and work anniversaries, announcements, an org chart, the reporting man
 profile, and an "Ask HR" chat that turns a plain message into the right form. Leave and WFH
 are picked on a calendar that shows the balance and any rule problem as you tap.
 
+It also has recruitment: a public career site, job portal intake (LinkedIn, Naukri, Indeed),
+employee referrals, a candidate pipeline per job, and an AI shortlist that quotes the resume
+for every requirement and never moves a candidate by itself.
+
 Built with Python, Flask and SQLite. No build step, no database server, no JavaScript framework.
 
 ## Run it (3 commands)
@@ -85,6 +89,11 @@ The model is set by `ANTHROPIC_MODEL` (default `claude-opus-5-6`).
 | Ask HR: turning a plain message into a leave, WFH or ticket draft | **LLM**. It only fills the form. Nothing is sent until the person presses the form's own button, and the form runs every rule in plain code |
 | Summarising a helpdesk ticket for HR (urgency and next step) | **LLM**, HR only, shown as AI written |
 | Explaining a payslip in plain words | **LLM**. Plain code then flags any number in the explanation that isn't on the payslip |
+| Recruitment: jobs, career site, portal intake, referrals, stages, who sees candidates | Plain code |
+| Keyword match of a resume against a job | Plain code. A requirement counts when half its key words are in the resume. Shown as a rough filter |
+| AI shortlist: judging each candidate against each requirement | **LLM**, same prompt and quote check as resume screening |
+| Score and Shortlist / Maybe / Not a match suggestion | Plain code from the checked verdicts (partial counts half; 60% or more suggests Shortlist) |
+| Moving a candidate to Shortlisted | A person. The AI only suggests; HR can accept all its picks with one click |
 
 AI answers are cached in the database, so asking the same thing again doesn't call the LLM twice.
 
@@ -96,6 +105,20 @@ AI answers are cached in the database, so asking the same thing again doesn't ca
   attendance, approve or reject their leave.
 - **Employee**: only their own record, attendance and leave. They can change their own phone
   number and password.
+
+Salary and birth date are shown only to HR and the person themselves, in pages and the API.
+
+| Hiring | HR admin | Manager | Employee |
+|---|---|---|---|
+| Open, edit, close jobs | Yes | No | No |
+| See candidates | All jobs | Only jobs where they are the hiring manager | No |
+| Move candidates | Any stage | Shortlist, interview, turn down | No |
+| Offer and hire | Yes | No | No |
+| Run the AI shortlist | Yes | Reads the result | No |
+| Refer a friend | Yes | Yes | Yes |
+| Ask HR | Not shown: HR answers in the helpdesk | Yes | Yes |
+
+The portal has a "Who sees what" page with the full table for every module.
 
 Every page and API route loads the record and checks the rule on the server
 (`hrms/permissions.py`). Asking for someone else's record by changing the URL or calling the
@@ -148,6 +171,19 @@ before it starts. After it has started, HR has to cancel it. Managers reject, th
 an HR admin's leave goes to their manager or another HR admin.
 
 **Past dates.** Allowed within the current year (sick leave is often entered after the fact).
+A year before the current one is closed, so leave can't be applied there.
+
+**Notice for casual leave.** Policy 2.2 asks for 3 working days' notice, so casual leave can start
+on the 3rd working day after today at the earliest. Sick leave needs no notice. HR applying on
+someone's behalf can skip it, for the case where the manager already agreed.
+
+**Doctor's note.** Policy 3.2 asks for one when sick leave is more than 2 days in a row. The
+request still goes in without it, because people are often unwell when they apply, but it is
+marked "Doctor's note needed" until the person or HR attaches one (PDF, JPG or PNG, up to 2 MB).
+Only the person, their manager and HR can open it.
+
+**Holiday list per year.** HR adds and removes holidays for any year on the Holidays page. Until a
+year's list is out, every weekday counts as a working day, and the leave calendar says so.
 
 **Deactivation.** Pending requests are cancelled, so they don't sit in a manager's queue. Approved
 and past requests stay as history. Someone who still has active direct reports can't be
@@ -171,6 +207,12 @@ deactivated until they're moved, and the last HR admin can't be deactivated or d
 - **Work from home.** Policy section 5: up to 2 days a week (Monday to Sunday), approved by the
   manager. Weekends, holidays, days with leave and duplicate days are refused. New joiners work
   from the office for their first 30 days. A day can be asked for up to a week after it.
+- **Recruitment.** A job has an optional hiring manager (a manager or HR admin). Applications come
+  from the public career site (no login, with a hidden field that catches bots), job portals
+  through `POST /api/intake/<portal>` with the `X-Intake-Token` header (switched off until
+  `INTAKE_TOKEN` is set), employee referrals, or HR adding one by hand. One application per email
+  per job, and a current employee's email is refused. Resumes are PDF, Word or text, up to 2 MB,
+  stored outside the repo in `instance/resumes`. A closed job stops taking applications.
 - **Helpdesk.** A ticket is seen only by the person who raised it and HR, not by their manager,
   so people can raise a complaint about their team. Harassment tickets are always confidential.
   Only HR changes a ticket's status; a resolved ticket takes no new messages from the employee.
@@ -200,11 +242,15 @@ hrms/leave.py          apply, approve, reject, cancel
 hrms/dashboard.py      dashboard numbers
 hrms/workplace.py      work from home, helpdesk, resignation, announcements, wishes, org chart
 hrms/payroll.py        payslips
+hrms/recruitment.py    jobs, applications, candidate stages, keyword match
+hrms/holidays.py       holiday list per year
 hrms/seed.py           loads data/seed/
 hrms/ai/llm.py         the only code that calls the LLM
 hrms/ai/policy.py      policy assistant
 hrms/ai/screening.py   resume screening
 hrms/ai/helpdesk.py    Ask HR drafts, ticket summaries, payslip explanations
+hrms/ai/shortlist.py   AI shortlist for a job's candidates
+hrms/pages_hiring.py   career site and hiring pages
 hrms/api.py            JSON API
 hrms/pages.py          HTML pages
 hrms/pages_more.py     HTML pages for the extras
@@ -231,7 +277,21 @@ POST /api/leave                       {"leave_type": "casual|sick", "start_date"
 POST /api/leave/<id>/approve | reject | cancel
 POST /api/assistant/ask               {"question": "..."}
 POST /api/screening/run               (HR)
+GET  /api/jobs?status=open|closed
+GET  /api/jobs/<id>/applicants        (HR, or the job's hiring manager)
+POST /api/intake/<linkedin|naukri|indeed|other>   header X-Intake-Token, no login
+GET  /api/holidays?year=2028
 ```
+
+A job portal sends an application like this:
+
+```
+curl -X POST http://localhost:5000/api/intake/naukri \
+  -H "Content-Type: application/json" -H "X-Intake-Token: $INTAKE_TOKEN" \
+  -d '{"job_id": 1, "name": "Kabir Sen", "email": "kabir@example.com", "resume_text": "..."}'
+```
+
+Send `resume_base64` and `resume_filename` in place of `resume_text` to attach a file.
 
 Errors come back as `{"error": "...", "field": "..."}` with status 400, 401, 403, 404 or 503
 (AI switched off).
