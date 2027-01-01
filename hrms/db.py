@@ -123,6 +123,15 @@ CREATE TABLE IF NOT EXISTS announcements (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS wishes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_id   INTEGER NOT NULL REFERENCES employees(id),
+    to_id     INTEGER NOT NULL REFERENCES employees(id),
+    kind      TEXT NOT NULL CHECK (kind IN ('birthday', 'anniversary')),
+    on_date   TEXT NOT NULL,
+    UNIQUE (from_id, to_id, kind, on_date)
+);
+
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
