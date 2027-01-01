@@ -9,7 +9,7 @@ from . import employees, payroll, workplace
 from .auth import login_required
 from .config import today
 from .db import get_db
-from .errors import AppError, PermissionDenied
+from .errors import AppError, PermissionDenied, ValidationError
 from .leave_rules import holiday_dates
 from .permissions import HR, MANAGER, is_hr
 
@@ -18,6 +18,16 @@ bp = Blueprint("more", __name__)
 
 def _form():
     return {k: v for k, v in request.form.items() if k not in ("csrf_token", "next")}
+
+
+def _num(value, default, label):
+    """A number from the address or a form; a wrong one is a clear 400, not a crash."""
+    if value in (None, ""):
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise ValidationError(f"That {label} isn't a number.")
 
 
 def _back(default, **kw):
@@ -150,13 +160,13 @@ def ticket_summarize(tid):
 def payslips():
     db = get_db()
     t = today()
-    eid = int(request.args.get("employee_id") or g.user["id"])
+    eid = _num(request.args.get("employee_id"), g.user["id"], "employee id")
     emp = employees.get(db, eid)
     months = payroll.months_for(db, g.user, eid, t)
     slip, explanation = None, None
     if months:
-        y = int(request.args.get("year") or months[0]["year"])
-        m = int(request.args.get("month") or months[0]["month"])
+        y = _num(request.args.get("year"), months[0]["year"], "year")
+        m = _num(request.args.get("month"), months[0]["month"], "month")
         slip = payroll.payslip(db, g.user, eid, y, m, t)
     people = employees.search(db, g.user, status="all") if is_hr(g.user) else []
     return render_template("payslips.html", emp=emp, months=months, slip=slip, people=people, explanation=explanation)
@@ -167,8 +177,10 @@ def payslips():
 def payslip_explain():
     from .ai import helpdesk as ai_help
     db = get_db()
-    eid = int(request.form.get("employee_id") or g.user["id"])
-    y, m = int(request.form.get("year")), int(request.form.get("month"))
+    eid = _num(request.form.get("employee_id"), g.user["id"], "employee id")
+    y, m = _num(request.form.get("year"), None, "year"), _num(request.form.get("month"), None, "month")
+    if y is None or m is None:
+        raise ValidationError("Pick a month first.")
     try:
         slip = payroll.payslip(db, g.user, eid, y, m, today())
         exp = ai_help.explain_payslip(slip)
@@ -261,6 +273,9 @@ def org():
 @login_required
 def ask():
     from .ai import helpdesk as ai_help, llm
+    if is_hr(g.user):   # HR is who "Ask HR" asks, so HR goes to the helpdesk queue instead
+        flash("Ask HR is for employees to reach you. Their requests land in the helpdesk.", "ok")
+        return redirect(url_for("more.helpdesk"))
     draft, text = None, ""
     if request.method == "POST":
         text = request.form.get("text", "")

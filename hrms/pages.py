@@ -9,7 +9,7 @@ from . import dashboard as dashboard_service
 from .auth import csrf_token, login_required
 from .config import today
 from .db import get_db
-from .errors import AppError, NotFound, PermissionDenied
+from .errors import AppError, NotFound, PermissionDenied, ValidationError
 from .permissions import HR, MANAGER, ROLE_LABELS, can_decide_leave, is_hr
 
 bp = Blueprint("pages", __name__)
@@ -50,7 +50,7 @@ def register_filters(app):
     def inject():
         from .ai import llm
         t = today()
-        counts = {"approvals": 0, "tickets": 0, "total": 0}
+        counts = {"approvals": 0, "tickets": 0, "hiring": 0, "hiring_manager": False, "total": 0}
         if g.get("user") is not None:
             db = get_db()
             u = g.user
@@ -65,7 +65,11 @@ def register_filters(app):
             else:
                 counts["own"] = db.execute("SELECT COUNT(*) FROM leave_requests WHERE employee_id = ? AND status = 'pending'",
                                            (u["id"],)).fetchone()[0]
-            counts["total"] = counts["approvals"] + counts["tickets"] + counts.get("own", 0)
+            from . import recruitment
+            hc = recruitment.hiring_counts(db, u)
+            counts["hiring"] = hc["new"] if (is_hr(u) or hc["jobs"]) else 0
+            counts["hiring_manager"] = bool(hc["jobs"]) and not is_hr(u)
+            counts["total"] = counts["approvals"] + counts["tickets"] + counts.get("own", 0) + counts["hiring"]
         return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts,
                 "today_nice": t.strftime("%A, %d %B %Y")}
 
@@ -80,6 +84,16 @@ def register_filters(app):
     @app.errorhandler(404)
     def _404(_e):
         return render_template("error.html", title="Not found", message="That page doesn't exist.", code=404), 404
+
+    @app.errorhandler(AppError)
+    def _app_error(e):
+        # anything a service refuses (a bad month, a bad id in the address) is a clear 400 page, never a 500
+        return render_template("error.html", title="Something was off", message=e.message, code=e.status), e.status
+
+    @app.errorhandler(413)
+    def _413(_e):
+        return render_template("error.html", title="File too big",
+                               message="That upload is too big. Resumes can be up to 2 MB.", code=413), 413
 
     @app.errorhandler(400)
     def _400(e):
@@ -117,7 +131,9 @@ def dashboard():
     res_pending = sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending") \
         if g.user["role"] in (HR, MANAGER) else 0
     open_tickets = len(workplace.ticket_list(db, g.user, "open")) if is_hr(g.user) else 0
+    from . import recruitment
     return render_template("dashboard.html", d=data, bal=bal, today=t, cel=workplace.celebrations(db, t),
+                           hiring=recruitment.hiring_counts(db, g.user),
                            news=workplace.announcements(db), wfh_pending=wfh_pending, res_pending=res_pending,
                            open_tickets=open_tickets, team=workplace.team_of(db, g.user),
                            my_wishes=workplace.wishes_for(db, g.user, t), wished=workplace.wished_by(db, g.user, t))
@@ -322,12 +338,39 @@ def leave_page():
 @login_required
 def leave_apply():
     try:
-        leave.apply(get_db(), g.user, form_data(), today())
-        flash("Leave request sent for approval. The days are held from your balance until it's decided.", "celebrate")
+        f = request.files.get("doctor_note")
+        rid = leave.apply(get_db(), g.user, form_data(), today(), (f.filename, f.read()) if f and f.filename else None)
+        r = leave.get_request(get_db(), rid)
+        msg = "Leave request sent for approval. The days are held from your balance until it's decided."
+        if leave.needs_note(r) and not r["doctor_note"]:
+            msg += " Sick leave over 2 days needs a doctor's note: add it from My requests."
+        flash(msg, "celebrate")
         return redirect(url_for("pages.leave_page"))
     except AppError as e:
         flash(e.message, "error")
         return redirect(url_for("pages.leave_page", **form_data()))
+
+
+@bp.post("/leave/<int:rid>/doctor-note")
+@login_required
+def leave_note_upload(rid):
+    f = request.files.get("doctor_note")
+    try:
+        if not f or not f.filename:
+            raise ValidationError("Pick the doctor's note file first.", "doctor_note")
+        leave.attach_note(get_db(), g.user, rid, (f.filename, f.read()))
+        flash("Doctor's note attached.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return back("pages.leave_page")
+
+
+@bp.route("/leave/<int:rid>/doctor-note")
+@login_required
+def leave_note_download(rid):
+    from flask import send_file
+    return send_file(leave.note_path(get_db(), g.user, rid), as_attachment=True,
+                     download_name=f"doctors-note-{rid}" + leave.note_path(get_db(), g.user, rid).suffix)
 
 
 @bp.route("/leave/approvals")
@@ -339,6 +382,8 @@ def approvals():
     db = get_db()
     kind = request.args.get("kind", "leave")
     status = request.args.get("status", "pending")
+    if status not in ("pending", "approved", "rejected", "cancelled", "accepted", "withdrawn", "all"):
+        status = "pending"
     st = status if status != "all" else ""
     rows = wfh = res = []
     if kind == "wfh":
@@ -379,8 +424,40 @@ def leave_action(rid, action):
 @bp.route("/holidays")
 @login_required
 def holidays():
-    rows = get_db().execute("SELECT date, name FROM holidays ORDER BY date").fetchall()
-    return render_template("holidays.html", rows=rows, today=today())
+    from . import holidays as hol
+    db, t = get_db(), today()
+    ys = hol.years(db, t)
+    try:
+        year = int(request.args.get("year") or t.year)
+    except ValueError:
+        year = t.year
+    return render_template("holidays.html", rows=hol.for_year(db, year), year=year, years=ys, today=t,
+                           values=request.args)
+
+
+@bp.post("/holidays/add")
+@login_required
+def holiday_add():
+    from . import holidays as hol
+    try:
+        d = hol.add(get_db(), g.user, form_data())
+        flash(f"Added. New leave requests now skip {d.strftime('%d %b %Y')}.", "ok")
+        return redirect(url_for("pages.holidays", year=d.year))
+    except AppError as e:
+        flash(e.message, "error")
+        return redirect(url_for("pages.holidays", **form_data()))
+
+
+@bp.post("/holidays/<day>/delete")
+@login_required
+def holiday_delete(day):
+    from . import holidays as hol
+    try:
+        hol.remove(get_db(), g.user, day)
+        flash("Holiday removed.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.holidays", year=day[:4]))
 
 
 # ------------------------------------------------------------------------- AI

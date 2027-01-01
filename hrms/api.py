@@ -63,7 +63,7 @@ def login():
     if not user:
         return jsonify({"error": error}), 401
     start_session(user)
-    return jsonify({"user": employees.public(user)})
+    return jsonify({"user": employees.public(user, user)})
 
 
 @bp.post("/logout")
@@ -75,7 +75,7 @@ def logout():
 @bp.get("/me")
 @api_login_required
 def me():
-    return jsonify({"user": employees.public(g.user)})
+    return jsonify({"user": employees.public(g.user, g.user)})
 
 
 # ----------------------------------------------------------------- employees
@@ -85,27 +85,27 @@ def me():
 def list_employees():
     rows = employees.search(get_db(), g.user, request.args.get("q", ""), request.args.get("status", "active"),
                             request.args.get("department", ""))
-    return jsonify({"employees": [employees.public(r) for r in rows]})
+    return jsonify({"employees": [employees.public(r, g.user) for r in rows]})
 
 
 @bp.get("/employees/<int:eid>")
 @api_login_required
 def get_employee(eid):
-    return jsonify({"employee": employees.public(employees.get_for(get_db(), g.user, eid))})
+    return jsonify({"employee": employees.public(employees.get_for(get_db(), g.user, eid), g.user)})
 
 
 @bp.post("/employees")
 @api_login_required
 def create_employee():
     eid = employees.create(get_db(), g.user, body(), current_app.config["DEMO_PASSWORD"])
-    return jsonify({"employee": employees.public(employees.get(get_db(), eid))}), 201
+    return jsonify({"employee": employees.public(employees.get(get_db(), eid), g.user)}), 201
 
 
 @bp.patch("/employees/<int:eid>")
 @api_login_required
 def update_employee(eid):
     employees.update(get_db(), g.user, eid, body())
-    return jsonify({"employee": employees.public(employees.get(get_db(), eid))})
+    return jsonify({"employee": employees.public(employees.get(get_db(), eid), g.user)})
 
 
 @bp.post("/employees/<int:eid>/deactivate")
@@ -192,8 +192,15 @@ def cancel_leave(rid):
 @bp.get("/holidays")
 @api_login_required
 def holidays():
-    rows = get_db().execute("SELECT date, name FROM holidays ORDER BY date").fetchall()
-    return jsonify({"holidays": [dict(r) for r in rows]})
+    year = request.args.get("year", "")
+    if year:
+        if not year.isdigit():
+            raise ValidationError("year must be a number like 2027.", "year")
+        rows = get_db().execute("SELECT date, name FROM holidays WHERE substr(date, 1, 4) = ? ORDER BY date", (year,)).fetchall()
+    else:
+        rows = get_db().execute("SELECT date, name FROM holidays ORDER BY date").fetchall()
+    return jsonify({"holidays": [dict(r) for r in rows], "year": int(year) if year else None,
+                    "published": bool(rows) if year else None})
 
 
 # ----------------------------------------------------------------- dashboard
@@ -227,3 +234,53 @@ def run_screening():
     from .permissions import require_hr
     require_hr(g.user, "run resume screening")
     return jsonify(screening.run(get_db(), force=bool(body().get("force"))))
+
+
+# ----------------------------------------------------------------- job portal intake
+@bp.post("/intake/<portal>")
+def intake(portal):
+    """Applications pushed by a job portal (LinkedIn, Naukri, Indeed or another), or by a script
+    that imports them. Not a logged-in call: the portal sends the shared INTAKE_TOKEN header.
+    Body: {"job_id", "name", "email", "phone"?, "resume_text"} or resume_base64 + resume_filename."""
+    import base64
+    import os
+    import secrets as _secrets
+    from . import recruitment
+    expected = os.environ.get("INTAKE_TOKEN", "")
+    if not expected:
+        return jsonify({"error": "Job portal intake is switched off. Set INTAKE_TOKEN in .env to turn it on."}), 503
+    if not _secrets.compare_digest(request.headers.get("X-Intake-Token", ""), expected):
+        return jsonify({"error": "Wrong or missing X-Intake-Token."}), 401
+    if portal not in recruitment.PORTALS:
+        return jsonify({"error": f"Unknown portal. Use one of: {', '.join(recruitment.PORTALS)}."}), 404
+    if not request.is_json:
+        raise ValidationError("Send the body as JSON (Content-Type: application/json).")
+    data = body()
+    try:
+        job_id = int(data.get("job_id"))
+    except (TypeError, ValueError):
+        raise ValidationError("job_id must be a number.", "job_id")
+    resume = None
+    if data.get("resume_base64"):
+        try:
+            resume = (str(data.get("resume_filename") or "resume.pdf"), base64.b64decode(data["resume_base64"], validate=True))
+        except (ValueError, TypeError):
+            raise ValidationError("resume_base64 isn't valid base64.", "resume")
+    aid = recruitment.apply(get_db(), job_id, data, resume, recruitment.PORTALS[portal])
+    return jsonify({"applicant_id": aid, "source": recruitment.PORTALS[portal]}), 201
+
+
+@bp.get("/jobs")
+@api_login_required
+def list_jobs():
+    from . import recruitment
+    return jsonify({"jobs": recruitment.jobs_list(get_db(), g.user, request.args.get("status", ""))})
+
+
+@bp.get("/jobs/<int:job_id>/applicants")
+@api_login_required
+def list_applicants(job_id):
+    from . import recruitment
+    keep = ("id", "job_id", "name", "email", "phone", "source", "stage", "ai_score", "created_at")
+    rows = recruitment.applicants_for(get_db(), g.user, job_id, request.args.get("stage", ""))
+    return jsonify({"applicants": [{k: r[k] for k in keep} for r in rows]})

@@ -92,6 +92,6 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
             else:
                 kind, label = "future", ""
         days.append({"date": iso, "day": d, "weekday": day.weekday(), "kind": kind, "label": label})
-    return {"employee": employees.public(emp), "year": year, "month": month,
+    return {"employee": employees.public(emp),  # no viewer: salary and birth date are left out "year": year, "month": month,
             "month_name": calendar.month_name[month], "days": days, "counts": counts,
             "lead_blanks": first.weekday()}

@@ -29,10 +29,17 @@ def get_for(conn, user, employee_id) -> sqlite3.Row:
     return emp
 
 
-def public(row, include_private: bool = True) -> dict:
-    """Employee as a dict, without the password hash."""
+PRIVATE_FIELDS = ("annual_ctc", "birth_date")   # salary and date of birth: the person and HR only
+
+
+def public(row, viewer=None) -> dict:
+    """Employee as a dict, without the password hash. Salary and date of birth are left out
+    unless the viewer is HR or the person themselves (a manager doesn't get their team's pay)."""
     d = {k: row[k] for k in row.keys() if k != "password_hash"}
     d["is_active"] = bool(d["is_active"])
+    if viewer is None or not (is_hr(viewer) or viewer["id"] == row["id"]):
+        for k in PRIVATE_FIELDS:
+            d.pop(k, None)
     return d
 
 
