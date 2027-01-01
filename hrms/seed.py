@@ -28,6 +28,8 @@ EMPLOYEE_COLUMNS = {
     "join_date": ["join_date", "joining_date", "date_of_joining", "doj", "start_date", "joined_on",
                   "hire_date", "date_joined"],
     "status": ["status", "active", "employment_status", "is_active"],
+    "birth_date": ["date_of_birth", "dob", "birth_date", "birthday", "birthdate"],
+    "annual_ctc": ["annual_ctc", "ctc", "salary", "annual_salary", "package"],
 }
 HOLIDAY_COLUMNS = {
     "date": ["date", "holiday_date", "day"],
@@ -132,12 +134,16 @@ def load_employees(conn, path: Path, password: str) -> list[str]:
         jd = parse_any_date(r.get(cols["join_date"])) if "join_date" in cols else None
         status = _norm(get(r, "status"))
         active = 0 if status in ("inactive", "deactivated", "left", "exited", "false", "0", "no", "terminated") else 1
+        dob = parse_any_date(r.get(cols["birth_date"])) if "birth_date" in cols else None
+        ctc_raw = re.sub(r"[^0-9.]", "", get(r, "annual_ctc"))
+        ctc = int(float(ctc_raw)) if ctc_raw else None
         conn.execute(
             """INSERT INTO employees (emp_code, name, email, phone, department, designation, role, join_date,
-               is_active, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               is_active, password_hash, birth_date, annual_ctc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (code, name, email.lower(), get(r, "phone") or None, get(r, "department") or None,
              get(r, "designation") or None, _role(get(r, "role")) or "employee",
-             (jd or date(2024, 1, 1)).isoformat(), active, pw_hash))
+             (jd or date(2024, 1, 1)).isoformat(), active, pw_hash,
+             dob.isoformat() if dob else None, ctc))
         if get(r, "manager"):
             pending_managers.append((code, get(r, "manager")))
         if not jd:
@@ -194,6 +200,24 @@ def load_holidays(conn, path: Path) -> list[str]:
     return notes
 
 
+def load_announcements(conn, path: Path) -> list[str]:
+    rows = read_table(path)
+    hr = conn.execute("SELECT id FROM employees WHERE role = 'hr_admin' ORDER BY id LIMIT 1").fetchone()
+    n = 0
+    for r in rows:
+        cols = _map_columns(r.keys(), {"date": ["date"], "title": ["title", "subject"], "body": ["body", "message", "text"],
+                                        "pinned": ["pinned"]})
+        d = parse_any_date(r.get(cols.get("date"))) or date.today()
+        title, body = str(r.get(cols.get("title")) or "").strip(), str(r.get(cols.get("body")) or "").strip()
+        if not title or not body:
+            continue
+        pinned = str(r.get(cols.get("pinned")) or "").strip().lower() in ("1", "yes", "true")
+        conn.execute("INSERT INTO announcements (title, body, author_id, pinned, created_at) VALUES (?, ?, ?, ?, ?)",
+                     (title, body, hr["id"] if hr else None, 1 if pinned else 0, d.isoformat()))
+        n += 1
+    return [f"{n} announcements from {path.name}"]
+
+
 def seed_all(conn, seed_dir) -> str:
     seed_dir = Path(seed_dir)
     password = os.environ.get("DEMO_PASSWORD", "northwind123")
@@ -208,5 +232,8 @@ def seed_all(conn, seed_dir) -> str:
         notes += load_holidays(conn, hol_file)
     else:
         notes.append("No holiday file found in data/seed/")
+    ann_file = find_file(seed_dir, ("announcement",), (".csv", ".xlsx", ".json"))
+    if ann_file:
+        notes += load_announcements(conn, ann_file)
     conn.commit()
     return json.dumps({"seeded_at": datetime.now().isoformat(timespec="seconds"), "notes": notes})

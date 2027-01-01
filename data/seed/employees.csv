@@ -1,41 +1,41 @@
-Employee ID,Full Name,Email,Phone,Department,Designation,Manager Email,Date of Joining,Role,Status
-NW001,Ananya Rao,ananya.rao@northwind.test,+91 9863404922,HR,HR Manager,,2021-04-12,hr_admin,Active
-NW002,Kabir Malhotra,kabir.malhotra@northwind.test,+91 9862472380,HR,HR Executive,ananya.rao@northwind.test,2023-08-01,employee,Active
-NW003,Vikram Mehta,vikram.mehta@northwind.test,+91 9876640001,Engineering,Engineering Manager,ananya.rao@northwind.test,2020-06-15,manager,Active
-NW004,Neha Kapoor,neha.kapoor@northwind.test,+91 9820815439,Product,Head of Product,ananya.rao@northwind.test,2021-01-04,manager,Active
-NW005,Rohan Gupta,rohan.gupta@northwind.test,+91 9832329304,Sales,Sales Manager,ananya.rao@northwind.test,2021-09-20,manager,Active
-NW006,Sana Qureshi,sana.qureshi@northwind.test,+91 9870288912,Operations,Operations Lead,ananya.rao@northwind.test,2022-02-14,manager,Active
-NW007,Arjun Nair,arjun.nair@northwind.test,+91 9863907779,Finance,Finance Manager,ananya.rao@northwind.test,2020-11-02,manager,Active
-NW008,Priya Sharma,priya.sharma@northwind.test,+91 9883744576,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2023-03-06,employee,Active
-NW009,Aditya Verma,aditya.verma@northwind.test,+91 9847290936,Engineering,QA Engineer,vikram.mehta@northwind.test,2022-09-04,employee,Active
-NW010,Meera Iyer,meera.iyer@northwind.test,+91 9828377915,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2026-01-17,employee,Active
-NW011,Karan Singh,karan.singh@northwind.test,+91 9867783637,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2022-02-14,employee,Active
-NW012,Isha Banerjee,isha.banerjee@northwind.test,+91 9883849218,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2022-04-03,employee,Active
-NW013,Rahul Desai,rahul.desai@northwind.test,+91 9847369042,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-10-04,employee,Active
-NW014,Tanvi Joshi,tanvi.joshi@northwind.test,+91 9865740154,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2026-01-19,employee,Active
-NW015,Nikhil Reddy,nikhil.reddy@northwind.test,+91 9858153450,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-04-02,employee,Active
-NW016,Pooja Pillai,pooja.pillai@northwind.test,+91 9861061966,Engineering,Software Engineer,vikram.mehta@northwind.test,2024-07-05,employee,Active
-NW017,Siddharth Bose,siddharth.bose@northwind.test,+91 9840970943,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2026-05-18,employee,Active
-NW018,Aarav Khanna,aarav.khanna@northwind.test,+91 9830256261,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-10-19,employee,Active
-NW019,Diya Menon,diya.menon@northwind.test,+91 9821138017,Engineering,Software Engineer,vikram.mehta@northwind.test,2027-04-12,employee,Active
-NW020,Riya Chatterjee,riya.chatterjee@northwind.test,+91 9833651543,Product,Product Manager,neha.kapoor@northwind.test,2026-01-20,employee,Active
-NW021,Manav Arora,manav.arora@northwind.test,+91 9830306925,Product,Product Designer,neha.kapoor@northwind.test,2025-11-18,employee,Active
-NW022,Kavya Rao,kavya.rao@northwind.test,+91 9841132723,Product,Product Designer,neha.kapoor@northwind.test,2024-08-19,employee,Active
-NW023,Yash Agarwal,yash.agarwal@northwind.test,+91 9898384612,Product,Product Manager,neha.kapoor@northwind.test,2024-05-08,employee,Active
-NW024,Zoya Khan,zoya.khan@northwind.test,+91 9841317839,Product,Product Designer,neha.kapoor@northwind.test,2023-02-19,employee,Active
-NW025,Harsh Vardhan,harsh.vardhan@northwind.test,+91 9811619076,Sales,Customer Success Manager,rohan.gupta@northwind.test,2026-08-11,employee,Active
-NW026,Simran Kaur,simran.kaur@northwind.test,+91 9875090595,Sales,Account Executive,rohan.gupta@northwind.test,2025-05-20,employee,Active
-NW027,Dev Patel,dev.patel@northwind.test,+91 9889070818,Sales,Account Executive,rohan.gupta@northwind.test,2022-09-14,employee,Active
-NW028,Anjali Mishra,anjali.mishra@northwind.test,+91 9834473646,Sales,Sales Associate,rohan.gupta@northwind.test,2024-03-16,employee,Active
-NW029,Varun Saxena,varun.saxena@northwind.test,+91 9845265254,Sales,Customer Success Manager,rohan.gupta@northwind.test,2022-11-03,employee,Active
-NW030,Ira Sethi,ira.sethi@northwind.test,+91 9847840101,Sales,Customer Success Manager,rohan.gupta@northwind.test,2026-06-11,employee,Active
-NW031,Farhan Ali,farhan.ali@northwind.test,+91 9810549434,Operations,Office Administrator,sana.qureshi@northwind.test,2024-10-16,employee,Active
-NW032,Nisha Yadav,nisha.yadav@northwind.test,+91 9829552354,Operations,Office Administrator,sana.qureshi@northwind.test,2022-02-09,employee,Active
-NW033,Gaurav Tiwari,gaurav.tiwari@northwind.test,+91 9866230047,Operations,Office Administrator,sana.qureshi@northwind.test,2022-01-24,employee,Active
-NW034,Lakshmi Krishnan,lakshmi.krishnan@northwind.test,+91 9881751584,Operations,Office Administrator,sana.qureshi@northwind.test,2026-11-27,employee,Active
-NW035,Rakesh Jain,rakesh.jain@northwind.test,+91 9859560375,Finance,Finance Analyst,arjun.nair@northwind.test,2024-12-13,employee,Active
-NW036,Shreya Ghosh,shreya.ghosh@northwind.test,+91 9891847639,Finance,Accountant,arjun.nair@northwind.test,2022-08-12,employee,Active
-NW037,Omkar Kulkarni,omkar.kulkarni@northwind.test,+91 9886013032,Finance,Accountant,arjun.nair@northwind.test,2026-02-16,employee,Active
-NW038,Tara Fernandes,tara.fernandes@northwind.test,+91 9852763335,Finance,Accountant,arjun.nair@northwind.test,2027-06-01,employee,Active
-NW039,Aman Bhatt,aman.bhatt@northwind.test,+91 9826843185,Engineering,Software Engineer,vikram.mehta@northwind.test,2026-07-20,employee,Active
-NW040,Ritika Das,ritika.das@northwind.test,+91 9879188088,Sales,Sales Associate,rohan.gupta@northwind.test,2024-05-13,employee,Inactive
+Employee ID,Full Name,Email,Phone,Department,Designation,Manager Email,Date of Joining,Role,Status,Date of Birth,Annual CTC
+NW001,Ananya Rao,ananya.rao@northwind.test,+91 9863404922,HR,HR Manager,,2021-04-12,hr_admin,Active,1988-01-06,1800000
+NW002,Kabir Malhotra,kabir.malhotra@northwind.test,+91 9862472380,HR,HR Executive,ananya.rao@northwind.test,2023-08-01,employee,Active,1998-01-03,600000
+NW003,Vikram Mehta,vikram.mehta@northwind.test,+91 9876640001,Engineering,Engineering Manager,ananya.rao@northwind.test,2020-06-15,manager,Active,1998-09-28,3200000
+NW004,Neha Kapoor,neha.kapoor@northwind.test,+91 9820815439,Product,Head of Product,ananya.rao@northwind.test,2021-01-04,manager,Active,1998-08-17,3400000
+NW005,Rohan Gupta,rohan.gupta@northwind.test,+91 9832329304,Sales,Sales Manager,ananya.rao@northwind.test,2021-09-20,manager,Active,1990-03-12,2400000
+NW006,Sana Qureshi,sana.qureshi@northwind.test,+91 9870288912,Operations,Operations Lead,ananya.rao@northwind.test,2022-02-14,manager,Active,1990-03-26,1600000
+NW007,Arjun Nair,arjun.nair@northwind.test,+91 9863907779,Finance,Finance Manager,ananya.rao@northwind.test,2020-11-02,manager,Active,2000-08-21,2200000
+NW008,Priya Sharma,priya.sharma@northwind.test,+91 9883744576,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2023-03-06,employee,Active,1997-08-21,2400000
+NW009,Aditya Verma,aditya.verma@northwind.test,+91 9847290936,Engineering,QA Engineer,vikram.mehta@northwind.test,2022-09-04,employee,Active,1989-02-15,1100000
+NW010,Meera Iyer,meera.iyer@northwind.test,+91 9828377915,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2026-01-17,employee,Active,1996-03-11,2400000
+NW011,Karan Singh,karan.singh@northwind.test,+91 9867783637,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2022-02-14,employee,Active,1993-03-03,1600000
+NW012,Isha Banerjee,isha.banerjee@northwind.test,+91 9883849218,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2022-04-03,employee,Active,2001-12-21,1600000
+NW013,Rahul Desai,rahul.desai@northwind.test,+91 9847369042,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-10-04,employee,Active,1985-10-13,2400000
+NW014,Tanvi Joshi,tanvi.joshi@northwind.test,+91 9865740154,Engineering,DevOps Engineer,vikram.mehta@northwind.test,2026-01-19,employee,Active,1998-11-24,1600000
+NW015,Nikhil Reddy,nikhil.reddy@northwind.test,+91 9858153450,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-04-02,employee,Active,1989-10-01,2400000
+NW016,Pooja Pillai,pooja.pillai@northwind.test,+91 9861061966,Engineering,Software Engineer,vikram.mehta@northwind.test,2024-07-05,employee,Active,2000-02-02,1400000
+NW017,Siddharth Bose,siddharth.bose@northwind.test,+91 9840970943,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2026-05-18,employee,Active,1985-04-08,2400000
+NW018,Aarav Khanna,aarav.khanna@northwind.test,+91 9830256261,Engineering,Senior Software Engineer,vikram.mehta@northwind.test,2022-10-19,employee,Active,1984-08-11,2400000
+NW019,Diya Menon,diya.menon@northwind.test,+91 9821138017,Engineering,Software Engineer,vikram.mehta@northwind.test,2027-04-12,employee,Active,1998-10-27,1400000
+NW020,Riya Chatterjee,riya.chatterjee@northwind.test,+91 9833651543,Product,Product Manager,neha.kapoor@northwind.test,2026-01-20,employee,Active,1990-09-08,2000000
+NW021,Manav Arora,manav.arora@northwind.test,+91 9830306925,Product,Product Designer,neha.kapoor@northwind.test,2025-11-18,employee,Active,1993-08-01,1500000
+NW022,Kavya Rao,kavya.rao@northwind.test,+91 9841132723,Product,Product Designer,neha.kapoor@northwind.test,2024-08-19,employee,Active,1986-08-21,1500000
+NW023,Yash Agarwal,yash.agarwal@northwind.test,+91 9898384612,Product,Product Manager,neha.kapoor@northwind.test,2024-05-08,employee,Active,1992-07-18,2000000
+NW024,Zoya Khan,zoya.khan@northwind.test,+91 9841317839,Product,Product Designer,neha.kapoor@northwind.test,2023-02-19,employee,Active,1986-12-09,1500000
+NW025,Harsh Vardhan,harsh.vardhan@northwind.test,+91 9811619076,Sales,Customer Success Manager,rohan.gupta@northwind.test,2026-08-11,employee,Active,1994-04-17,800000
+NW026,Simran Kaur,simran.kaur@northwind.test,+91 9875090595,Sales,Account Executive,rohan.gupta@northwind.test,2025-05-20,employee,Active,1993-01-03,900000
+NW027,Dev Patel,dev.patel@northwind.test,+91 9889070818,Sales,Account Executive,rohan.gupta@northwind.test,2022-09-14,employee,Active,1987-07-04,900000
+NW028,Anjali Mishra,anjali.mishra@northwind.test,+91 9834473646,Sales,Sales Associate,rohan.gupta@northwind.test,2024-03-16,employee,Active,1993-07-03,650000
+NW029,Varun Saxena,varun.saxena@northwind.test,+91 9845265254,Sales,Customer Success Manager,rohan.gupta@northwind.test,2022-11-03,employee,Active,1984-11-01,800000
+NW030,Ira Sethi,ira.sethi@northwind.test,+91 9847840101,Sales,Customer Success Manager,rohan.gupta@northwind.test,2026-06-11,employee,Active,1990-04-02,800000
+NW031,Farhan Ali,farhan.ali@northwind.test,+91 9810549434,Operations,Office Administrator,sana.qureshi@northwind.test,2024-10-16,employee,Active,1999-07-23,420000
+NW032,Nisha Yadav,nisha.yadav@northwind.test,+91 9829552354,Operations,Office Administrator,sana.qureshi@northwind.test,2022-02-09,employee,Active,1996-07-03,420000
+NW033,Gaurav Tiwari,gaurav.tiwari@northwind.test,+91 9866230047,Operations,Office Administrator,sana.qureshi@northwind.test,2022-01-24,employee,Active,1990-11-09,420000
+NW034,Lakshmi Krishnan,lakshmi.krishnan@northwind.test,+91 9881751584,Operations,Office Administrator,sana.qureshi@northwind.test,2026-11-27,employee,Active,1994-02-10,420000
+NW035,Rakesh Jain,rakesh.jain@northwind.test,+91 9859560375,Finance,Finance Analyst,arjun.nair@northwind.test,2024-12-13,employee,Active,1994-01-14,800000
+NW036,Shreya Ghosh,shreya.ghosh@northwind.test,+91 9891847639,Finance,Accountant,arjun.nair@northwind.test,2022-08-12,employee,Active,1987-03-08,600000
+NW037,Omkar Kulkarni,omkar.kulkarni@northwind.test,+91 9886013032,Finance,Accountant,arjun.nair@northwind.test,2026-02-16,employee,Active,1987-01-02,600000
+NW038,Tara Fernandes,tara.fernandes@northwind.test,+91 9852763335,Finance,Accountant,arjun.nair@northwind.test,2027-06-01,employee,Active,1998-08-06,600000
+NW039,Aman Bhatt,aman.bhatt@northwind.test,+91 9826843185,Engineering,Software Engineer,vikram.mehta@northwind.test,2026-07-20,employee,Active,2001-04-15,1400000
+NW040,Ritika Das,ritika.das@northwind.test,+91 9879188088,Sales,Sales Associate,rohan.gupta@northwind.test,2024-05-13,employee,Inactive,2000-04-24,650000

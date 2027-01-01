@@ -69,6 +69,60 @@ CREATE TABLE IF NOT EXISTS assistant_log (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS wfh_requests (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    date        TEXT NOT NULL,
+    reason      TEXT,
+    status      TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    decided_by  INTEGER REFERENCES employees(id),
+    decided_at  TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    category    TEXT NOT NULL,
+    subject     TEXT NOT NULL,
+    description TEXT NOT NULL,
+    confidential INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL CHECK (status IN ('open', 'in_progress', 'resolved')),
+    ai_summary  TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ticket_comments (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id  INTEGER NOT NULL REFERENCES tickets(id),
+    author_id  INTEGER NOT NULL REFERENCES employees(id),
+    body       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS resignations (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id      INTEGER NOT NULL REFERENCES employees(id),
+    reason           TEXT,
+    submitted_on     TEXT NOT NULL,
+    notice_days      INTEGER NOT NULL,
+    last_working_day TEXT NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'withdrawn', 'rejected')),
+    decided_by       INTEGER REFERENCES employees(id),
+    decided_at       TEXT,
+    note             TEXT
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    author_id  INTEGER REFERENCES employees(id),
+    pinned     INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -104,6 +158,7 @@ def init_database(app) -> None:
     conn = connect(app.config["DATABASE"])
     try:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         seeded = conn.execute("SELECT value FROM meta WHERE key = 'seeded'").fetchone()
         if not seeded and app.config.get("AUTO_SEED", True):
             from .seed import seed_all
@@ -113,6 +168,16 @@ def init_database(app) -> None:
             conn.commit()
     finally:
         conn.close()
+
+
+def _migrate(conn) -> None:
+    """Add columns that later versions need to a database made by an earlier version."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(employees)")}
+    if "birth_date" not in cols:
+        conn.execute("ALTER TABLE employees ADD COLUMN birth_date TEXT")
+    if "annual_ctc" not in cols:
+        conn.execute("ALTER TABLE employees ADD COLUMN annual_ctc INTEGER")
+    conn.commit()
 
 
 def reset_database(app) -> None:
