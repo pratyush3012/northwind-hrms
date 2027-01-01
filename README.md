@@ -311,6 +311,27 @@ Indian companies have them, and HR asked for them:
   off and payslips all use the person's own calendar, and the attendance sheet on a holiday lists only
   the people called in.
 
+## Goals, reviews and reports
+
+- **Review cycles.** HR opens a cycle (period, self review date, manager review date). Each person keeps
+  goals with weights that add up to at most 100 and a progress slider; their manager can add goals too.
+  The goal score is the weighted progress.
+- **Review order.** Self review first (editable until the manager writes theirs), then the manager (or
+  anyone with approval access over the person) rates 1 to 5 with a note. The manager can go ahead without
+  a self review once its due date has passed. HR sets the final rating and must write a note when it
+  differs from the manager's. Nobody reviews themselves as the manager, and HR's own final rating comes
+  from someone else in HR. A cycle closes only when everyone has a final rating.
+- **Reports (HR).** Headcount by department with 12 months of joiners, leavers and attrition; leave days
+  by department and type; attendance by department for a month; expenses by category and department;
+  review ratings. Every report downloads as CSV from the same numbers.
+
+## When the AI key stops working
+
+If a call fails because the key is wrong, expired or revoked, AI switches itself off and stays off until
+the key changes. If the account is out of credit or quota it pauses for an hour, and for a rate limit two
+minutes. While off, every AI page shows a plain note and the rest of the portal carries on; HR sees a
+"Try AI again" button. The state is kept in a small file (a hash of the key, never the key itself).
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

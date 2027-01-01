@@ -1,0 +1,32 @@
+{# needs: goals, states, c, emp_id, can_edit #}
+{% set open = c.status == 'open' %}
+{% if goals %}
+<ul class="goals">
+  {% for gl in goals %}
+  <li class="{{ 'g-' ~ gl.status }}">
+    <div class="g-top"><b>{{ gl.title }}</b><span class="g-w">{{ gl.weight }}%</span></div>
+    {% if gl.detail %}<small class="muted block">{{ gl.detail }}</small>{% endif %}
+    <div class="g-bar"><span class="meter"><i style="width: {{ gl.progress }}%"></i></span><small>{{ gl.progress }}% · {{ states[gl.status] }}</small></div>
+    {% if can_edit and open and gl.status not in ('done', 'dropped') %}
+    <form method="post" action="{{ url_for('perf.goal_update', gid=gl.id) }}" class="inline-form g-upd">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="range" name="progress" min="0" max="100" step="5" value="{{ gl.progress }}" aria-label="Progress" data-range-out>
+      <select name="status" aria-label="Status">{% for k, v in states.items() %}<option value="{{ k }}" {{ 'selected' if k == gl.status }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn small ghost">Update</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">No goals yet.</p>{% endif %}
+{% set used = goals|rejectattr('status', 'equalto', 'dropped')|sum(attribute='weight') %}
+{% if can_edit and open and used < 100 %}
+<form method="post" action="{{ url_for('perf.goal_add', cid=c.id, eid=emp_id) }}" class="form goal-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="grow">Goal<input name="title" maxlength="160" required placeholder="For example: cut support reply time to under 4 hours"></label>
+  <label>Weight<input type="number" name="weight" min="5" max="{{ 100 - used }}" step="5" value="{{ [25, 100 - used]|min }}" required></label>
+  <label class="full">How it's measured <small>Optional</small><input name="detail" maxlength="600" placeholder="For example: median first reply time in the helpdesk report"></label>
+  <button class="btn primary">Add goal</button>
+  <small class="muted full">{{ used }} of 100 used.</small>
+</form>
+{% endif %}

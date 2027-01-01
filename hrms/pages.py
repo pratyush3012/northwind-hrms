@@ -415,6 +415,18 @@ def leave_adjust(eid):
     return redirect(url_for("pages.employee_detail", eid=eid) + "#leave-bucket")
 
 
+@bp.post("/ai/try-again")
+@login_required
+def ai_retry():
+    from .ai import llm
+    if g.user["role"] != "hr_admin":
+        abort(403)
+    llm.resume()
+    flash("AI is on again. If the key still doesn't work, it switches off by itself on the next try." if llm.enabled()
+          else llm.status()["message"], "ok" if llm.enabled() else "error")
+    return redirect(request.referrer or url_for("pages.dashboard"))
+
+
 @bp.post("/leave-adjustments/<int:aid>/undo")
 @login_required
 def leave_adjust_undo(aid):

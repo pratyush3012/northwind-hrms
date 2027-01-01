@@ -462,3 +462,64 @@ def load_lifecycle(conn) -> str:
                      "AND step = 'Plan the handover of work'", ((t - timedelta(days=3)).isoformat(), mgr, leaver[0]))
     conn.commit()
     return f"{made} checklist steps"
+
+
+def load_reviews(conn) -> str:
+    """A made up review cycle for the last six months, open, with goals for everyone and reviews at
+    every stage: some self reviews, some manager reviews, a few final ratings."""
+    import random
+    from datetime import date, timedelta
+
+    from .config import today
+
+    t = today()
+    rnd = random.Random(7)
+    end = date(t.year, 6, 30) if t.month > 6 else date(t.year - 1, 12, 31)
+    start = date(end.year, 1, 1) if end.month == 6 else date(end.year, 7, 1)
+    name = ("January to June " if end.month == 6 else "July to December ") + str(end.year)
+    hr = conn.execute("SELECT id FROM employees WHERE role = 'hr_admin' ORDER BY id LIMIT 1").fetchone()
+    cur = conn.execute("INSERT INTO review_cycles (name, period_start, period_end, self_due, manager_due, status, created_by) "
+                       "VALUES (?, ?, ?, ?, ?, 'open', ?)", (name, start.isoformat(), end.isoformat(),
+                       (t + timedelta(days=12)).isoformat(), (t + timedelta(days=26)).isoformat(), hr[0] if hr else None))
+    cid = cur.lastrowid
+    bank = {
+        "Engineering": ["Ship the new billing flow", "Cut page load time by 30%", "Reach 80% test coverage on the API",
+                        "Mentor one new engineer"],
+        "Sales": ["Close 40 lakh in new business", "Add 25 qualified leads a month", "Keep the demo to deal rate above 20%"],
+        "Product": ["Launch the mobile app beta", "Run 12 customer interviews", "Publish the Q-plan on time"],
+        "Finance": ["Close the books by the 5th every month", "Move vendor payments to one tool"],
+        "Operations": ["Cut laptop set up time to 1 day", "Keep helpdesk tickets under 48 hours"],
+        "HR": ["Hire 10 people for engineering", "Run the engagement survey", "Move all letters into the portal"],
+    }
+    people = conn.execute("SELECT * FROM employees WHERE is_active = 1 AND join_date <= ? ORDER BY id", (end.isoformat(),)).fetchall()
+    notes_self = ["I delivered most of what I planned and helped the team when releases got tight.",
+                  "Good half overall. I want to get better at planning my week so fewer things slip."]
+    notes_mgr = ["Dependable and calm under pressure. Next step is owning a bigger piece end to end.",
+                 "Strong output this half. Should share updates earlier when something is at risk."]
+    n = 0
+    for i, e in enumerate(people):
+        goals = bank.get(e["department"] or "", ["Finish the planned work for the half", "Learn one new skill"])[:3]
+        weights = [40, 35, 25][:len(goals)] if len(goals) == 3 else [60, 40][:len(goals)]
+        if len(goals) == 1:
+            weights = [100]
+        for gtitle, w in zip(goals, weights):
+            prog = rnd.choice([40, 60, 75, 90, 100])
+            conn.execute("INSERT INTO goals (employee_id, cycle_id, title, weight, progress, status, created_by) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)", (e["id"], cid, gtitle, w, prog,
+                         "done" if prog == 100 else rnd.choice(["on_track", "on_track", "at_risk"]), e["id"]))
+        stage = i % 5            # 0 none, 1 self, 2 self + manager, 3 final, 4 self
+        if stage == 0 or not e["manager_id"]:
+            continue
+        sr = rnd.choice([3, 4, 4, 5])
+        conn.execute("INSERT INTO reviews (cycle_id, employee_id, self_rating, self_note, self_at) VALUES (?, ?, ?, ?, ?)",
+                     (cid, e["id"], sr, notes_self[i % 2], (t - timedelta(days=3)).isoformat()))
+        n += 1
+        if stage in (2, 3):
+            mr = max(2, min(5, sr + rnd.choice([-1, 0, 0])))
+            conn.execute("UPDATE reviews SET mgr_rating = ?, mgr_note = ?, mgr_by = ?, mgr_at = ? WHERE cycle_id = ? AND employee_id = ?",
+                         (mr, notes_mgr[i % 2], e["manager_id"], (t - timedelta(days=1)).isoformat(), cid, e["id"]))
+            if stage == 3 and hr and e["id"] != hr[0]:
+                conn.execute("UPDATE reviews SET final_rating = ?, final_by = ?, final_at = ? WHERE cycle_id = ? AND employee_id = ?",
+                             (mr, hr[0], t.isoformat(), cid, e["id"]))
+    conn.commit()
+    return f"1 cycle, {n} reviews"

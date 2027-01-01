@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Live from the portal's own data · download any report as CSV</p><h1>{{ rep.title }}</h1></div>
+  <a class="btn" href="?{{ request.query_string.decode() }}{{ '&' if request.query_string else '' }}format=csv">{{ icon('download') }} Download CSV</a></header>
+<nav class="tabs sub-tabs" data-reveal>{% for k, v in names.items() %}<a href="?r={{ k }}" class="{{ 'on' if k == rep.name }}">{{ v }}</a>{% endfor %}</nav>
+{% if rep.name in ('leave', 'expenses') %}
+<form method="get" class="inline-form" data-reveal><input type="hidden" name="r" value="{{ rep.name }}"><label>Year <select name="year" data-autosubmit>{% for y in range(today.year - 2, today.year + 1) %}<option {{ 'selected' if y == rep.year }}>{{ y }}</option>{% endfor %}</select></label></form>
+{% elif rep.name == 'attendance' %}
+<form method="get" class="inline-form" data-reveal><input type="hidden" name="r" value="attendance"><label>Month <input type="month" name="month" value="{{ rep.month }}" data-autosubmit></label> <a href="{{ url_for('time.register') }}">Open the register</a></form>
+{% elif rep.name == 'ratings' and cycles %}
+<form method="get" class="inline-form" data-reveal><input type="hidden" name="r" value="ratings"><label>Cycle <select name="cycle" data-autosubmit>{% for cy in cycles %}<option value="{{ cy.id }}" {{ 'selected' if rep.cycle and cy.id == rep.cycle.id }}>{{ cy.name }}</option>{% endfor %}</select></label></form>
+{% endif %}
+{% if rep.cards %}
+<section class="stats small" data-reveal>{% for label, value in rep.cards %}<div class="stat"><span class="eyebrow">{{ label }}</span><b>{{ value|inr if rep.money else value }}</b></div>{% endfor %}</section>
+{% endif %}
+{% if rep.note %}<p class="muted" data-reveal>{{ rep.note }}</p>{% endif %}
+{% for t in rep.tables %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>{{ t.title }}</h2></div>
+  {% if t.rows %}
+  <table class="table stack">
+    <thead><tr>{% for ccol in t.cols %}<th class="{{ 'num' if not loop.first }}">{{ ccol }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in t.rows %}<tr>{% for v in row %}<td class="{{ 'num' if not loop.first }}">{% if loop.first %}<b>{{ v }}</b>{% elif t.money_cols and loop.index0 in t.money_cols %}{{ v|inr }}{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}Nothing for this period yet.</div>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

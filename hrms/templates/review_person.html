@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ emp.name }} · review{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('perf.reviews', cycle=c.id) }}">{{ c.name }}</a> · {{ emp.designation or '' }}</p><h1>{{ emp.name }}</h1></div></header>
+<div class="grid2 wide-left">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Goals</h2>{% if score is not none %}<span class="score-pill">{{ score }}% done</span>{% endif %}</div>
+  {% set goals_list = goals %}{% with goals=goals_list, emp_id=emp.id, can_edit=True %}{% include "_goals.html" %}{% endwith %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Self review</h2>{% if review.self_at %}<small class="muted">{{ review.self_at|nice_date }}</small>{% endif %}</div>
+  {% if review.self_at %}<p class="rating-big"><b>{{ review.self_rating }}</b> {{ ratings[review.self_rating] }}</p><p class="pre">{{ review.self_note }}</p>
+  {% else %}<p class="muted">Not written yet.{% if today.isoformat() <= c.self_due %} It's due by {{ c.self_due|nice_date }}.{% else %} It was due on {{ c.self_due|nice_date }}, so the manager review can go ahead.{% endif %}</p>{% endif %}
+</section>
+</div>
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Manager review</h2>{% if review.mgr_at %}<small class="muted">{{ review.mgr_name }} · {{ review.mgr_at|nice_date }}</small>{% endif %}</div>
+  {% if review.final_rating or c.status != 'open' or emp.id == g.user.id %}
+    {% if review.mgr_at %}<p class="rating-big"><b>{{ review.mgr_rating }}</b> {{ ratings[review.mgr_rating] }}</p><p class="pre">{{ review.mgr_note }}</p>{% else %}<p class="muted">Not written.</p>{% endif %}
+  {% else %}
+  <form method="post" action="{{ url_for('perf.review_stage', cid=c.id, eid=emp.id, stage='manager') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rate-pick" role="radiogroup" aria-label="Rating">{% for k, v in ratings.items() %}<label title="{{ v }}"><input type="radio" name="rating" value="{{ k }}" {{ 'checked' if review.mgr_rating == k }} required><span><b>{{ k }}</b><small>{{ v }}</small></span></label>{% endfor %}</div>
+    <label>Your review<textarea name="note" rows="5" maxlength="2000" required placeholder="What they did well, with examples, and what to work on next">{{ review.mgr_note or '' }}</textarea></label>
+    <button class="btn primary">{{ 'Update review' if review.mgr_at else 'Save review' }}</button>
+  </form>
+  {% endif %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Final rating</h2>{% if review.final_at %}<small class="muted">{{ review.hr_name }} · {{ review.final_at|nice_date }}</small>{% endif %}</div>
+  {% if review.final_rating %}<p class="rating-big"><b>{{ review.final_rating }}</b> {{ ratings[review.final_rating] }}</p>{% if review.final_note %}<p class="pre">{{ review.final_note }}</p>{% endif %}
+  {% elif hr and review.mgr_at and c.status == 'open' and emp.id != g.user.id %}
+  <form method="post" action="{{ url_for('perf.review_stage', cid=c.id, eid=emp.id, stage='final') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rate-pick" role="radiogroup" aria-label="Final rating">{% for k, v in ratings.items() %}<label title="{{ v }}"><input type="radio" name="rating" value="{{ k }}" {{ 'checked' if review.mgr_rating == k }} required><span><b>{{ k }}</b><small>{{ v }}</small></span></label>{% endfor %}</div>
+    <label>Note <small>Needed if you change the manager's rating</small><textarea name="note" rows="3" maxlength="1000"></textarea></label>
+    <button class="btn primary">Set final rating</button>
+  </form>
+  {% else %}<p class="muted">{{ 'HR sets this after the manager review.' if not review.mgr_at else 'HR sets this next.' }}</p>{% endif %}
+</section>
+</div>
+{% endblock %}

@@ -367,6 +367,42 @@ CREATE TABLE IF NOT EXISTS holiday_overrides (
 );
 CREATE INDEX IF NOT EXISTS idx_holov ON holiday_overrides(employee_id, date);
 
+CREATE TABLE IF NOT EXISTS review_cycles (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end   TEXT NOT NULL,
+    self_due     TEXT NOT NULL,
+    manager_due  TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('open', 'closed')),
+    created_by   INTEGER REFERENCES employees(id),
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS goals (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    cycle_id    INTEGER NOT NULL REFERENCES review_cycles(id),
+    title       TEXT NOT NULL,
+    detail      TEXT,
+    weight      INTEGER NOT NULL,
+    progress    INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL DEFAULT 'on_track',
+    created_by  INTEGER REFERENCES employees(id),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    cycle_id     INTEGER NOT NULL REFERENCES review_cycles(id),
+    employee_id  INTEGER NOT NULL REFERENCES employees(id),
+    self_rating  INTEGER, self_note TEXT, self_at TEXT,
+    mgr_rating   INTEGER, mgr_note TEXT, mgr_by INTEGER REFERENCES employees(id), mgr_at TEXT,
+    final_rating INTEGER, final_note TEXT, final_by INTEGER REFERENCES employees(id), final_at TEXT,
+    UNIQUE (cycle_id, employee_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);
@@ -436,6 +472,13 @@ def init_database(app) -> None:
 
             note = load_lifecycle(conn)
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_lifecycle', ?)", (note,))
+            conn.commit()
+        perf = conn.execute("SELECT value FROM meta WHERE key = 'seeded_reviews'").fetchone()
+        if not perf and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .seed import load_reviews
+
+            note = load_reviews(conn)
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_reviews', ?)", (note,))
             conn.commit()
         hiring = conn.execute("SELECT value FROM meta WHERE key = 'seeded_hiring'").fetchone()
         if not hiring and app.config.get("AUTO_SEED", True):

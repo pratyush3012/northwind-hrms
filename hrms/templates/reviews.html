@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Goals and reviews{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal><div><p class="eyebrow">{% if c %}{{ c.period_start|nice_date }} to {{ c.period_end|nice_date }} · self reviews by {{ c.self_due|short_date }}, manager reviews by {{ c.manager_due|short_date }}{% else %}Goals, self review, manager review, final rating{% endif %}</p>
+  <h1>{{ c.name if c else 'Goals and reviews' }}{% if c and c.status == 'closed' %} <span class="pill off">Closed</span>{% endif %}</h1></div>
+  {% if cycles|length > 1 %}<nav class="tabs">{% for cy in cycles %}<a href="?cycle={{ cy.id }}" class="{{ 'on' if cy.id == c.id }}">{{ cy.name }}</a>{% endfor %}</nav>{% endif %}
+</header>
+
+{% if hr and (not c or c.status == 'closed') %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Open a review cycle</h2></div>
+  <form method="post" action="{{ url_for('perf.cycle_new') }}" class="form grid-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="full">Name<input name="name" maxlength="80" placeholder="July to December {{ today.year - 1 }}" required></label>
+    <label>Period starts<input type="date" name="period_start" required></label>
+    <label>Period ends<input type="date" name="period_end" required></label>
+    <label>Self reviews due<input type="date" name="self_due" required></label>
+    <label>Manager reviews due<input type="date" name="manager_due" required></label>
+    <button class="btn primary">Open cycle</button>
+  </form>
+</section>
+{% endif %}
+
+{% if not c %}
+  {% if not hr %}<section class="card" data-reveal><div class="empty">{{ icon('target') }}No review cycle is open yet. HR opens one, then you can add goals here.</div></section>{% endif %}
+{% else %}
+<div class="grid2 wide-left">
+<section class="card" data-reveal data-tour="my-goals">
+  <div class="card-head"><h2>My goals</h2>{% if score is not none %}<span class="score-pill">{{ score }}% done</span>{% endif %}</div>
+  {% set goals_list = goals %}{% with goals=goals_list, emp_id=g.user.id, can_edit=True %}{% include "_goals.html" %}{% endwith %}
+</section>
+<section class="card" data-reveal data-tour="self-review">
+  <div class="card-head"><h2>My review</h2></div>
+  {% if review.final_rating %}
+    <p class="rating-big"><b>{{ review.final_rating }}</b> {{ ratings[review.final_rating] }}</p>
+    {% if review.mgr_note %}<p><span class="muted small block">{{ review.mgr_name }} wrote</span>{{ review.mgr_note }}</p>{% endif %}
+    {% if review.final_note %}<p><span class="muted small block">HR note</span>{{ review.final_note }}</p>{% endif %}
+  {% elif review.mgr_at %}
+    <p class="muted">Your manager has reviewed you. HR sets the final rating next.</p>
+  {% elif c.status == 'open' %}
+  <form method="post" action="{{ url_for('perf.self_review', cid=c.id) }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rate-pick" role="radiogroup" aria-label="Your rating">{% for k, v in ratings.items() %}<label title="{{ v }}"><input type="radio" name="rating" value="{{ k }}" {{ 'checked' if review.self_rating == k }} required><span><b>{{ k }}</b><small>{{ v }}</small></span></label>{% endfor %}</div>
+    <label>What went well and what didn't<textarea name="note" rows="5" maxlength="2000" required>{{ review.self_note or '' }}</textarea></label>
+    <button class="btn primary wide">{{ 'Update self review' if review.self_at else 'Send self review' }}</button>
+    <small class="muted">You can change it until your manager writes theirs.</small>
+  </form>
+  {% endif %}
+</section>
+</div>
+
+{% if team %}
+<section class="card flush" data-reveal data-tour="team-reviews">
+  <div class="card-head pad"><h2>{{ 'Everyone' if hr else 'My team' }}</h2>
+    {% if hr and c.status == 'open' %}<form method="post" action="{{ url_for('perf.cycle_close', cid=c.id) }}" data-confirm="Goals and reviews become read only." data-confirm-title="Close {{ c.name }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Close cycle</button></form>{% endif %}</div>
+  <table class="table stack">
+    <thead><tr><th>Person</th><th>Goals</th><th>Stage</th><th>Self</th><th>Manager</th><th>Final</th><th></th></tr></thead>
+    <tbody>
+    {% for t in team %}
+    <tr><td><b>{{ t.name }}</b><small class="muted block">{{ t.designation or '' }}</small></td>
+      <td>{{ t.goals }}{% if t.score is not none %} <small class="muted">· {{ t.score }}%</small>{% endif %}</td>
+      <td><span class="stage st-{{ t.stage }}">{{ {'none': 'Not started', 'self': 'Self review done', 'manager': 'Manager review done', 'final': 'Final'}[t.stage] }}</span></td>
+      <td>{{ t.self or '-' }}</td><td>{{ t.mgr or '-' }}</td><td><b>{{ t.final or '-' }}</b></td>
+      <td class="right"><a class="btn small {{ 'primary' if (t.stage in ('self', 'none') and not hr) or (hr and t.stage == 'manager') else 'ghost' }}" href="{{ url_for('perf.review_person', cid=c.id, eid=t.id) }}">Open</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if hr and dist %}
+{% set top = dist|map(attribute='n')|max %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Final ratings so far</h2><a href="{{ url_for('perf.reports_page', r='ratings', cycle=c.id) }}">Report</a></div>
+  <div class="dist">{% for d in dist %}<div class="dist-row"><span>{{ d.rating }}. {{ d.label }}</span><span class="meter"><i style="width: {{ (100 * d.n / top)|round|int if top else 0 }}%"></i></span><b>{{ d.n }}</b></div>{% endfor %}</div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

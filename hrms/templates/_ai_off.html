@@ -3,9 +3,12 @@
 <div class="card ai-off" role="status" data-reveal>
   {{ icon('lock') }}
   <div>
-    <b>AI is switched off</b>
+    <b>{{ 'AI is paused' if status.paused in ('quota', 'busy') else 'AI is switched off' }}</b>
     <p>{{ status.message }}</p>
     <p class="small muted">Nothing else in the portal needs AI. Leave rules, attendance and approvals are plain code.</p>
+    {% if status.paused and g.user and g.user.role == HR %}
+    <form method="post" action="{{ url_for('pages.ai_retry') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Try AI again</button></form>
+    {% endif %}
   </div>
 </div>
 {% endif %}

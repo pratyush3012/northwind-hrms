@@ -14,7 +14,8 @@ SCHEMA = {"type": "object", "required": ["answer", "score"],
 
 
 @pytest.fixture(autouse=True)
-def clean_env(monkeypatch):
+def clean_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("HRMS_AI_STATE", str(tmp_path / "ai_state.json"))
     for v in AI_VARS:
         monkeypatch.delenv(v, raising=False)
 
@@ -96,3 +97,51 @@ def test_bad_key_gives_a_plain_message(monkeypatch):
     monkeypatch.setattr(llm, "_post", fake_post)
     with pytest.raises(llm.AIFailed, match="Groq API key was rejected"):
         llm.call_json("s", "u", SCHEMA)
+
+
+def _http(code, body):
+    def boom(url, payload, key):
+        raise urllib.error.HTTPError(url, code, "err", {}, io.BytesIO(body.encode()))
+    return boom
+
+
+@pytest.mark.parametrize("code, body, kind", [
+    (401, '{"error": "Incorrect API key provided"}', "key"),
+    (400, '{"error": {"message": "API key expired. Please renew the API key.", "status": "INVALID_ARGUMENT"}}', "key"),
+    (429, '{"error": {"code": "insufficient_quota", "message": "You exceeded your current quota"}}', "quota"),
+    (402, '{"error": "Payment required"}', "quota"),
+    (429, '{"error": "Too many requests"}', "busy"),
+])
+def test_dead_key_switches_ai_off_by_itself(monkeypatch, code, body, kind):
+    monkeypatch.setenv("GROQ_API_KEY", "old-key")
+    monkeypatch.setattr(llm, "_post", _http(code, body))
+    with pytest.raises(llm.AIFailed, match="switched off by itself"):
+        llm.call_json("s", "u", SCHEMA)
+    assert not llm.enabled() and llm.status()["paused"] == kind
+    with pytest.raises(llm.AIDisabled):                  # no more calls to the provider
+        llm.call_json("s", "u", SCHEMA)
+    if kind == "key":
+        monkeypatch.setenv("GROQ_API_KEY", "new-key")   # a new key turns it back on
+        assert llm.enabled()
+    llm.resume()
+    monkeypatch.setenv("GROQ_API_KEY", "old-key")
+    assert llm.enabled()
+
+
+def test_quota_pause_ends_after_an_hour(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    llm.pause("quota")
+    assert not llm.enabled()
+    real = llm.time.time
+    monkeypatch.setattr(llm.time, "time", lambda: real() + 3601)
+    assert llm.enabled()
+
+
+def test_unexpected_error_never_crashes(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    def broken(url, payload, key):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(llm, "_post", broken)
+    with pytest.raises(llm.AIFailed):
+        llm.call_json("s", "u", SCHEMA)
+    assert llm.enabled()                                   # a one off failure doesn't switch it off

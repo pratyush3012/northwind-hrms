@@ -16,12 +16,19 @@ Everything except Anthropic goes through the OpenAI compatible chat completions 
 which all of the above offer. AI_API_KEY with AI_PROVIDER works for any of them, and
 AI_MODEL picks the model.
 
-With no key the app still runs: enabled() is False and the AI pages say so.
+With no key the app still runs: enabled() is False and the AI pages say so. If a key stops
+working (wrong, expired, revoked, out of credit or quota), the first failed call switches AI off by
+itself: every AI page then shows a plain "AI is switched off" note and the rest of the portal carries
+on. A new key turns it back on at once; a quota pause retries after an hour, a rate limit after two
+minutes, and HR can press "Try AI again" any time.
 Every answer is checked against the expected JSON shape before the app uses it.
 """
 import hashlib
 import json
 import os
+import tempfile
+import time
+from pathlib import Path
 import re
 import urllib.error
 import urllib.request
@@ -97,7 +104,8 @@ def model() -> str:
     return PROVIDERS.get(p, ((), None, ""))[2] or ""
 
 
-def enabled() -> bool:
+def configured() -> bool:
+    """A key (or a local server) is set up. It may still be paused; see enabled()."""
     p = provider()
     if not p:
         return False
@@ -109,7 +117,85 @@ def enabled() -> bool:
     return bool(api_key())
 
 
+def enabled() -> bool:
+    return configured() and paused() is None
+
+
+# --------------------------------------------------------------------------- automatic pause
+# Saved in a small file so every worker process sees it. Tied to a hash of the key, so a new key
+# clears it by itself. The key itself is never written anywhere.
+
+PAUSE_FOR = {"key": None, "quota": 3600, "busy": 120}
+
+
+def _state_file() -> Path:
+    return Path(os.environ.get("HRMS_AI_STATE") or Path(tempfile.gettempdir()) / "northwind_ai_state.json")
+
+
+def _key_id() -> str:
+    return hashlib.sha256(f"{provider()}|{api_key()}|{base_url()}|{model()}".encode()).hexdigest()[:16]
+
+
+def paused() -> dict | None:
+    try:
+        st = json.loads(_state_file().read_text())
+    except (OSError, ValueError):
+        return None
+    if st.get("key") != _key_id():
+        return None
+    if st.get("until") and time.time() >= st["until"]:
+        return None
+    return st
+
+
+def pause(kind: str, detail: str = "") -> None:
+    secs = PAUSE_FOR.get(kind)
+    st = {"key": _key_id(), "kind": kind, "since": time.time(), "until": time.time() + secs if secs else None,
+          "detail": detail[:200]}
+    try:
+        _state_file().write_text(json.dumps(st))
+    except OSError:
+        pass
+
+
+def resume() -> None:
+    try:
+        _state_file().unlink()
+    except OSError:
+        pass
+
+
+def _trip(kind: str, message: str):
+    pause(kind, message)
+    return AIFailed(message + " AI is now switched off by itself, and everything else keeps working.")
+
+
+def _kind_from(code: int, body: str) -> str | None:
+    b = (body or "").lower()
+    quota_words = ("insufficient_quota", "quota", "credit balance", "billing", "exceeded your current", "payment")
+    key_words = ("api key not valid", "api_key_invalid", "invalid api key", "invalid_api_key", "incorrect api key",
+                 "expired", "revoked", "permission_denied")
+    if code in (401, 403) or any(w in b for w in key_words):
+        return "key"
+    if code == 402 or any(w in b for w in quota_words):
+        return "quota"
+    if code == 429:
+        return "busy"
+    return None
+
+
 def status() -> dict:
+    p = paused() if configured() else None
+    if p:
+        who = LABELS.get(provider(), provider())
+        msg = {"key": f"AI is switched off because the {who} key stopped working (it is wrong, expired or was "
+                      "removed). Everything else works. Put a new key in Render's Environment tab, or in .env, and "
+                      "AI turns back on by itself.",
+               "quota": f"AI is paused because the {who} account is out of credit or over its limit. Everything "
+                        "else works. It tries again by itself in an hour, or add credit or a new key.",
+               "busy": f"AI is paused for two minutes because {who} said too many requests. Everything else works."}
+        return {"enabled": False, "provider": provider(), "model": model(), "paused": p["kind"],
+                "message": msg.get(p["kind"], "AI is paused.")}
     if enabled():
         who = LABELS.get(provider(), provider())
         return {"enabled": True, "provider": provider(), "model": model(),
@@ -134,10 +220,15 @@ def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000) -> d
     """One request whose answer must match `schema`. Returns the parsed dict."""
     if not enabled():
         raise AIDisabled(status()["message"])
-    if provider() == "anthropic":
-        out = _anthropic(system, user, schema, max_tokens)
-    else:
-        out = _openai_compatible(system, user, schema, max_tokens)
+    try:
+        if provider() == "anthropic":
+            out = _anthropic(system, user, schema, max_tokens)
+        else:
+            out = _openai_compatible(system, user, schema, max_tokens)
+    except AppError:
+        raise
+    except Exception as e:  # noqa: BLE001  anything unexpected from a provider never crashes a page
+        raise AIFailed(f"The AI service failed in an unexpected way ({type(e).__name__}). Try again later.")
     problem = check_shape(out, schema)
     if problem:
         raise AIFailed(f"The AI's answer didn't have the expected shape ({problem}).")
@@ -172,15 +263,22 @@ def _anthropic(system, user, schema, max_tokens) -> dict:
             if "fallback" not in str(e).lower():
                 raise
             response = client.messages.create(**params)
-    except anthropic.AuthenticationError:
-        raise AIFailed("The Anthropic API key was rejected. Check the key in .env.")
-    except anthropic.RateLimitError:
-        raise AIFailed("The AI service is busy right now (rate limit). Try again in a minute.")
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        raise _trip("key", "The Anthropic API key was rejected (wrong or expired).")
+    except anthropic.RateLimitError as e:
+        if _kind_from(429, str(e)) == "quota":
+            raise _trip("quota", "The Anthropic account is out of credit or over its limit.")
+        raise _trip("busy", "The AI service is busy right now (rate limit).")
     except anthropic.APIConnectionError:
         raise AIFailed("Couldn't reach the AI service. Check the internet connection.")
     except anthropic.NotFoundError:
         raise AIFailed(f"The model '{model()}' wasn't found. Set AI_MODEL to a model your account has.")
     except anthropic.APIStatusError as e:
+        kind = _kind_from(e.status_code, str(e))
+        if kind == "key":
+            raise _trip("key", "The Anthropic API key was rejected (wrong or expired).")
+        if kind == "quota":
+            raise _trip("quota", "The Anthropic account is out of credit or over its limit.")
         raise AIFailed(f"The AI service returned an error ({e.status_code}).")
 
     if response.stop_reason != "end_turn":
@@ -228,10 +326,13 @@ def _openai_compatible(system, user, schema, max_tokens) -> dict:
             data = _post(url, payload, key)
         except urllib.error.HTTPError as e:
             body = _http_error(e)
-            if e.code in (401, 403):
-                raise AIFailed(f"The {who} API key was rejected. Check the key in .env.")
-            if e.code == 429:
-                raise AIFailed("The AI service is busy right now (rate limit). Try again in a minute.")
+            kind = _kind_from(e.code, body) if e.code in (400, 401, 402, 403, 429) else None
+            if kind == "key":
+                raise _trip("key", f"The {who} API key was rejected (wrong or expired).")
+            if kind == "quota":
+                raise _trip("quota", f"The {who} account is out of credit or over its limit.")
+            if kind == "busy":
+                raise _trip("busy", "The AI service is busy right now (rate limit).")
             if e.code == 404 or "model" in body.lower() and "not" in body.lower() and "found" in body.lower():
                 raise AIFailed(f"{who} didn't find the model '{model()}'. Set AI_MODEL to a model your account has.")
             if e.code in (400, 422):

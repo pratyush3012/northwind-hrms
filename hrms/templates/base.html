@@ -36,6 +36,10 @@
       {% if g.user.role in (HR, MANAGER) or can.view_team %}
       <a href="{{ url_for('life.board') }}" class="{{ 'on' if ep in ('life.board', 'life.checklist') }}">{{ icon('userplus') }}Joining and exit</a>
       {% endif %}
+      <a href="{{ url_for('perf.reviews') }}" class="{{ 'on' if ep in ('perf.reviews', 'perf.review_person') }}">{{ icon('target') }}Goals and reviews</a>
+      {% if g.user.role == HR %}
+      <a href="{{ url_for('perf.reports_page') }}" class="{{ 'on' if ep == 'perf.reports_page' }}">{{ icon('spark') }}Reports</a>
+      {% endif %}
       <div class="navlabel">Time</div>
       <a href="{{ url_for('pages.attendance_today') }}" class="{{ 'on' if ep and (ep.startswith('pages.attendance') or ep.startswith('time.')) }}">{{ icon('calendar') }}Attendance</a>
       <a href="{{ url_for('pages.leave_page') }}" class="{{ 'on' if ep == 'pages.leave_page' }}">{{ icon('leaf') }}Leave</a>
