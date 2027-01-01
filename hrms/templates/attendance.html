@@ -25,7 +25,7 @@
     {% for p in people %}
       {% set mine_locked = g.user.role == 'employee' and day != today %}
       <tr>
-        <td class="person"><span class="av">{{ p.name[:1] }}</span><span><b>{{ p.name }}</b><small>{{ p.designation or '' }}</small></span></td>
+        <td class="person">{{ avatar(p.id, p.name) }}<span><b>{{ p.name }}</b><small>{{ p.designation or '' }}</small></span></td>
         <td>
           {% if p.id in leave_today %}
             <span class="status s-leave">On {{ leave_today[p.id] }} leave</span>

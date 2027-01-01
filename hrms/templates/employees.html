@@ -25,7 +25,7 @@
   <tbody>
   {% for e in rows %}
     <tr class="{{ 'dim' if not e.is_active }}">
-      <td><a href="{{ url_for('pages.employee_detail', eid=e.id) }}" class="person"><span class="av">{{ e.name[:1] }}</span><span><b>{{ e.name }}</b><small>{{ e.emp_code }} · {{ e.designation or '' }}</small></span></a></td>
+      <td><a href="{{ url_for('pages.employee_detail', eid=e.id) }}" class="person">{{ avatar(e.id, e.name) }}<span><b>{{ e.name }}</b><small>{{ e.emp_code }} · {{ e.designation or '' }}</small></span></a></td>
       <td>{{ e.department or '—' }}</td>
       <td>{{ e.manager_name or '—' }}</td>
       <td>{{ e.join_date|short_date }} {{ e.join_date[:4] }}</td>

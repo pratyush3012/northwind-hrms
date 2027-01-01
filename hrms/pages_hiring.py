@@ -5,7 +5,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, send_
 from . import employees, recruitment
 from .auth import check_csrf, login_required
 from .db import get_db
-from .errors import AppError, PermissionDenied
+from .errors import ValidationError, AppError, PermissionDenied
 from .permissions import HR, MANAGER, is_hr
 
 bp = Blueprint("hiring", __name__)
@@ -259,6 +259,41 @@ def candidate_screen(aid):
 def candidate_resume(aid):
     path, name = recruitment.resume_path(get_db(), g.user, aid)
     return send_file(path, as_attachment=True, download_name=name)
+
+
+# ----------------------------------------------------------------- fit and CTC check
+@bp.route("/talent", methods=["GET", "POST"])
+@login_required
+def talent():
+    """HR drops in any resume: does it suit Northwind, which roles fit, what CTC to offer."""
+    from .ai import llm
+    from .ai import talent as talent_ai
+    db = get_db()
+    if not is_hr(g.user):
+        raise PermissionDenied("Only HR can run the fit and CTC check.")
+    result, error, text, source, kw = None, None, "", None, None
+    aid = request.values.get("applicant_id", "")
+    try:
+        if aid:
+            a = recruitment.applicant_get(db, g.user, int(aid) if aid.isdigit() else 0)
+            text, source = a["resume_text"], f"{a['name']}, applied for {a['job_title']}"
+        if request.method == "POST":
+            f = request.files.get("resume")
+            if f and f.filename:
+                text, source = recruitment.resume_text_only(db, f.filename, f.read()), f.filename
+            elif request.form.get("resume_text", "").strip():
+                text, source = request.form["resume_text"], "Pasted text"
+            if not text:
+                raise ValidationError("Attach a resume or paste its text.", "resume")
+        if text:
+            kw = talent_ai.keyword_jobs(db, text)
+            if llm.enabled():
+                result = talent_ai.assess(db, text, force=request.form.get("force") == "1")
+    except AppError as e:
+        error = e.message
+    return render_template("talent.html", result=result, error=error, source=source, kw=kw, aid=aid,
+                           ai=llm.status(), catalogue=talent_ai.role_catalogue(db), lakh=talent_ai.lakh,
+                           has_text=bool(text)), (400 if error and request.method == "POST" else 200)
 
 
 # ----------------------------------------------------------------- who can do what

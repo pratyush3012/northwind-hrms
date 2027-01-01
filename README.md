@@ -14,6 +14,11 @@ It also has recruitment: a public career site, job portal intake (LinkedIn, Nauk
 employee referrals, a candidate pipeline per job, and an AI shortlist that quotes the resume
 for every requirement and never moves a candidate by itself.
 
+HR can also drop in any resume for a fit and CTC check: whether the person suits Northwind, which of
+its roles fit, and a CTC range worked out from what Northwind pays people in that role today.
+People can upload a profile photo, make their own account, and get a short guided tour of each
+page the first time they open it.
+
 Built with Python, Flask and SQLite. No build step, no database server, no JavaScript framework.
 
 ## Run it (3 commands)
@@ -94,6 +99,9 @@ The model is set by `ANTHROPIC_MODEL` (default `claude-opus-5-6`).
 | AI shortlist: judging each candidate against each requirement | **LLM**, same prompt and quote check as resume screening |
 | Score and Shortlist / Maybe / Not a match suggestion | Plain code from the checked verdicts (partial counts half; 60% or more suggests Shortlist) |
 | Moving a candidate to Shortlisted | A person. The AI only suggests; HR can accept all its picks with one click |
+| Fit and CTC check: overall fit, which Northwind roles fit, level against our people in that role | **LLM**, picking only from Northwind's own job titles, with a resume quote for each role and strength |
+| Checking those quotes and role names, and the CTC range | Plain code. A role not on the list, or without a real quote, is dropped. CTC = current median pay for that role x 85 to 95% (below our level), 95 to 108% (at), 105 to 120% (above) |
+| Sign up, photos, guided tour | Plain code |
 
 AI answers are cached in the database, so asking the same thing again doesn't call the LLM twice.
 
@@ -213,6 +221,15 @@ deactivated until they're moved, and the last HR admin can't be deactivated or d
   `INTAKE_TOKEN` is set), employee referrals, or HR adding one by hand. One application per email
   per job, and a current employee's email is refused. Resumes are PDF, Word or text, up to 2 MB,
   stored outside the repo in `instance/resumes`. A closed job stops taking applications.
+- **Sign up.** Anyone can make an account on the login page. It always starts as an Employee
+  reporting to the HR admin, whatever the form sends; HR can change the role and manager. Only
+  existing departments can be picked.
+- **Profile photo.** JPG or PNG up to 2 MB, checked by the file's first bytes, not its name. Stored
+  in `instance/photos`, shown only to logged in people. You change your own; HR can change anyone's.
+- **Guided tour.** Each page has a short tour that highlights its main parts. The three demo
+  accounts are shared by everyone trying the app, so their tour is remembered per browser: every
+  new device sees it once. An account someone made for themselves remembers it on the server, so it
+  shows once however many devices they log in from. The compass button replays it any time.
 - **Helpdesk.** A ticket is seen only by the person who raised it and HR, not by their manager,
   so people can raise a complaint about their team. Harassment tickets are always confidential.
   Only HR changes a ticket's status; a resolved ticket takes no new messages from the employee.
@@ -250,6 +267,9 @@ hrms/ai/policy.py      policy assistant
 hrms/ai/screening.py   resume screening
 hrms/ai/helpdesk.py    Ask HR drafts, ticket summaries, payslip explanations
 hrms/ai/shortlist.py   AI shortlist for a job's candidates
+hrms/ai/talent.py      fit and CTC check for any resume
+hrms/accounts.py       sign up, profile photos, tour progress
+hrms/static/tour.js    the guided tour
 hrms/pages_hiring.py   career site and hiring pages
 hrms/api.py            JSON API
 hrms/pages.py          HTML pages
@@ -281,6 +301,7 @@ GET  /api/jobs?status=open|closed
 GET  /api/jobs/<id>/applicants        (HR, or the job's hiring manager)
 POST /api/intake/<linkedin|naukri|indeed|other>   header X-Intake-Token, no login
 GET  /api/holidays?year=2028
+POST /api/tour/seen                   {"pages": ["pages.dashboard"]}
 ```
 
 A job portal sends an application like this:

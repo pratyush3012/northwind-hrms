@@ -7,7 +7,10 @@
   <div><p class="eyebrow"><a href="{{ url_for('hiring.jobs') }}">Hiring</a> · <a href="{{ url_for('hiring.job', job_id=job.id) }}">{{ job.title }}</a></p>
     <h1>{{ a.name }} <span class="stage st-{{ a.stage }}">{{ stages[a.stage] }}</span></h1>
     <p class="muted">{{ a.email }}{% if a.phone %} · {{ a.phone }}{% endif %} · came from {{ a.source }}{% if a.referred_by_name %}, referred by {{ a.referred_by_name }}{% endif %} · {{ a.created_at|short_date }}</p></div>
-  {% if a.resume_file %}<div class="actions"><a class="btn ghost" href="{{ url_for('hiring.candidate_resume', aid=a.id) }}">{{ icon('download') }} Resume</a></div>{% endif %}
+  <div class="actions">
+    {% if hr %}<a class="btn" href="{{ url_for('hiring.talent', applicant_id=a.id) }}">{{ icon('target') }} Fit and CTC check</a>{% endif %}
+    {% if a.resume_file %}<a class="btn ghost" href="{{ url_for('hiring.candidate_resume', aid=a.id) }}">{{ icon('download') }} Resume</a>{% endif %}
+  </div>
 </header>
 
 {% if not allowed and a.stage not in ('hired', 'rejected') %}

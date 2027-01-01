@@ -4,7 +4,15 @@
 {% block content %}
 {% set hr = g.user.role == HR %}{% set me = g.user.id == emp.id %}
 <header class="head" data-reveal>
-  <div class="person big"><span class="av">{{ emp.name[:1] }}</span>
+  <div class="person big">
+    {% if hr or me %}
+    <form method="post" action="{{ url_for('pages.photo_upload', eid=emp.id) }}" enctype="multipart/form-data" class="photo-pick" data-photo-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label title="Change photo">{{ avatar(emp.id, emp.name, 'xl') }}<span class="cam">{{ icon('camera') }}</span>
+        <input type="file" name="photo" accept="image/jpeg,image/png" data-photo-input aria-label="Upload a profile photo"></label>
+      {% if emp.photo %}<button class="linkbtn" name="remove" value="1">Remove photo</button>{% endif %}
+    </form>
+    {% else %}{{ avatar(emp.id, emp.name, 'xl') }}{% endif %}
     <span><p class="eyebrow">{{ emp.emp_code }} · {{ emp.department or 'No department' }}</p><h1>{{ emp.name }}</h1>
     <span class="role r-{{ emp.role }}">{{ ROLE_LABELS[emp.role] }}</span>{% if not emp.is_active %} <span class="pill off">Deactivated {{ (emp.deactivated_at or '')[:10] }}</span>{% endif %}</span></div>
   <div class="actions">
@@ -42,7 +50,7 @@
     {% if team.manager %}
     <h3 class="sub">Reporting manager</h3>
     <a class="mgr-card" href="{{ url_for('pages.employee_detail', eid=team.manager.id) }}" data-tilt>
-      <span class="av">{{ team.manager.name[:1] }}</span>
+      {{ avatar(team.manager.id, team.manager.name) }}
       <span><b>{{ team.manager.name }}</b><small>{{ team.manager.designation or '' }}</small><small class="muted">{{ team.manager.email }}</small></span>
     </a>
     {% endif %}

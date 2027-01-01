@@ -237,6 +237,12 @@ def _migrate(conn) -> None:
         conn.execute("ALTER TABLE employees ADD COLUMN birth_date TEXT")
     if "annual_ctc" not in cols:
         conn.execute("ALTER TABLE employees ADD COLUMN annual_ctc INTEGER")
+    if "photo" not in cols:
+        conn.execute("ALTER TABLE employees ADD COLUMN photo TEXT")
+    if "self_signup" not in cols:   # 1 = made their own account on the sign up page
+        conn.execute("ALTER TABLE employees ADD COLUMN self_signup INTEGER NOT NULL DEFAULT 0")
+    if "tour_seen" not in cols:     # JSON list of pages whose guided tour this account has finished
+        conn.execute("ALTER TABLE employees ADD COLUMN tour_seen TEXT NOT NULL DEFAULT '[]'")
     lcols = {r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")}
     if "doctor_note" not in lcols:
         conn.execute("ALTER TABLE leave_requests ADD COLUMN doctor_note TEXT")

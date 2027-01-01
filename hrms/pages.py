@@ -15,8 +15,21 @@ from .permissions import HR, MANAGER, ROLE_LABELS, can_decide_leave, is_hr
 bp = Blueprint("pages", __name__)
 
 
+def avatar(pid, name, cls=""):
+    """A round photo if the person uploaded one, otherwise their first letter."""
+    from markupsafe import Markup, escape
+    from . import accounts
+    if "photo_map" not in g:
+        g.photo_map = accounts.photo_map(get_db())
+    v = g.photo_map.get(pid)
+    if v:
+        return Markup(f'<span class="av has-photo {escape(cls)}"><img src="{url_for("pages.photo", eid=pid, v=v)}" '
+                      f'alt="" loading="lazy"></span>')
+    return Markup(f'<span class="av {escape(cls)}">{escape((name or "?")[:1])}</span>')
+
+
 def register_filters(app):
-    app.jinja_env.globals.update(csrf_token=csrf_token, ROLE_LABELS=ROLE_LABELS, HR=HR, MANAGER=MANAGER)
+    app.jinja_env.globals.update(csrf_token=csrf_token, ROLE_LABELS=ROLE_LABELS, HR=HR, MANAGER=MANAGER, avatar=avatar)
 
     @app.template_filter("nice_date")
     def nice_date(value):
@@ -45,6 +58,13 @@ def register_filters(app):
         if not value:
             return ""
         return date.fromisoformat(str(value)[:10]).strftime("%d %b")
+
+    @app.context_processor
+    def inject_tour():
+        from . import accounts
+        if g.get("user") is None:
+            return {}
+        return {"tour": {"mode": accounts.tour_mode(g.user), "seen": accounts.tour_seen(g.user), "uid": g.user["id"]}}
 
     @app.context_processor
     def inject():
@@ -371,6 +391,33 @@ def leave_note_download(rid):
     from flask import send_file
     return send_file(leave.note_path(get_db(), g.user, rid), as_attachment=True,
                      download_name=f"doctors-note-{rid}" + leave.note_path(get_db(), g.user, rid).suffix)
+
+
+@bp.route("/photos/<int:eid>")
+@login_required
+def photo(eid):
+    from flask import send_file
+    from . import accounts
+    r = send_file(accounts.photo_path(get_db(), eid))
+    r.headers["Cache-Control"] = "private, max-age=86400"
+    return r
+
+
+@bp.post("/employees/<int:eid>/photo")
+@login_required
+def photo_upload(eid):
+    from . import accounts
+    try:
+        if request.form.get("remove") == "1":
+            accounts.remove_photo(get_db(), g.user, eid)
+            flash("Photo removed.", "ok")
+        else:
+            f = request.files.get("photo")
+            accounts.set_photo(get_db(), g.user, eid, (f.filename, f.read()) if f and f.filename else None)
+            flash("Looking good! Your new photo is up.", "celebrate" if eid == g.user["id"] else "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=eid))
 
 
 @bp.route("/leave/approvals")

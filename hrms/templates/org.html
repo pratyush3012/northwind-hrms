@@ -3,7 +3,7 @@
 {% block title %}Org chart{% endblock %}
 {% macro person(n, cls='') %}
 <a href="{{ url_for('pages.employee_detail', eid=n.id) }}" class="org-card r-{{ n.role }} {{ cls }} {{ 'me' if n.id == g.user.id }}">
-  <span class="av">{{ n.name[:1] }}</span><span><b>{{ n.name }}</b><small>{{ n.designation or '' }}</small></span>
+  {{ avatar(n.id, n.name) }}<span><b>{{ n.name }}</b><small>{{ n.designation or '' }}</small></span>
 </a>
 {% endmacro %}
 {% macro reports(list) %}

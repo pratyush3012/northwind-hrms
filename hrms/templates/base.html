@@ -18,7 +18,8 @@
   </defs>
 </svg>
 {% if g.user %}
-<div class="shell">
+<div class="shell" data-tour-page="{{ request.endpoint }}" data-tour-mode="{{ tour.mode }}" data-tour-uid="{{ tour.uid }}"
+     data-tour-role="{{ g.user.role }}" data-tour-seen='{{ tour.seen|tojson }}'>
   <aside class="side">
     <a class="brand" href="{{ url_for('pages.dashboard') }}">
       <span class="mark">N</span><span><b>Northwind</b><small>People portal</small></span>
@@ -46,6 +47,7 @@
       <div class="navlabel">Hiring</div>
       <a href="{{ url_for('hiring.jobs') }}" class="{{ 'on' if ep and (ep.startswith('hiring.job') or ep.startswith('hiring.candidate') or ep in ('hiring.refer', 'hiring.add_candidate')) }}">{{ icon('briefcase') }}{% if g.user.role == HR %}Jobs and candidates{% elif nav_counts.hiring_manager %}Hiring and referrals{% else %}Jobs and referrals{% endif %}{% if nav_counts.hiring %}<span class="pill off" style="margin-left:auto">{{ nav_counts.hiring }}</span>{% endif %}</a>
       {% if g.user.role == HR %}
+      <a href="{{ url_for('hiring.talent') }}" class="{{ 'on' if ep == 'hiring.talent' }}">{{ icon('target') }}Fit and CTC check</a>
       <a href="{{ url_for('pages.screening_page') }}" class="{{ 'on' if ep == 'pages.screening_page' }}">{{ icon('doc') }}Resume screening</a>
       {% endif %}
       <a href="{{ url_for('hiring.careers') }}" target="_blank" rel="noopener">{{ icon('star') }}Career site</a>
@@ -57,7 +59,7 @@
       <a href="{{ url_for('hiring.access') }}" class="{{ 'on' if ep == 'hiring.access' }}">{{ icon('shield') }}Who sees what</a>
     </nav>
     <div class="me">
-      <span class="av">{{ g.user.name[:1] }}</span>
+      {{ avatar(g.user.id, g.user.name) }}
       <div class="who"><b>{{ g.user.name }}</b><span class="role r-{{ g.user.role }}">{{ ROLE_LABELS[g.user.role] }}</span></div>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -69,6 +71,7 @@
     <div class="topbar">
       <span class="crumb">Northwind Labs · {{ today_nice }}</span>
       <div class="tools">
+        <button type="button" class="bell" data-tour-start title="Show the tour for this page" aria-label="Show the tour for this page">{{ icon('compass') }}</button>
         <a class="bell" href="{{ url_for('pages.approvals') if g.user.role in (HR, MANAGER) else url_for('pages.leave_page') }}" title="Things waiting" aria-label="{{ nav_counts.total }} things waiting">{{ icon('bell') }}{% if nav_counts.total %}<b>{{ nav_counts.total }}</b>{% endif %}</a>
       </div>
     </div>
@@ -83,5 +86,6 @@
 {% endif %}
 <div id="toasts" aria-live="polite"></div>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% if g.user %}<script src="{{ url_for('static', filename='tour.js') }}" defer></script>{% endif %}
 </body>
 </html>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Fit and CTC check{% endblock %}
+{% block content %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow"><a href="{{ url_for('hiring.jobs') }}">Hiring</a> · any resume, applicant or not</p><h1>Fit and CTC check</h1></div>
+</header>
+
+<div class="grid2 wide-left">
+  <section class="card" id="talent-form" data-reveal>
+    <h2>{{ icon('target') }} Drop in a resume</h2>
+    <p class="muted small">See whether they suit Northwind, which of our roles fit, and what CTC to offer. The file isn't kept.</p>
+    {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="form" novalidate data-loading="talent" action="{{ url_for('hiring.talent') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="drop">Resume<input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF, Word or text, up to 2 MB</small></label>
+      <label>Or paste the resume text<textarea name="resume_text" rows="5" maxlength="40000"></textarea></label>
+      <button class="btn primary wide">{{ icon('spark') }} Check fit and CTC</button>
+    </form>
+    {% if source %}<p class="small muted">Checked: <b>{{ source }}</b></p>{% endif %}
+  </section>
+  <section class="card" data-reveal>
+    <h2>How the CTC is worked out</h2>
+    <p class="small">The AI never guesses pay. It only says which Northwind role fits and whether the person is below, at or above the level of the people in that role today. Plain code then takes what Northwind pays that role now:</p>
+    <ul class="small band-rule">
+      <li><b>Below our level:</b> 85% to 95% of current pay</li>
+      <li><b>About our level:</b> 95% to 108%</li>
+      <li><b>Above our level:</b> 105% to 120%</li>
+    </ul>
+    <p class="tiny muted">It's a starting point for HR, not an offer. {{ catalogue|length }} job titles are on file.</p>
+  </section>
+</div>
+
+{% if has_text %}
+{% if not ai.enabled %}
+<section class="card ai-strip off" data-reveal><div class="tk-ico">{{ icon('spark') }}</div>
+  <div class="grow"><b>AI is off</b><p class="small">{{ ai.message }} Fit, roles and CTC need it. Below is the plain keyword match against open jobs, which works without AI.</p></div></section>
+{% endif %}
+
+{% if result %}
+<section class="card fit-result fit-{{ result.fit }}" data-reveal>
+  <div class="fit-head">
+    <div><p class="eyebrow">{{ result.name }}{% if result.years %} · about {{ result.years|round(1)|string|replace('.0', '') }} years of experience{% endif %}</p>
+      <h2 class="fit-verdict">{{ result.fit_label }}</h2>
+      <p>{{ result.summary }}</p>
+      {% if result.years_quote %}<blockquote class="q">“{{ result.years_quote }}”</blockquote>{% endif %}</div>
+    <span class="fit-badge">{{ {'strong': '✓', 'possible': '~', 'not_a_fit': '×'}[result.fit] }}</span>
+  </div>
+</section>
+
+<h2 class="section-title" data-reveal>Roles we could offer</h2>
+<div class="role-grid" data-reveal>
+  {% for r in result.roles %}
+  <article class="role-card" data-tilt="4">
+    <span class="tag">{{ r.department }}</span>
+    <h3>{{ r.role }}</h3>
+    <p class="small muted">{{ r.level_label }}</p>
+    {% if r.ctc %}<div class="ctc"><small>Suggested CTC</small><b>₹{{ lakh(r.ctc.low) }} to ₹{{ lakh(r.ctc.high) }}</b>
+      <small>a year · we pay {{ r.people }} {{ 'person' if r.people == 1 else 'people' }} in this role ₹{{ lakh(r.ctc.basis) }} now</small></div>
+    {% else %}<p class="small muted">No pay data for this role yet, so no CTC range.</p>{% endif %}
+    <p class="small">{{ r.reason }}</p>
+    <blockquote class="q">“{{ r.quote }}”</blockquote>
+  </article>
+  {% else %}
+  <div class="card empty">No Northwind role fits well enough, so there's no CTC to suggest.</div>
+  {% endfor %}
+</div>
+
+<div class="grid2 wide-left">
+  <section class="card" data-reveal>
+    <h2>Strengths</h2>
+    <ul class="verdicts">{% for s in result.strengths %}<li class="v-supported"><b>{{ s.point }}</b><blockquote>“{{ s.quote }}”</blockquote></li>
+    {% else %}<li class="muted">None that the resume backs up with a clear line.</li>{% endfor %}</ul>
+    {% if result.concerns %}<h3 class="sub">Things to ask about</h3><ul class="small">{% for c in result.concerns %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  <section class="card" data-reveal>
+    <h2>Open jobs they suit</h2>
+    <ul class="kw">{% for j in result.open_jobs %}<li class="met"><span>✓</span> <a href="{{ url_for('hiring.job', job_id=j.job_id) }}">{{ j.title }}</a><small>{{ j.reason }}</small></li>
+    {% else %}<li>None of the open jobs is a close match.</li>{% endfor %}</ul>
+    <p class="tiny muted">By {{ result.model }}. Every quote was checked against the resume by plain code, and only Northwind's own job titles are allowed.</p>
+    {% if result.dropped %}<details class="small"><summary>{{ result.dropped|length }} thing{{ '' if result.dropped|length == 1 else 's' }} the checks threw out</summary><ul>{% for d in result.dropped %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}
+    {% if aid %}<p><a href="{{ url_for('hiring.candidate', aid=aid) }}">Back to the candidate →</a></p>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+{% if kw %}
+<section class="card" data-reveal>
+  <h2>Keyword match with open jobs <small class="muted">plain code, no AI</small></h2>
+  <ul class="kw">{% for j in kw %}<li class="{{ 'met' if j.total and j.met * 2 >= j.total }}"><span>{{ '✓' if j.total and j.met * 2 >= j.total else '·' }}</span> {{ j.title }}<small>{{ j.met }} of {{ j.total }} requirements have most of their key words in the resume</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -98,6 +98,32 @@ def login():
                            email=request.form.get("email", ""))
 
 
+@bp.route("/signup", methods=["GET", "POST"])
+def signup():
+    """Make your own account. It starts as an Employee; HR can change the role later."""
+    from . import accounts
+    from .config import today
+    from .errors import ValidationError
+    if g.user is not None:
+        return redirect(url_for("pages.dashboard"))
+    db = get_db()
+    error, field, values = None, None, {}
+    if request.method == "POST":
+        check_csrf()
+        values = {k: v for k, v in request.form.items() if k not in ("password", "password2", "csrf_token")}
+        if request.form.get("website"):            # hidden field only bots fill in
+            return redirect(url_for("auth.login"))
+        try:
+            uid = accounts.signup(db, request.form, today())
+            start_session(db.execute("SELECT * FROM employees WHERE id = ?", (uid,)).fetchone())
+            flash("Welcome to Northwind! Your account is ready. A quick tour will show you around.", "celebrate")
+            return redirect(url_for("pages.dashboard"))
+        except ValidationError as e:
+            error, field = e.message, e.field
+    return render_template("signup.html", error=error, field=field, values=values,
+                           departments=accounts.departments(db)), (400 if error else 200)
+
+
 @bp.route("/logout", methods=["POST"])
 def logout():
     check_csrf()

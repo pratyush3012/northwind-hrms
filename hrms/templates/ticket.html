@@ -17,12 +17,12 @@
   <section class="card" data-reveal>
     <div class="thread">
       <div class="msg mine-{{ 'yes' if t.employee_id == g.user.id else 'no' }}">
-        <span class="av">{{ t.employee_name[:1] }}</span>
+        {{ avatar(t.employee_id, t.employee_name) }}
         <div class="bubble"><b>{{ t.employee_name }}</b><small>{{ t.created_at|nice_date }}</small><p>{{ t.description }}</p></div>
       </div>
       {% for c in comments %}
       <div class="msg mine-{{ 'yes' if c.author_id == g.user.id else 'no' }} {{ 'staff' if c.author_role == HR }}">
-        <span class="av">{{ c.author_name[:1] }}</span>
+        {{ avatar(c.author_id, c.author_name) }}
         <div class="bubble"><b>{{ c.author_name }}{% if c.author_role == HR %} · HR{% endif %}</b><small>{{ c.created_at|nice_date }}</small><p>{{ c.body }}</p></div>
       </div>
       {% endfor %}

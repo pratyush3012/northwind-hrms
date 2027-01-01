@@ -284,3 +284,23 @@ def list_applicants(job_id):
     keep = ("id", "job_id", "name", "email", "phone", "source", "stage", "ai_score", "created_at")
     rows = recruitment.applicants_for(get_db(), g.user, job_id, request.args.get("stage", ""))
     return jsonify({"applicants": [{k: r[k] for k in keep} for r in rows]})
+
+
+# ----------------------------------------------------------------- guided tour progress
+@bp.post("/tour/seen")
+@api_login_required
+def tour_seen():
+    """Remember which page tours this account finished (used for accounts people made themselves)."""
+    from . import accounts
+    pages = body().get("pages") or []
+    if not isinstance(pages, list):
+        raise ValidationError("pages must be a list.", "pages")
+    return jsonify({"seen": accounts.mark_tour_seen(get_db(), g.user, pages[:50])})
+
+
+@bp.post("/tour/reset")
+@api_login_required
+def tour_reset():
+    from . import accounts
+    accounts.reset_tour(get_db(), g.user)
+    return jsonify({"seen": []})

@@ -7,7 +7,8 @@
   <div><p class="eyebrow">{% if hr %}Every opening and candidate{% elif g.user.role == MANAGER %}Your openings, plus every open job to refer friends{% else %}Open jobs: refer a friend{% endif %}</p><h1>Hiring</h1></div>
   <div class="actions">
     <a class="btn ghost" href="{{ url_for('hiring.careers') }}" target="_blank" rel="noopener">{{ icon('briefcase') }} Career site</a>
-    {% if hr %}<a class="btn primary" href="{{ url_for('hiring.job_new') }}">Open a job</a>{% endif %}
+    {% if hr %}<a class="btn ghost" href="{{ url_for('hiring.talent') }}">{{ icon('target') }} Fit and CTC check</a>
+    <a class="btn primary" href="{{ url_for('hiring.job_new') }}">Open a job</a>{% endif %}
   </div>
 </header>
 {% if hr or counts.jobs %}

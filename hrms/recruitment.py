@@ -196,6 +196,13 @@ def read_resume(conn, filename: str, data: bytes) -> tuple[str, str, str]:
     return stored, original, text[:60000]
 
 
+def resume_text_only(conn, filename: str, data: bytes) -> str:
+    """Read an uploaded resume's text without keeping the file (for the fit and CTC check)."""
+    stored, _original, text = read_resume(conn, filename, data)
+    (resume_dir(conn) / stored).unlink(missing_ok=True)
+    return text
+
+
 # ----------------------------------------------------------------- applications
 def apply(conn, job_id, data: dict, resume: tuple[str, bytes] | None, source: str,
           referred_by: int | None = None, by_user=None) -> int:

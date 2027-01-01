@@ -14,6 +14,7 @@
   };
 
   /* ---------------------------------------------------------------- toasts */
+  window.nwToast = function (text, kind) { toast(text, kind); };
   function toast(text, kind) {
     var box = document.getElementById("toasts");
     if (!box) { box = document.createElement("div"); box.id = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
@@ -63,6 +64,16 @@
     setTimeout(function () { location.href = a.href; }, calm ? 0 : 170);
   });
   window.addEventListener("pageshow", function () { document.body.classList.remove("leaving"); bar.style.width = "0"; bar.style.opacity = "0"; });
+
+  /* ---------------------------------------------------------------- profile photo: upload as soon as one is picked */
+  $$("[data-photo-input]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) { toast("The photo must be under 2 MB.", "error"); inp.value = ""; return; }
+      inp.closest("form").submit();
+    });
+  });
 
   /* ---------------------------------------------------------------- count up numbers */
   function inr(n) {   /* 173625 -> 1,73,625 (Indian grouping) */

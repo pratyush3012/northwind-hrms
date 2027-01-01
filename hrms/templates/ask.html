@@ -8,7 +8,7 @@
   <section class="card" id="ask-card" data-reveal>
     <div class="chat">
       <div class="msg mine-no"><span class="av bot">{{ icon('bot') }}</span><div class="bubble"><p>Tell me what you need in your own words. For example "I'm down with fever, need Thursday and Friday off" or "my laptop charger stopped working". I'll fill the right form for you.</p></div></div>
-      {% if text %}<div class="msg mine-yes"><span class="av">{{ g.user.name[:1] }}</span><div class="bubble"><p>{{ text }}</p></div></div>{% endif %}
+      {% if text %}<div class="msg mine-yes">{{ avatar(g.user.id, g.user.name) }}<div class="bubble"><p>{{ text }}</p></div></div>{% endif %}
       {% if draft %}
       <div class="msg mine-no"><span class="av bot">{{ icon('bot') }}</span><div class="bubble">
         {% if draft.reply %}<p>{{ draft.reply }}</p>{% endif %}
