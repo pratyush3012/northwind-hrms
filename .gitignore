@@ -1,0 +1,10 @@
+# local data and secrets (never committed)
+instance/
+.env
+*.db
+*.sqlite3
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
