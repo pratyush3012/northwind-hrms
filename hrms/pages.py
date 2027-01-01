@@ -324,10 +324,17 @@ def attendance_today():
         (day_d.isoformat(), day_d.isoformat()))}
     from .leave_rules import holiday_dates, is_weekend
     hol = holiday_dates(db).get(day_d)
+    ov = {r["employee_id"]: r for r in db.execute(
+        "SELECT employee_id, action, name, reason FROM holiday_overrides WHERE date = ? AND removed_at IS NULL", (day_d.isoformat(),))}
+    hol_work = {k for k, v in ov.items() if v["action"] == "work"}
+    personal_off = {k: v["name"] for k, v in ov.items() if v["action"] == "off"}
+    if hol and hol_work:
+        people = [p for p in people if p["id"] in hol_work]
     times = {r["employee_id"]: r for r in db.execute(
         "SELECT employee_id, check_in, check_out FROM attendance WHERE date = ?", (day_d.isoformat(),))}
     return render_template("attendance.html", people=people, marks=marks, leave_today=leave_today,
                            day=day_d, today=t, holiday=hol, weekend=is_weekend(day_d), times=times,
+                           hol_work=hol_work, personal_off=personal_off,
                            late={p["id"] for p in people if p["id"] in times and times[p["id"]]["check_in"]
                                  and attendance.day_facts(p, times[p["id"]]["check_in"], None)["late"]},
                            statuses=attendance.STATUSES, card=attendance.today_card(db, g.user, t),
@@ -406,6 +413,19 @@ def leave_adjust(eid):
     except AppError as e:
         flash(e.message, "error")
     return redirect(url_for("pages.employee_detail", eid=eid) + "#leave-bucket")
+
+
+@bp.post("/leave-adjustments/<int:aid>/undo")
+@login_required
+def leave_adjust_undo(aid):
+    db = get_db()
+    row = db.execute("SELECT employee_id FROM leave_adjustments WHERE id = ?", (aid,)).fetchone()
+    try:
+        leave.remove_adjustment(db, g.user, aid, request.form.get("reason", ""), today())
+        flash("Change undone. The balance is back to what it was without it.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=row["employee_id"]) + "#leave-bucket" if row else url_for("pages.dashboard"))
 
 
 @bp.post("/leave/apply")
@@ -540,8 +560,62 @@ def holidays():
         year = int(request.args.get("year") or t.year)
     except ValueError:
         year = t.year
+    can_manage = hol._can_manage(g.user)
+    extra = {}
+    if can_manage:
+        extra = {"people": db.execute("SELECT id, name, department FROM employees WHERE is_active = 1 ORDER BY name").fetchall(),
+                 "leads": db.execute("SELECT DISTINCT m.id, m.name FROM employees m JOIN employees e ON e.manager_id = m.id "
+                                     "WHERE e.is_active = 1 ORDER BY m.name").fetchall(),
+                 "depts": [r[0] for r in db.execute("SELECT DISTINCT department FROM employees WHERE is_active = 1 "
+                                                    "AND COALESCE(department, '') != '' ORDER BY department")],
+                 "groups": hol.override_groups(db, year)}
+    mine = hol.overrides(db, year, g.user["id"])
     return render_template("holidays.html", rows=hol.for_year(db, year), year=year, years=ys, today=t,
-                           values=request.args)
+                           values=request.args, can_manage=can_manage, mine=mine, **extra)
+
+
+@bp.post("/holidays/changes")
+@login_required
+def holiday_override():
+    from . import holidays as hol
+    data = form_data()
+    data["employee_ids"] = request.form.getlist("employee_ids")
+    try:
+        res = hol.override(get_db(), g.user, data, today())
+        what = "is now a working day" if res["action"] == "work" else f"is now a day off ({res['name']})"
+        msg = f"{res['date'].strftime('%d %b %Y')} {what} for {len(res['done'])} {'person' if len(res['done']) == 1 else 'people'}."
+        if res["skipped"]:
+            msg += " Left out: " + "; ".join(f"{n} {why}" for n, why in res["skipped"][:5]) + "."
+        flash(msg, "ok" if res["done"] else "error")
+        return redirect(url_for("pages.holidays", year=res["date"].year) + "#changes")
+    except AppError as e:
+        flash(e.message, "error")
+        return redirect(url_for("pages.holidays") + "#changes")
+
+
+@bp.post("/holidays/changes/<int:oid>/remove")
+@login_required
+def holiday_override_remove(oid):
+    from . import holidays as hol
+    try:
+        hol.remove_override(get_db(), g.user, oid, today())
+        flash("Removed for that person. Their calendar is back to the company list for that day.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect((request.referrer or url_for("pages.holidays")).split("#")[0] + "#changes")
+
+
+@bp.post("/holidays/changes/remove-all")
+@login_required
+def holiday_override_remove_group():
+    from . import holidays as hol
+    try:
+        n = hol.remove_group(get_db(), g.user, request.form.get("date", ""), request.form.get("action", ""),
+                             request.form.get("reason", ""), today())
+        flash(f"Undone for {n} {'person' if n == 1 else 'people'}.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect((request.referrer or url_for("pages.holidays")).split("#")[0] + "#changes")
 
 
 @bp.post("/holidays/add")

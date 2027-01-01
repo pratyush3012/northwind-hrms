@@ -103,9 +103,9 @@ def check_working_day(conn, emp, day: date) -> None:
         raise ValidationError(f"{emp['name']} hadn't joined yet on that date.", "date")
     if is_weekend(day):
         raise ValidationError("That date is a weekend.", "date")
-    hol = holiday_dates(conn).get(day)
+    hol = holiday_dates(conn, emp["id"]).get(day)
     if hol:
-        raise ValidationError(f"That date is a company holiday ({hol}).", "date")
+        raise ValidationError(f"That date is a holiday for {emp['name']} ({hol}).", "date")
     lv = _approved_leave(conn, emp["id"], day.isoformat())
     if lv:
         raise ValidationError(f"{emp['name']} is on approved {lv['leave_type']} leave that day. Cancel the leave first.", "date")
@@ -382,7 +382,7 @@ def comp_off_earn(conn, user, data: dict, today: date) -> int:
         raise ValidationError("Ask for a comp off after you've worked that day.", "date")
     if day < today - timedelta(days=REGULARISE_DAYS_BACK):
         raise ValidationError(f"Ask within {REGULARISE_DAYS_BACK} days of the day you worked.", "date")
-    if not (is_weekend(day) or day in holiday_dates(conn)):
+    if not (is_weekend(day) or day in holiday_dates(conn, emp["id"])):
         raise ValidationError("Comp off is for working on a weekend or a company holiday.", "date")
     reason = (data.get("reason") or "").strip()
     if len(reason) < 5:
@@ -508,7 +508,7 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
         raise ValidationError("Pick a valid month.", "month")
     first = date(year, month, 1)
     last = date(year, month, calendar.monthrange(year, month)[1])
-    holidays = holiday_dates(conn)
+    holidays = holiday_dates(conn, emp["id"])
     marks = {r["date"]: r for r in conn.execute(
         "SELECT date, status, check_in, check_out, source FROM attendance WHERE employee_id = ? AND date BETWEEN ? AND ?",
         (emp["id"], first.isoformat(), last.isoformat()))}

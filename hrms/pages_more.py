@@ -47,7 +47,7 @@ def wfh_page():
     leave_rows = db.execute("""SELECT start_date, end_date, status, leave_type FROM leave_requests
                                WHERE employee_id = ? AND status IN ('pending', 'approved')""", (g.user["id"],)).fetchall()
     picker = {"today": t.isoformat(), "year": t.year, "join_date": g.user["join_date"],
-              "holidays": {d.isoformat(): n for d, n in holiday_dates(db).items()},
+              "holidays": {d.isoformat(): n for d, n in holiday_dates(db, g.user["id"]).items()},
               "wfh": [r["date"] for r in rows if r["status"] in ("pending", "approved")],
               "wfh_half": [r["date"] for r in rows if r["status"] in ("pending", "approved") and r["half"]],
               "taken": [dict(r) for r in leave_rows], "per_week": workplace.WFH_PER_WEEK,

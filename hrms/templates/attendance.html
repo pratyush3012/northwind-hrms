@@ -37,7 +37,10 @@
     {% if comp_left %}<a class="btn ghost" href="{{ url_for('time.comp_off') }}">{{ comp_left }} comp off to use</a>{% endif %}
   </div>
 </section>
-{% if holiday or weekend %}
+{% if holiday and hol_work and not weekend %}
+  <div class="card notice" data-reveal>{{ day|nice_date }} is a company holiday ({{ holiday }}). Only the {{ hol_work|length }} people HR called in are listed below.</div>
+{% endif %}
+{% if (holiday and not hol_work) or weekend %}
   <div class="card notice" data-reveal>{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
 {% elif day > today %}
   <div class="card notice">Attendance can't be marked for a future date.</div>
@@ -58,6 +61,8 @@
         <td>
           {% if p.id in leave_today %}
             <span class="status s-leave">On {{ leave_today[p.id] }} leave</span>
+          {% elif p.id in personal_off %}
+            <span class="status s-leave">Holiday: {{ personal_off[p.id] }}</span>
           {% elif p.join_date > day.isoformat() %}
             <span class="muted">Joins {{ p.join_date|short_date }}</span>
           {% else %}

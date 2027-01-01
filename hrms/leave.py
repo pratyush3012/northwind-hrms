@@ -47,7 +47,11 @@ def adjust(conn, user, employee_id, data: dict, today: date) -> None:
     try:
         days = float(data.get("days"))
     except (TypeError, ValueError):
-        raise ValidationError("Days must be a number, like 2 or -1 or 0.5.", "days")
+        raise ValidationError("Days must be a number, like 2 or 0.5.", "days")
+    if data.get("direction") == "take":
+        days = -abs(days)
+    elif data.get("direction") == "add":
+        days = abs(days)
     if days == 0 or abs(days) > 60 or (days * 2) != int(days * 2):
         raise ValidationError("Use whole or half days, between -60 and 60, not 0.", "days")
     reason = (data.get("reason") or "").strip()
@@ -63,9 +67,34 @@ def adjust(conn, user, employee_id, data: dict, today: date) -> None:
     conn.commit()
 
 
+def remove_adjustment(conn, user, adj_id, reason: str, today: date) -> None:
+    """Undo an earlier add or take away. The row stays in the history, marked as removed."""
+    a = conn.execute("SELECT * FROM leave_adjustments WHERE id = ?", (adj_id,)).fetchone()
+    if not a:
+        raise NotFound("No such change.")
+    emp = employees.get(conn, a["employee_id"])
+    if not (is_hr(user) or manages(user, emp, "adjust_leave")):
+        raise PermissionDenied("Only HR can undo a leave change.")
+    if a["removed_at"]:
+        raise ValidationError("This change was already undone.")
+    reason = (reason or "").strip()
+    if len(reason) < 3:
+        raise ValidationError("Say why you are undoing it.", "reason")
+    if a["days"] > 0:
+        left = get_balance(conn, emp, a["leave_type"], date(a["year"], 12, 31) if a["year"] < today.year else today).available or 0
+        if a["days"] > left:
+            raise ValidationError(f"{emp['name']} has already used some of these days: only {left} "
+                                  f"{LABELS[a['leave_type']].lower()} day(s) are free. Take away {left} instead, "
+                                  "or cancel a leave first.")
+    conn.execute("UPDATE leave_adjustments SET removed_at = ?, removed_by = ?, removed_reason = ? WHERE id = ?",
+                 (today.isoformat(), user["id"], reason[:300], adj_id))
+    conn.commit()
+
+
 def adjustment_log(conn, user, employee_id) -> list:
     employees.get_for(conn, user, employee_id)
-    return conn.execute("""SELECT a.*, e.name AS added_by_name FROM leave_adjustments a LEFT JOIN employees e ON e.id = a.added_by
+    return conn.execute("""SELECT a.*, e.name AS added_by_name, r.name AS removed_by_name FROM leave_adjustments a
+                           LEFT JOIN employees e ON e.id = a.added_by LEFT JOIN employees r ON r.id = a.removed_by
                            WHERE a.employee_id = ? ORDER BY a.id DESC""", (employee_id,)).fetchall()
 
 
@@ -283,7 +312,7 @@ def picker_data(conn, user, today: date) -> dict:
     left = {c["type"]: c["available"] for c in type_cards(conn, user, user["id"], today)}
     return {
         "today": today.isoformat(), "year": year, "join_date": emp["join_date"],
-        "holidays": {d.isoformat(): n for d, n in holiday_dates(conn).items()},
+        "holidays": {d.isoformat(): n for d, n in holiday_dates(conn, emp["id"]).items()},
         "taken": [dict(r) for r in rows],
         "wfh": [r["date"] for r in wfh],
         "casual_room": {m: _casual_room(join, year, booked, m) for m in range(1, 13)},

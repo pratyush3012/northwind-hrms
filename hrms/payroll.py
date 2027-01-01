@@ -59,7 +59,7 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
         raise ValidationError("No salary is set for this employee. HR can add one.")
     first, last = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
     join = date.fromisoformat(emp["join_date"])
-    hol = holiday_dates(conn)
+    hol = holiday_dates(conn, emp["id"])
     work = working_days(first, last, hol)
     paid_from = max(first, join)
     worked_span = [d for d in work if d >= paid_from]

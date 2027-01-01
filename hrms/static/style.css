@@ -1139,3 +1139,40 @@ a.stat { text-decoration: none; color: inherit; }
 .owner.o-hr { color: #c2410c; } .owner.o-it { color: #0f766e; } .owner.o-manager { color: #a16207; } .owner.o-employee { color: #be185d; }
 .journey { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; margin: 6px 0; }
 .links-row { display: flex; gap: 16px; margin: 12px 0 0; }
+
+/* ===================================================================== leave bucket undo */
+.adj-dir { grid-column: 1 / -1; width: max-content; }
+.adj-row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.adj-row.undone b { text-decoration: line-through; color: #8a8077; }
+.undone-note { color: #c2410c; }
+.undo-form { flex-wrap: nowrap; }
+@media (max-width: 600px) { .undo-form { width: 100%; } .undo-form .note-in { flex: 1; min-width: 0; } }
+
+/* ===================================================================== holiday changes */
+.hol-change .field { display: grid; gap: 8px; }
+.hol-change .lbl { font-size: 13px; font-weight: 600; color: var(--ink-2, #5b534c); }
+.seg.wrap { flex-wrap: wrap; height: auto; }
+.hol-other { margin-top: 8px; }
+.people-filter { margin-bottom: 8px; }
+.people-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 260px; overflow: auto;
+  padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf9; }
+.people-pick label { display: flex; gap: 8px; align-items: center; padding: 7px 9px; border-radius: 10px; cursor: pointer; }
+.people-pick label:hover { background: #fbf1e6; }
+.people-pick label[hidden] { display: none; }
+.people-pick input:checked + span { color: #c2410c; font-weight: 600; }
+.people-pick small { display: block; font-size: 11px; color: #8a8077; font-weight: 400; }
+.hol-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hol-groups li { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fffdf9; }
+.hg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hg-head form { margin-left: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 4px 3px 10px; border-radius: 99px; background: #f4ebe1; font-size: 13px; }
+.chip button { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 6px; color: #8a8077; }
+.chip button:hover { color: #c2410c; }
+.hol-change [hidden] { display: none !important; }
+.form .people-pick label { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0; font-weight: 500; text-align: left; }
+.form .people-pick label[hidden] { display: none; }
+.form .people-pick input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: #e8456b; }
+.people-pick span { text-align: left; }
+td.row-actions form { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; }
+@media (max-width: 600px) { .people-pick { grid-template-columns: 1fr; } }

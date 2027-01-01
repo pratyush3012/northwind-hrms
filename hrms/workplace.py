@@ -43,9 +43,9 @@ def wfh_apply(conn, user, data: dict, today: date) -> int:
         raise ValidationError("That date is too far ahead.", "date")
     if is_weekend(day):
         raise ValidationError("That's a weekend, so there's nothing to request.", "date")
-    hol = holiday_dates(conn).get(day)
+    hol = holiday_dates(conn, emp["id"]).get(day)
     if hol:
-        raise ValidationError(f"That's a company holiday ({hol}).", "date")
+        raise ValidationError(f"That's a holiday for you ({hol}).", "date")
     if day < join + timedelta(days=WFH_PROBATION_DAYS):
         raise ValidationError("New joiners work from the office for their first month (policy section 5).", "date")
     iso = day.isoformat()

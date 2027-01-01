@@ -54,23 +54,46 @@ ACTIVE_STATUSES = ("pending", "approved")  # these hold days; rejected/cancelled
 
 # ---------------------------------------------------------------- working days
 
-def holiday_dates(conn: sqlite3.Connection) -> dict[date, str]:
+def _overrides(conn, employee_id):
+    if employee_id is None:
+        return []
+    try:
+        return conn.execute("SELECT date, action, name FROM holiday_overrides WHERE employee_id = ? AND removed_at IS NULL",
+                            (employee_id,)).fetchall()
+    except sqlite3.OperationalError:     # a database from before holiday changes existed
+        return []
+
+
+def holiday_dates(conn: sqlite3.Connection, employee_id: int | None = None) -> dict[date, str]:
     """Company holidays everyone gets. Optional holidays are not in here: they're working days
-    unless the person books one as optional leave."""
+    unless the person books one as optional leave. With employee_id, HR's changes for that person
+    count too: a holiday they were called in for drops out, a day off given to them comes in."""
     rows = conn.execute("SELECT date, name FROM holidays WHERE COALESCE(optional, 0) = 0").fetchall()
-    return {date.fromisoformat(r["date"]): r["name"] for r in rows}
+    out = {date.fromisoformat(r["date"]): r["name"] for r in rows}
+    for o in _overrides(conn, employee_id):
+        d = date.fromisoformat(o["date"])
+        if o["action"] == "work":
+            out.pop(d, None)
+        else:
+            out[d] = o["name"] or "Day off"
+    return out
 
 
-def optional_dates(conn: sqlite3.Connection) -> dict[date, str]:
+def optional_dates(conn: sqlite3.Connection, employee_id: int | None = None) -> dict[date, str]:
     rows = conn.execute("SELECT date, name FROM holidays WHERE optional = 1").fetchall()
-    return {date.fromisoformat(r["date"]): r["name"] for r in rows}
+    out = {date.fromisoformat(r["date"]): r["name"] for r in rows}
+    for o in _overrides(conn, employee_id):
+        d = date.fromisoformat(o["date"])
+        if o["action"] == "work" or (o["action"] == "off" and d in out):
+            out.pop(d, None)
+    return out
 
 
 def adjustments(conn, employee_id: int, leave_type: str, year: int) -> dict[int, float]:
     """HR adjustments for a year, by the month they were made in (month -> days, can be negative)."""
     out: dict[int, float] = {}
     for r in conn.execute("""SELECT month, SUM(days) AS d FROM leave_adjustments WHERE employee_id = ?
-                             AND leave_type = ? AND year = ? GROUP BY month""", (employee_id, leave_type, year)):
+                             AND leave_type = ? AND year = ? AND removed_at IS NULL GROUP BY month""", (employee_id, leave_type, year)):
         out[int(r["month"])] = float(r["d"] or 0)
     return out
 
@@ -251,7 +274,7 @@ def check_new_request(conn, employee: sqlite3.Row, leave_type: str, start: date,
         raise LeaveRuleError(
             f"Leave can't start before the joining date ({join.isoformat()}).", "start_date")
 
-    holidays = holiday_dates(conn)
+    holidays = holiday_dates(conn, employee["id"])
     days = working_days(start, end, holidays)
     if not days:
         raise LeaveRuleError(
@@ -318,7 +341,7 @@ def _check_extra(conn, employee, leave_type: str, start: date, end: date, exclud
         when = "3 years" if need >= 1095 else ("3 months" if need == 90 else f"{need} days")
         raise LeaveRuleError(f"{label} leave can be taken after {when} of service.", "leave_type")
     if cfg.get("only_optional"):
-        opt = optional_dates(conn)
+        opt = optional_dates(conn, employee["id"])
         span = [start + timedelta(days=i) for i in range((end - start).days + 1)]
         not_opt = [d for d in span if d not in opt]
         if not_opt:
@@ -328,7 +351,7 @@ def _check_extra(conn, employee, leave_type: str, start: date, end: date, exclud
     elif cfg["days"] == "calendar":
         n = (end - start).days + 1
     else:
-        n = len(working_days(start, end, holiday_dates(conn)))
+        n = len(working_days(start, end, holiday_dates(conn, employee["id"])))
         if not n:
             raise LeaveRuleError("These dates are all weekends or company holidays, so no leave is needed.", "start_date")
     clash = _overlap(conn, employee, start, end, exclude_id)

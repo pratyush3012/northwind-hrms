@@ -2,10 +2,16 @@
 {% from "_icons.html" import icon %}
 {% block title %}Holidays{% endblock %}
 {% block content %}
-{% set hr = g.user.role == HR %}
+{% set hr = g.user.role == HR or can_manage %}
 <header class="head" data-reveal><div><p class="eyebrow">Policy section 4 · {{ rows|length }} company holidays in {{ year }}</p><h1>Holidays</h1></div>
   <nav class="tabs">{% for y in years %}<a href="?year={{ y }}" class="{{ 'on' if y == year }}">{{ y }}</a>{% endfor %}</nav>
 </header>
+{% if mine %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Changes just for you</h2></div>
+  <ul class="plain-list">{% for o in mine %}<li><b>{{ o.date|nice_date }}</b>: {{ 'you work this day, it is not a holiday for you' if o.action == 'work' else 'a day off for you (' ~ o.name ~ ')' }}. <span class="muted">{{ o.reason }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if not rows %}
 <div class="card notice" data-reveal>{{ icon('sun') }} The {{ year }} holiday list isn't published yet, so leave in {{ year }} counts every weekday.{% if hr %} Add the holidays below.{% else %} HR adds it at the start of the year.{% endif %}</div>
 {% endif %}
@@ -14,7 +20,7 @@
 <table class="table">
   <thead><tr><th>Date</th><th>Day</th><th>Holiday</th>{% if hr %}<th></th>{% endif %}</tr></thead>
   <tbody>{% for h in rows %}<tr class="{{ 'dim' if h.date < today.isoformat() }}"><td>{{ h.date|short_date }} {{ h.date[:4] }}</td><td>{{ (h.date|nice_date)[:3] }}</td><td>{{ h.name }}{% if h.optional %} <span class="tag t-optional">Optional</span>{% endif %}</td>
-    {% if hr %}<td class="right"><form method="post" action="{{ url_for('pages.holiday_delete', day=h.date) }}" data-confirm="Leave already booked keeps its day count. New requests will count {{ h.date|short_date }} as a working day." data-confirm-title="Remove {{ h.name }}?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Remove</button></form></td>{% endif %}</tr>
+    {% if hr %}<td class="right row-actions"><a class="btn small ghost" href="?year={{ year }}&change={{ h.date }}#changes">For some people</a><form method="post" action="{{ url_for('pages.holiday_delete', day=h.date) }}" data-confirm="Leave already booked keeps its day count. New requests will count {{ h.date|short_date }} as a working day." data-confirm-title="Remove {{ h.name }}?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Remove</button></form></td>{% endif %}</tr>
   {% else %}<tr><td colspan="4" class="muted">No holidays for {{ year }}.</td></tr>{% endfor %}</tbody>
 </table>
 </section>
@@ -32,4 +38,63 @@
 </section>
 {% endif %}
 </div>
+{% if hr %}
+<section class="card" id="changes" data-reveal>
+  <div class="card-head"><h2>Change a holiday for some people</h2><small class="muted">Call people in on a holiday, take an optional holiday away, or give a day off</small></div>
+  <form method="post" action="{{ url_for('pages.holiday_override') }}" class="form hol-change" novalidate data-hol-change>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row2">
+      <label>Date
+        <select name="date" data-hol-date>
+          {% for h in rows %}<option value="{{ h.date }}" {{ 'selected' if request.args.get('change') == h.date }}>{{ h.date|short_date }} · {{ h.name }}{{ ' (optional)' if h.optional }}</option>{% endfor %}
+          <option value="" {{ 'selected' if not rows }}>Another date...</option>
+        </select>
+        <input type="date" name="date" class="hol-other" data-hol-other disabled>
+      </label>
+      <div class="field"><span class="lbl">What happens that day</span>
+        <div class="seg">
+          <label><input type="radio" name="action" value="work" checked><span>Working day for them</span></label>
+          <label><input type="radio" name="action" value="off"><span>Day off for them</span></label>
+        </div></div>
+    </div>
+    <label class="hol-name" data-hol-name hidden>Name of the day off<input name="name" maxlength="80" placeholder="For example: Pongal (Chennai office)"></label>
+    <div class="field"><span class="lbl">Who</span>
+      <div class="seg wrap" data-hol-target>
+        <label><input type="radio" name="target" value="people" checked><span>Pick people</span></label>
+        <label><input type="radio" name="target" value="team"><span>A whole team</span></label>
+        <label><input type="radio" name="target" value="department"><span>A department</span></label>
+        <label><input type="radio" name="target" value="everyone"><span>Everyone</span></label>
+      </div></div>
+    <div data-hol-for="people">
+      <input type="search" class="people-filter" placeholder="Search by name or department" data-people-filter>
+      <div class="people-pick">{% for p in people %}<label data-name="{{ (p.name ~ ' ' ~ (p.department or ''))|lower }}"><input type="checkbox" name="employee_ids" value="{{ p.id }}"><span>{{ p.name }}<small>{{ p.department or '' }}</small></span></label>{% endfor %}</div>
+      <small class="muted" data-picked>0 picked</small>
+    </div>
+    <div data-hol-for="team" hidden>
+      <label>Whose team<select name="manager_id">{% for m in leads %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+      <label class="check"><input type="checkbox" name="include_lead" value="1" checked> Include the manager too</label>
+    </div>
+    <div data-hol-for="department" hidden>
+      <label>Department<select name="department">{% for d in depts %}<option>{{ d }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Reason<input name="reason" maxlength="300" required placeholder="For example: release weekend, the team covers support"></label>
+    <button class="btn primary">Save change</button>
+    <p class="small muted">People on leave that day are left out and named after you save. Attendance, leave, work from home and payslips follow the new calendar for these people.</p>
+  </form>
+
+  {% if groups %}
+  <h3 class="sub">Changes in {{ year }}</h3>
+  <ul class="hol-groups">
+    {% for gr in groups %}
+    <li>
+      <div class="hg-head"><b>{{ gr.date|nice_date }}</b> <span class="tag {{ 'late' if gr.action == 'work' else 't-optional' }}">{{ 'Working day' if gr.action == 'work' else 'Day off' }}</span> <span class="muted">{{ gr.name }}</span>
+        <form method="post" action="{{ url_for('pages.holiday_override_remove_group') }}" class="inline-form" data-confirm="Their calendars go back to the company list for this day." data-confirm-title="Undo for all {{ gr.people|length }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ gr.date }}"><input type="hidden" name="action" value="{{ gr.action }}"><input type="hidden" name="reason" value="{{ gr.reason }}"><button class="btn small ghost">Undo for all</button></form></div>
+      <small class="muted block">{{ gr.reason }} · by {{ gr.by }}</small>
+      <div class="chips">{% for p in gr.people %}<form method="post" action="{{ url_for('pages.holiday_override_remove', oid=p.id) }}" class="chip"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span>{{ p.name }}</span><button title="Remove for {{ p.name }}" aria-label="Remove for {{ p.name }}">×</button></form>{% endfor %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

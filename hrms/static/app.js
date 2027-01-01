@@ -438,3 +438,27 @@
     draw();
   });
 })();
+
+/* ---------------------------------------------------------------- holiday changes for some people */
+(function () {
+  const f = document.querySelector("[data-hol-change]");
+  if (!f) return;
+  const sel = f.querySelector("[data-hol-date]"), other = f.querySelector("[data-hol-other]");
+  const nameBox = f.querySelector("[data-hol-name]"), picked = f.querySelector("[data-picked]");
+  function sync() {
+    const useOther = !sel.value;
+    other.disabled = !useOther; other.hidden = !useOther; sel.name = useOther ? "" : "date";
+    const off = f.querySelector("input[name=action]:checked").value === "off";
+    nameBox.hidden = !off;
+    const who = f.querySelector("input[name=target]:checked").value;
+    f.querySelectorAll("[data-hol-for]").forEach(b => { b.hidden = b.dataset.holFor !== who; });
+    picked.textContent = f.querySelectorAll("input[name=employee_ids]:checked").length + " picked";
+  }
+  f.addEventListener("change", sync);
+  const filter = f.querySelector("[data-people-filter]");
+  filter && filter.addEventListener("input", () => {
+    const q = filter.value.trim().toLowerCase();
+    f.querySelectorAll(".people-pick label").forEach(l => { l.hidden = q && !l.dataset.name.includes(q); });
+  });
+  sync();
+})();

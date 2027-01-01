@@ -105,16 +105,23 @@
   <h3 class="sub">Add or take away days</h3>
   <form method="post" action="{{ url_for('pages.leave_adjust', eid=emp.id) }}" class="form adjust-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="seg adj-dir" role="radiogroup" aria-label="Add or take away">
+      <label><input type="radio" name="direction" value="add" checked><span>+ Add</span></label>
+      <label><input type="radio" name="direction" value="take"><span>− Take away</span></label>
+    </div>
     <label>Leave type<select name="leave_type">{% for k, lbl in adj_types %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></label>
-    <label>Days<input type="number" name="days" step="0.5" min="-60" max="60" placeholder="2 or -1" required></label>
+    <label>Days<input type="number" name="days" step="0.5" min="0.5" max="60" placeholder="2" required></label>
     <label class="grow">Reason<input name="reason" maxlength="300" placeholder="For example: comp off for the launch weekend" required></label>
     <button class="btn primary">Save</button>
   </form>
-  <p class="muted small">Adds to (or takes from) {{ emp.name }}'s {{ today.year }} balance straight away. Use a minus sign to take days away.</p>
+  <p class="muted small">Changes {{ emp.name }}'s {{ today.year }} balance straight away. To remove something you gave earlier, press Undo on it below.</p>
   {% if adj_log %}
   <ul class="timeline">
-    {% for a in adj_log %}<li><b>{{ '+' if a.days > 0 }}{{ a.days|days }} {{ LEAVE_LABELS.get(a.leave_type, a.leave_type) }}</b> for {{ a.year }}
-      <small class="muted block">{{ a.added_by_name }} · {{ a.created_at[:10] }} · {{ a.reason }}</small></li>{% endfor %}
+    {% for a in adj_log %}<li class="adj-row {{ 'undone' if a.removed_at }}"><div><b>{{ '+' if a.days > 0 }}{{ a.days|days }} {{ LEAVE_LABELS.get(a.leave_type, a.leave_type) }}</b> for {{ a.year }}
+      <small class="muted block">{{ a.added_by_name }} · {{ a.created_at[:10] }} · {{ a.reason }}</small>
+      {% if a.removed_at %}<small class="block undone-note">Undone by {{ a.removed_by_name }} on {{ a.removed_at }} · {{ a.removed_reason }}</small>{% endif %}</div>
+      {% if not a.removed_at %}<form method="post" action="{{ url_for('pages.leave_adjust_undo', aid=a.id) }}" class="inline-form undo-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="reason" class="note-in" placeholder="Why undo?" maxlength="300" required><button class="btn small ghost">Undo</button></form>{% endif %}</li>{% endfor %}
   </ul>
   {% endif %}
   {% endif %}

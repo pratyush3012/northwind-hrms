@@ -298,6 +298,19 @@ Indian companies have them, and HR asked for them:
   Each letter gets a reference number and keeps a copy of the facts it was made from, and opens as a
   printable page (print or save as PDF).
 
+## Changing leave and holidays for some people
+
+- **Leave bucket.** On a profile HR picks **+ Add** or **− Take away**, the leave type, the days and a reason.
+  Every change is listed with who made it; **Undo** (with a reason) removes an earlier change from the
+  balance but keeps it in the history, struck through. Undoing days that were already used is refused.
+- **Holidays for some people.** On the Holidays page HR picks a date and either makes it a **working day**
+  for chosen people (call a team in on Diwali, or take an optional holiday away) or a **day off** for them
+  (a local festival for one office). "Who" can be picked people, a whole team under a manager, a
+  department or everyone, with a reason. People on leave that day are left out and named. Each change
+  can be undone for one person or for everyone in it. Leave counting, attendance, work from home, comp
+  off and payslips all use the person's own calendar, and the attendance sheet on a holiday lists only
+  the people called in.
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

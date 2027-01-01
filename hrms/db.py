@@ -353,6 +353,20 @@ CREATE TABLE IF NOT EXISTS letters (
     facts       TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS holiday_overrides (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    date        TEXT NOT NULL,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    action      TEXT NOT NULL CHECK (action IN ('work', 'off')),
+    name        TEXT,
+    reason      TEXT NOT NULL,
+    created_by  INTEGER REFERENCES employees(id),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    removed_at  TEXT,
+    removed_by  INTEGER REFERENCES employees(id)
+);
+CREATE INDEX IF NOT EXISTS idx_holov ON holiday_overrides(employee_id, date);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);
@@ -437,6 +451,10 @@ def init_database(app) -> None:
 
 def _migrate(conn) -> None:
     """Add columns that later versions need to a database made by an earlier version."""
+    adj_cols = {r[1] for r in conn.execute("PRAGMA table_info(leave_adjustments)")}
+    for col in ("removed_at TEXT", "removed_by INTEGER", "removed_reason TEXT"):
+        if col.split()[0] not in adj_cols:
+            conn.execute(f"ALTER TABLE leave_adjustments ADD COLUMN {col}")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(employees)")}
     if "birth_date" not in cols:
         conn.execute("ALTER TABLE employees ADD COLUMN birth_date TEXT")
