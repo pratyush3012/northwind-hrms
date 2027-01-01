@@ -1,0 +1,20 @@
+# Render blueprint: New > Blueprint on Render, pick this repo, and it sets everything below up.
+services:
+  - type: web
+    name: northwind-hrms
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "hrms:create_app()" --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    healthCheckPath: /login
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEMO_PASSWORD
+        value: northwind123
+      - key: HRMS_TIMEZONE
+        value: Asia/Kolkata
+      - key: ANTHROPIC_API_KEY
+        sync: false

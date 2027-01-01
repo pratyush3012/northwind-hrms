@@ -45,6 +45,18 @@ and loads the seed files again.
 
 Run the tests with `python -m pytest`.
 
+## Put it online (Render)
+
+The repo has a `render.yaml`, so Render sets the service up by itself:
+
+1. On Render, choose **New > Blueprint** and connect this GitHub repo.
+2. Press **Apply**. It builds with `pip install -r requirements.txt` and starts with gunicorn.
+3. To turn AI on, add `ANTHROPIC_API_KEY` under the service's **Environment** tab.
+
+On the free plan the disk isn't kept: the database is seeded again after each restart or
+deploy, so demo data resets and uploaded photos and resumes go. The free service also sleeps
+when idle, so the first visit after a while takes about a minute.
+
 ## Demo logins
 
 Every seeded account uses the password `northwind123` (set `DEMO_PASSWORD` in `.env` to change it).
