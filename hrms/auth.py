@@ -83,15 +83,15 @@ def login():
             nxt = request.args.get("next", "")
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("pages.dashboard"))
     db = get_db()
-    demo = []
-    for role in ("hr_admin", "manager", "employee"):
-        r = db.execute("""SELECT name, email, role FROM employees WHERE role = ? AND is_active = 1
-                          ORDER BY CASE WHEN manager_id IS NULL THEN 1 ELSE 0 END, id LIMIT 1""", (role,)).fetchone()
-        if role == "manager":
-            r = db.execute("""SELECT e.name, e.email, e.role FROM employees e WHERE e.role = 'manager' AND e.is_active = 1
-                              ORDER BY (SELECT COUNT(*) FROM employees x WHERE x.manager_id = e.id) DESC, e.id LIMIT 1""").fetchone()
-        if r:
-            demo.append(r)
+    # one account per role: the HR admin, the manager with the biggest team, and someone on that team
+    hr = db.execute("SELECT id, name, email, role FROM employees WHERE role = 'hr_admin' AND is_active = 1 ORDER BY id LIMIT 1").fetchone()
+    mgr = db.execute("""SELECT e.id, e.name, e.email, e.role FROM employees e WHERE e.role = 'manager' AND e.is_active = 1
+                        ORDER BY (SELECT COUNT(*) FROM employees x WHERE x.manager_id = e.id AND x.is_active = 1) DESC, e.id
+                        LIMIT 1""").fetchone()
+    emp = db.execute("""SELECT id, name, email, role FROM employees WHERE role = 'employee' AND is_active = 1
+                        ORDER BY CASE WHEN manager_id = ? THEN 0 ELSE 1 END, id LIMIT 1""",
+                     (mgr["id"] if mgr else -1,)).fetchone()
+    demo = [r for r in (hr, mgr, emp) if r]
     from flask import current_app
     return render_template("login.html", error=error, demo=demo,
                            demo_password=current_app.config["DEMO_PASSWORD"],

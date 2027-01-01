@@ -1,0 +1,197 @@
+# Northwind Labs HRMS portal
+
+An HR portal for Northwind Labs, a fictional 40-person company: employees, attendance,
+leave with the company's leave rules, a dashboard, and two AI features (a policy assistant
+and resume screening).
+
+Built with Python, Flask and SQLite. No build step, no database server, no JavaScript framework.
+
+## Run it (3 commands)
+
+Needs Python 3.10 or newer.
+
+```bash
+git clone <this repo's URL> northwind-hrms && cd northwind-hrms
+python -m pip install -r requirements.txt
+python run.py
+```
+
+Then open http://127.0.0.1:5000.
+
+On macOS and Linux, use `python3` if `python` isn't found. On Windows, `py` works too
+(`py -m pip install -r requirements.txt`, then `py run.py`).
+
+The first start creates `instance/hrms.db` and loads the seed files from `data/seed/`.
+Data stays in that file across refreshes and restarts. `python run.py --reset` deletes it
+and loads the seed files again.
+
+Run the tests with `python -m pytest`.
+
+## Demo logins
+
+Every seeded account uses the password `northwind123` (set `DEMO_PASSWORD` in `.env` to change it).
+The login page lists one account for each role; click one to fill it in.
+
+| Role | Email |
+|---|---|
+| HR admin | `ananya.rao@northwind.test` |
+| Manager | `vikram.mehta@northwind.test` (manages the engineering team) |
+| Employee | `priya.sharma@northwind.test` (reports to Vikram) |
+
+These come from the seed employee file. If the seed file changes, the login page always shows the
+right ones.
+
+## Turning on the AI features
+
+The app runs without any API key. The policy assistant and resume screening pages then say
+clearly that AI is off, and everything else works.
+
+To turn AI on, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, then restart.
+`.env` is git-ignored, so the key never goes into the repo. If you use the Anthropic CLI
+instead of a key, run `ant auth login` and set `AI_USE_ANT_PROFILE=1` in `.env`
+(CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+
+The model is set by `ANTHROPIC_MODEL` (default `claude-opus-5-6`).
+
+## What uses an LLM and what is plain rules
+
+| Part | How |
+|---|---|
+| Login, roles, permissions | Plain code, checked on the server for every request |
+| Employees, attendance, dashboard | Plain code |
+| Leave balances and every leave rule | Plain code, in `hrms/leave_rules.py` |
+| Reading the policy PDF and splitting it into sections | Plain code (`pypdf` and a heading pattern) |
+| Answering a policy question | **LLM**, given only the policy's sections |
+| Checking the policy answer's quote is really in the section | Plain code. If it isn't, the reply is "I don't know." |
+| Pulling the requirement list out of the job description | Plain code (bullets under headings like "Requirements"). Only if there are none does the LLM list them, and the page says so |
+| Judging each resume against each requirement | **LLM** |
+| Checking each supporting quote is really in the resume | Plain code. A quote that isn't found turns the verdict into "Not supported" |
+
+AI answers are cached in the database, so asking the same thing again doesn't call the LLM twice.
+
+## How access works
+
+- **HR admin**: everything. Adds, edits, deactivates and reactivates employees, assigns managers,
+  marks anyone's attendance, approves anyone's leave (except their own), runs resume screening.
+- **Manager**: their own data, plus their **direct reports**: view their records, mark their
+  attendance, approve or reject their leave.
+- **Employee**: only their own record, attendance and leave. They can change their own phone
+  number and password.
+
+Every page and API route loads the record and checks the rule on the server
+(`hrms/permissions.py`). Asking for someone else's record by changing the URL or calling the
+API directly returns 403, for example `GET /api/employees/5` as an employee who isn't number 5.
+
+A deactivated employee can't log in, and a session they already had stops working on their
+next request. Their records stay.
+
+## Leave rule decisions
+
+The brief says to decide where a rule is unclear and write it down. These are the decisions.
+
+**Leave year.** The calendar year, 1 January to 31 December. A request can't cross from one
+year into the next; split it into two.
+
+**Casual leave, "credited 1 per month".** One day lands on the 1st of each month. A leave can
+use the credit that will have landed by the month it starts, so in January you can book a
+3-day casual leave for March (3 credits by March). The app checks every month from the leave's
+start to December so that no month is overspent. Example: with 2 days booked in March, June can
+take at most 4 more (6 credited by June minus 2). The "free now" number on the balance card is how
+much you could book starting this month.
+
+**No carry forward.** Balances are worked out per calendar year from that year's requests, so
+anything unused is gone on 1 January.
+
+**Sick leave, "credited on 1 January".** All 8 days are available from 1 January (or from the
+joining date for a new joiner).
+
+**Mid-year joiners.** Casual leave is credited from the joining month, and the joining month counts
+in full (join on 10 July, get July's credit, 6 for the year). Sick leave is
+8 x (months left including the joining month) / 12, rounded to the nearest whole day, halves
+rounded up (10 July: 8 x 6/12 = 4; 15 February: 8 x 11/12 = 7.3, so 7). Leave can't start before
+the joining date. Anyone who joined in an earlier year gets the full amount.
+
+**Counting days.** Only weekdays that aren't on the holiday list count. A request made only of
+weekends and holidays is refused with a message, since no leave is needed. Leave is in whole
+days; half days exist only in attendance. The number of days is fixed when the request is made.
+
+**Overlap.** A request can't overlap any pending or approved request of the same person, of
+either leave type. Rejected and cancelled requests don't block anything.
+
+**Pending reserves balance.** Pending and approved requests both count against the balance. When
+a request is rejected or cancelled its days come back, because only pending and approved
+requests are counted.
+
+**Who can cancel.** The employee can cancel their own pending request, or their approved one
+before it starts. After it has started, HR has to cancel it. Managers reject, they don't cancel.
+
+**Who approves.** The person's manager, or any HR admin. Nobody approves their own request, so
+an HR admin's leave goes to their manager or another HR admin.
+
+**Past dates.** Allowed within the current year (sick leave is often entered after the fact).
+
+**Deactivation.** Pending requests are cancelled, so they don't sit in a manager's queue. Approved
+and past requests stay as history. Someone who still has active direct reports can't be
+deactivated until they're moved, and the last HR admin can't be deactivated or demoted.
+
+## Other decisions
+
+- **Attendance.** HR can mark anyone, managers their direct reports, for any past or current
+  working day. Employees can mark only themselves and only for today. Weekends, holidays, future
+  dates, dates before joining and days on approved leave can't be marked, and say why.
+- **Managers.** A manager is someone with the manager (or HR admin) role. Assigning someone as a
+  manager needs them to have that role, and reporting loops are refused. Managers see only direct
+  reports, not their reports' reports.
+- **Dashboard.** HR sees company numbers. A manager sees their team's. Everyone sees their own
+  balances. "Today" uses the Asia/Kolkata time zone (`HRMS_TIMEZONE`).
+- **Seed data.** If the employee file has no role column, people who have reports become managers
+  and the head of HR becomes the HR admin. Joining dates in several common formats are accepted.
+  What the loader did is stored in the database (`meta` table, key `seeded`).
+- **Passwords.** Seeded accounts share the demo password, hashed with Werkzeug. This is for a demo;
+  a real rollout would send each person a set-your-password link.
+- **The JSON API** (`/api/...`) uses the same functions and checks as the pages. Bodies must be
+  JSON, which also stops cross-site form posts; the HTML forms use a CSRF token.
+
+## Project layout
+
+```
+run.py                 start the server
+hrms/leave_rules.py    every leave rule, in one place
+hrms/permissions.py    who may do what
+hrms/employees.py      employee records
+hrms/attendance.py     attendance and the monthly view
+hrms/leave.py          apply, approve, reject, cancel
+hrms/dashboard.py      dashboard numbers
+hrms/seed.py           loads data/seed/
+hrms/ai/llm.py         the only code that calls the LLM
+hrms/ai/policy.py      policy assistant
+hrms/ai/screening.py   resume screening
+hrms/api.py            JSON API
+hrms/pages.py          HTML pages
+tests/                 pytest tests (leave rules, access, AI checks)
+data/seed/             the supplied seed files
+```
+
+## API quick reference
+
+```
+POST /api/login                       {"email": "...", "password": "..."}
+GET  /api/me
+GET  /api/dashboard
+GET  /api/employees?q=&status=active|inactive|all
+GET  /api/employees/<id>
+POST /api/employees                   (HR)
+PATCH /api/employees/<id>
+POST /api/employees/<id>/deactivate   (HR)
+GET  /api/employees/<id>/attendance?month=2027-03
+POST /api/attendance                  {"employee_id": 3, "date": "2027-03-10", "status": "present|absent|half_day"}
+GET  /api/employees/<id>/leave-balance
+GET  /api/leave?scope=mine|team|employee&status=
+POST /api/leave                       {"leave_type": "casual|sick", "start_date": "...", "end_date": "...", "reason": "..."}
+POST /api/leave/<id>/approve | reject | cancel
+POST /api/assistant/ask               {"question": "..."}
+POST /api/screening/run               (HR)
+```
+
+Errors come back as `{"error": "...", "field": "..."}` with status 400, 401, 403, 404 or 503
+(AI switched off).
