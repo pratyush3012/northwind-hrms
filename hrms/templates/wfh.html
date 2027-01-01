@@ -20,6 +20,12 @@
       <div class="warn-box" data-pk-warn role="alert"></div>
       <div class="ok-box" data-pk-ok></div>
       <label>Day<input type="date" name="date" value="{{ values.get('date', '') }}" required data-pk-start></label>
+      <div class="seg half-seg" role="radiogroup" aria-label="Whole day or half day">
+        {% for v, lbl in (('', 'Whole day'), ('first', 'First half'), ('second', 'Second half')) %}
+        <label><input type="radio" name="half" value="{{ v }}" {{ 'checked' if (values.get('half') or '') == v }}><span>{{ lbl }}</span></label>
+        {% endfor %}
+      </div>
+      <p class="muted small">A half day counts as half of your {{ per_week }} a week. Come in for the other half.</p>
       <label>Reason<textarea name="reason" rows="2" maxlength="300" placeholder="Optional">{{ values.get('reason', '') }}</textarea></label>
       <button class="btn primary wide" type="submit">Send for approval</button>
     </div>
@@ -32,7 +38,7 @@
     <thead><tr><th>Day</th><th>Status</th><th>Reason</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
-      <tr><td>{{ r.date|nice_date }}</td>
+      <tr><td>{{ r.date|nice_date }}{% if r.half %}<small class="muted block">{{ r.half|capitalize }} half</small>{% endif %}</td>
         <td><span class="status s-{{ r.status }}">{{ r.status|capitalize }}</span>{% if r.decided_by_name and r.status in ('approved', 'rejected') %}<small class="muted block">by {{ r.decided_by_name }}</small>{% endif %}</td>
         <td class="muted small">{{ r.reason or '' }}</td>
         <td class="right">{% if r.status == 'pending' or (r.status == 'approved' and r.date > today.isoformat()) %}

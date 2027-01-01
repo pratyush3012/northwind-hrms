@@ -296,6 +296,7 @@
     var start = parse(inStart.value), end = inEnd ? parse(inEnd.value) : null, hover = null;
     var view = new Date((start || today).getFullYear(), (start || today).getMonth(), 1);
     var wfhSet = {}; (P.wfh || []).forEach(function (d) { wfhSet[d] = 1; });
+    (P.wfh_half || []).forEach(function (d) { wfhSet[d] = 0.5; });
     var isWeekend = function (d) { var w = d.getDay(); return w === 0 || w === 6; };
     var takenBy = function (k) { for (var i = 0; i < (P.taken || []).length; i++) { var t = P.taken[i]; if (t.start_date <= k && k <= t.end_date) return t; } return null; };
     var type = function () { var r = form.querySelector("[name=leave_type]:checked"); return r ? r.value : "casual"; };
@@ -343,7 +344,8 @@
         var perWeek = P.per_week || 2, lw = perWeek;
         if (start) {
           var k = iso(start), mon = new Date(start); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-          var used = 0; for (var i = 0; i < 7; i++) { var x = new Date(mon); x.setDate(mon.getDate() + i); if (wfhSet[iso(x)]) used++; }
+          var used = 0; for (var i = 0; i < 7; i++) { var x = new Date(mon); x.setDate(mon.getDate() + i); used += wfhSet[iso(x)] || 0; }
+          var hs = form.querySelector("[name=half]:checked"), need = hs && hs.value ? 0.5 : 1;
           lw = perWeek - used;
           var probationEnd = new Date(join); probationEnd.setDate(probationEnd.getDate() + (P.probation_days || 30));
           if (isWeekend(start)) warn = "That's a weekend, so there's nothing to request.";
@@ -351,10 +353,10 @@
           else if (wfhSet[k]) warn = "You already asked to work from home that day.";
           else if (takenBy(k)) warn = "You have leave on that day.";
           else if (start < probationEnd) warn = "New joiners work from the office for their first month.";
-          else if (lw <= 0) warn = "You already have " + used + " work from home days that week. The limit is " + perWeek + ".";
-          else ok = "Looks good. After this you'll have " + (lw - 1) + " left that week.";
+          else if (lw < need) warn = "You already have " + used + " work from home days that week. The limit is " + perWeek + ".";
+          else ok = "Looks good. After this you'll have " + (lw - need) + " left that week.";
           daysEl.textContent = start.toDateString().slice(0, 10);
-          setRing(Math.max(0, lw - (warn ? 0 : 1)), perWeek);
+          setRing(Math.max(0, lw - (warn ? 0 : need)), perWeek);
         } else { setRing(perWeek, perWeek); }
         rangeEl.textContent = start ? "Days left that week after this one" : "Pick a day on the calendar";
         show(warnBox, warn); show(okBox, warn ? "" : ok);

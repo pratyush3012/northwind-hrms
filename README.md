@@ -285,6 +285,7 @@ Indian companies have them, and HR asked for them:
   What the loader did is stored in the database (`meta` table, key `seeded`).
 - **Passwords.** Seeded accounts share the demo password, hashed with Werkzeug. This is for a demo;
   a real rollout would send each person a "set your password" link.
+- **Half day work from home.** A first or second half counts as half a day of the 2 a week.
 - **Work from home.** Policy section 5: up to 2 days a week (Monday to Sunday), approved by the
   manager. Weekends, holidays, days with leave and duplicate days are refused. New joiners work
   from the office for their first 30 days. A day can be asked for up to a week after it.

@@ -36,6 +36,17 @@ def test_wfh_limit_is_two_days_a_week(app):
     run(app, workplace.wfh_apply, esha, {"date": "2027-03-15"}, TODAY)
 
 
+def test_wfh_half_days_count_as_half(app):
+    esha = user(app, "esha@test.local")
+    run(app, workplace.wfh_apply, esha, {"date": "2027-03-11"}, TODAY)
+    run(app, workplace.wfh_apply, esha, {"date": "2027-03-12", "half": "first"}, TODAY)
+    run(app, workplace.wfh_apply, esha, {"date": "2027-03-09", "half": "second"}, TODAY)   # 2 in all now
+    with pytest.raises(ValidationError, match="limit is 2"):
+        run(app, workplace.wfh_apply, esha, {"date": "2027-03-10", "half": "first"}, TODAY)
+    with pytest.raises(ValidationError, match="half"):
+        run(app, workplace.wfh_apply, esha, {"date": "2027-03-16", "half": "evening"}, TODAY)
+
+
 def test_wfh_refuses_weekends_holidays_duplicates_and_leave_days(app):
     esha = user(app, "esha@test.local")
     for day, msg in [("2027-03-13", "weekend"), ("2027-03-22", "holiday")]:

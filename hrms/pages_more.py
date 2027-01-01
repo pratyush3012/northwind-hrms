@@ -49,6 +49,7 @@ def wfh_page():
     picker = {"today": t.isoformat(), "year": t.year, "join_date": g.user["join_date"],
               "holidays": {d.isoformat(): n for d, n in holiday_dates(db).items()},
               "wfh": [r["date"] for r in rows if r["status"] in ("pending", "approved")],
+              "wfh_half": [r["date"] for r in rows if r["status"] in ("pending", "approved") and r["half"]],
               "taken": [dict(r) for r in leave_rows], "per_week": workplace.WFH_PER_WEEK,
               "probation_days": workplace.WFH_PROBATION_DAYS}
     return render_template("wfh.html", rows=rows, picker=picker, today=t,

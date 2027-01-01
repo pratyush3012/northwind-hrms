@@ -349,6 +349,9 @@ def _migrate(conn) -> None:
         conn.execute("ALTER TABLE leave_requests_new RENAME TO leave_requests")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status)")
         conn.execute("PRAGMA foreign_keys = ON")
+    wcols = {r[1] for r in conn.execute("PRAGMA table_info(wfh_requests)")}
+    if "half" not in wcols:         # first or second half of the day; empty means the whole day
+        conn.execute("ALTER TABLE wfh_requests ADD COLUMN half TEXT")
     lcols = {r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")}
     if "doctor_note" not in lcols:
         conn.execute("ALTER TABLE leave_requests ADD COLUMN doctor_note TEXT")

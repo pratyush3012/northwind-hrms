@@ -33,6 +33,9 @@ def wfh_apply(conn, user, data: dict, today: date) -> int:
     emp = employees.get(conn, user["id"])
     day = _date(data.get("date"))
     reason = _text(data.get("reason"), "reason", "Reason", required=False, limit=300)
+    half = (data.get("half") or "").strip().lower() or None
+    if half not in (None, "first", "second"):
+        raise ValidationError("Pick the whole day, the first half or the second half.", "half")
     join = date.fromisoformat(emp["join_date"])
     if day < today - timedelta(days=7):
         raise ValidationError("Work from home can be requested up to a week after the day, not earlier.", "date")
@@ -53,13 +56,16 @@ def wfh_apply(conn, user, data: dict, today: date) -> int:
                        AND start_date <= ? AND end_date >= ?""", (emp["id"], iso, iso)).fetchone():
         raise ValidationError("You have leave on that day.", "date")
     monday = day - timedelta(days=day.weekday())
-    used = conn.execute("""SELECT COUNT(*) FROM wfh_requests WHERE employee_id = ? AND status IN ('pending', 'approved')
+    used = conn.execute("""SELECT COALESCE(SUM(CASE WHEN half IS NULL THEN 1 ELSE 0.5 END), 0) FROM wfh_requests
+                           WHERE employee_id = ? AND status IN ('pending', 'approved')
                            AND date BETWEEN ? AND ?""", (emp["id"], monday.isoformat(),
                                                          (monday + timedelta(days=6)).isoformat())).fetchone()[0]
-    if used >= WFH_PER_WEEK:
-        raise ValidationError(f"You already have {used} work from home days that week. The limit is {WFH_PER_WEEK} a week.", "date")
-    cur = conn.execute("INSERT INTO wfh_requests (employee_id, date, reason, status) VALUES (?, ?, ?, 'pending')",
-                       (emp["id"], iso, reason))
+    need = 0.5 if half else 1
+    if used + need > WFH_PER_WEEK:
+        shown = int(used) if float(used).is_integer() else used
+        raise ValidationError(f"You already have {shown} work from home days that week. The limit is {WFH_PER_WEEK} a week.", "date")
+    cur = conn.execute("INSERT INTO wfh_requests (employee_id, date, reason, status, half) VALUES (?, ?, ?, 'pending', ?)",
+                       (emp["id"], iso, reason, half))
     conn.commit()
     return cur.lastrowid
 
