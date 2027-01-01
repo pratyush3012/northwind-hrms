@@ -17,7 +17,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         DEMO_PASSWORD=os.environ.get("DEMO_PASSWORD", "northwind123"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        MAX_CONTENT_LENGTH=3 * 1024 * 1024,   # a 2 MB resume plus the rest of the form
     )
     if test_config:
         app.config.update(test_config)
@@ -30,11 +30,13 @@ def create_app(test_config: dict | None = None) -> Flask:
     from .api import bp as api_bp
     from .pages import bp as pages_bp
     from .pages_more import bp as more_bp
+    from .pages_hiring import bp as hiring_bp
 
     app.before_request(load_user)
     app.register_blueprint(auth_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(more_bp)
+    app.register_blueprint(hiring_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
 
     from .pages import register_filters

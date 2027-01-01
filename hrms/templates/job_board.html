@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow"><a href="{{ url_for('hiring.jobs') }}">Hiring</a> · {{ job.department or '' }} · {{ job.location }} · {{ job.employment_type }}{% if job.hiring_manager_name %} · hiring manager {{ job.hiring_manager_name }}{% endif %}</p>
+    <h1>{{ job.title }} <span class="status s-{{ 'approved' if job.status == 'open' else 'cancelled' }}">{{ job.status|capitalize }}</span></h1></div>
+  {% if hr %}<div class="actions">
+    <a class="btn ghost" href="{{ url_for('hiring.job_edit', job_id=job.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('hiring.job_status', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="status" value="{{ 'closed' if job.status == 'open' else 'open' }}">
+      <button class="btn ghost">{{ 'Close job' if job.status == 'open' else 'Reopen job' }}</button></form>
+    <a class="btn primary" href="#add">Add candidate</a>
+  </div>{% endif %}
+</header>
+
+<section class="card ai-strip {{ 'off' if not ai.enabled }}" data-reveal>
+  <div class="tk-ico">{{ icon('spark') }}</div>
+  <div class="grow">
+    <b>AI resume shortlist</b>
+    {% if not ai.enabled %}<p class="small">{{ ai.message }} The keyword match below still works without it.</p>
+    {% else %}<p class="small">The AI reads each resume against the {{ reqs|length }} requirements and quotes the line it relied on. Plain code checks every quote is really in the resume, then scores it. It only suggests. {{ 'You' if hr else 'HR' }} move{{ '' if hr else 's' }} people.</p>{% endif %}
+  </div>
+  {% if hr and ai.enabled %}
+  <form method="post" action="{{ url_for('hiring.ai_shortlist', job_id=job.id) }}" data-loading="shortlist"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn primary" {{ 'disabled' if not unscreened }}>{{ icon('spark') }} Screen {{ unscreened }} new</button></form>
+  {% if picks %}<form method="post" action="{{ url_for('hiring.accept_picks', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn">Shortlist {{ picks }} AI pick{{ '' if picks == 1 else 's' }}</button></form>{% endif %}
+  {% endif %}
+</section>
+
+<div class="kanban" data-reveal>
+  {% for key, label in stages.items() %}
+  <section class="lane lane-{{ key }}">
+    <header><b>{{ label }}</b><span>{{ board[key]|length }}</span></header>
+    {% for a in board[key] %}
+    <a class="cand" href="{{ url_for('hiring.candidate', aid=a.id) }}">
+      <span class="cand-top"><b>{{ a.name }}</b>{% if a.suggestion %}<span class="pick pk-{{ a.suggestion|lower|replace(' ', '-') }}">AI: {{ a.suggestion }}</span>{% endif %}</span>
+      <small>{{ a.source }}{% if a.referred_by_name %} · by {{ a.referred_by_name }}{% endif %} · {{ a.created_at|short_date }}</small>
+      <span class="meter"><i style="width: {{ (100 * a.kw.met / a.kw.total) if a.kw.total else 0 }}%"></i></span>
+      <small class="muted">Keywords {{ a.kw.met }}/{{ a.kw.total }}{% if a.ai_score is not none %} · AI {{ (a.ai_score * 100)|round|int }}%{% endif %}</small>
+    </a>
+    {% else %}<p class="lane-empty">Nobody here</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+
+<div class="grid2 wide-left">
+  <section class="card" data-reveal>
+    <h2>Requirements</h2>
+    <ol class="reqs">{% for r in reqs %}<li>{{ r }}</li>{% endfor %}</ol>
+    <p class="small muted">Where applications come from: the career site, job portals (LinkedIn, Naukri, Indeed) through the intake API, employee referrals, and candidates HR adds by hand.</p>
+    <p><a href="{{ url_for('hiring.career_job', job_id=job.id) }}" target="_blank" rel="noopener">See this job on the career site →</a></p>
+  </section>
+  {% if hr %}
+  <section class="card" id="add" data-reveal>
+    <h2>{{ icon('userplus') }} Add a candidate</h2>
+    <p class="muted small">For a resume that came by mail, from a portal you check by hand, or a walk in.</p>
+    <form method="post" action="{{ url_for('hiring.add_candidate', job_id=job.id) }}" enctype="multipart/form-data" class="form" novalidate data-loading="add">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="cols2">
+        <label>Name<input name="name" maxlength="120" required value="{{ values.get('name', '') }}"></label>
+        <label>Email<input name="email" type="email" maxlength="200" required value="{{ values.get('email', '') }}"></label>
+        <label>Phone<input name="phone" maxlength="30" value="{{ values.get('phone', '') }}"></label>
+        <label>Came from<select name="source">{% for s in sources if s != 'Career site' %}<option {{ 'selected' if values.get('source') == s }}>{{ s }}</option>{% endfor %}</select></label>
+      </div>
+      <label>Referred by, for a referral<input name="referred_by" inputmode="numeric" placeholder="Employee ID number, optional" value="{{ values.get('referred_by', '') }}"></label>
+      <label>Resume file<input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF, Word or text, up to 2 MB</small></label>
+      <label>Or paste the resume text<textarea name="resume_text" rows="4" maxlength="20000"></textarea></label>
+      <button class="btn primary wide">Add candidate</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

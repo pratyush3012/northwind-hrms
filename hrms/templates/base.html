@@ -43,12 +43,18 @@
       <a href="{{ url_for('more.payslips') }}" class="{{ 'on' if ep == 'more.payslips' or ep == 'more.payslip_explain' }}">{{ icon('wallet') }}Payslips</a>
       <a href="{{ url_for('more.helpdesk') }}" class="{{ 'on' if ep and ep.startswith('more.ticket') or ep == 'more.helpdesk' }}">{{ icon('help') }}Helpdesk{% if nav_counts.tickets %}<span class="pill off" style="margin-left:auto">{{ nav_counts.tickets }}</span>{% endif %}</a>
       <a href="{{ url_for('more.resignation') }}" class="{{ 'on' if ep == 'more.resignation' }}">{{ icon('exit') }}Resignation</a>
-      <div class="navlabel">AI tools {% if not ai_on %}<span class="pill off">off</span>{% endif %}</div>
-      <a href="{{ url_for('more.ask') }}" class="{{ 'on' if ep == 'more.ask' }}">{{ icon('bot') }}Ask HR</a>
-      <a href="{{ url_for('pages.assistant') }}" class="{{ 'on' if ep == 'pages.assistant' }}">{{ icon('chat') }}Policy assistant</a>
+      <div class="navlabel">Hiring</div>
+      <a href="{{ url_for('hiring.jobs') }}" class="{{ 'on' if ep and (ep.startswith('hiring.job') or ep.startswith('hiring.candidate') or ep in ('hiring.refer', 'hiring.add_candidate')) }}">{{ icon('briefcase') }}{% if g.user.role == HR %}Jobs and candidates{% elif nav_counts.hiring_manager %}Hiring and referrals{% else %}Jobs and referrals{% endif %}{% if nav_counts.hiring %}<span class="pill off" style="margin-left:auto">{{ nav_counts.hiring }}</span>{% endif %}</a>
       {% if g.user.role == HR %}
       <a href="{{ url_for('pages.screening_page') }}" class="{{ 'on' if ep == 'pages.screening_page' }}">{{ icon('doc') }}Resume screening</a>
       {% endif %}
+      <a href="{{ url_for('hiring.careers') }}" target="_blank" rel="noopener">{{ icon('star') }}Career site</a>
+      <div class="navlabel">AI tools {% if not ai_on %}<span class="pill off">off</span>{% endif %}</div>
+      {% if g.user.role != HR %}
+      <a href="{{ url_for('more.ask') }}" class="{{ 'on' if ep == 'more.ask' }}">{{ icon('bot') }}Ask HR</a>
+      {% endif %}
+      <a href="{{ url_for('pages.assistant') }}" class="{{ 'on' if ep == 'pages.assistant' }}">{{ icon('chat') }}Policy assistant</a>
+      <a href="{{ url_for('hiring.access') }}" class="{{ 'on' if ep == 'hiring.access' }}">{{ icon('shield') }}Who sees what</a>
     </nav>
     <div class="me">
       <span class="av">{{ g.user.name[:1] }}</span>

@@ -1,0 +1,17 @@
+Meghna Joshi
+Product Designer, Bengaluru · meghna.joshi@example.com
+
+Summary
+Product designer with 5 years designing web and mobile products for fintech and health startups.
+
+Experience
+Senior Product Designer, PayNest (2023 to now)
+- Led design for the mobile payments app, shipped to 2 million users.
+- Set up and maintain the Figma design system used by 4 product teams.
+- Ran 30+ user interviews and monthly usability tests with real customers.
+- Write short design notes that explain each decision to engineers before build.
+
+Product Designer, CareBridge (2021 to 2023)
+- Designed the doctor booking flow on web and Android.
+
+Portfolio: meghnajoshi.design (shipped work from PayNest and CareBridge)

@@ -1,0 +1,11 @@
+{% extends "_public.html" %}
+{% block title %}Application sent{% endblock %}
+{% block content %}
+<section class="card center applied" data-reveal>
+  <div class="big-tick">✓</div>
+  <h1>Thanks, {{ name or 'there' }}!</h1>
+  <p>Your application for <b>{{ job.title }}</b> is with our HR team. We'll be in touch by email.</p>
+  <p><a class="btn" href="{{ url_for('hiring.careers') }}">See other jobs</a></p>
+</section>
+<div class="flash celebrate" hidden>Application sent</div>
+{% endblock %}

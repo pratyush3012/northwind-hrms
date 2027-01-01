@@ -1,0 +1,22 @@
+{% extends "_public.html" %}
+{% block content %}
+<section class="pub-hero">
+  <p class="eyebrow">We're hiring · {{ jobs|length }} open role{{ '' if jobs|length == 1 else 's' }}</p>
+  <h1>Build calm software with a <em>small, kind team</em></h1>
+  <p>Northwind Labs makes analytics for growing businesses. We work from Bengaluru and Mumbai, two days a week from home, and ship every week.</p>
+</section>
+{% if notice %}<div class="card notice">{{ notice }}</div>{% endif %}
+<section class="job-grid">
+  {% for j in jobs %}
+  <a class="job-card" href="{{ url_for('hiring.career_job', job_id=j.id) }}" data-tilt="4">
+    <span class="tag">{{ j.department or 'Northwind' }}</span>
+    <h2>{{ j.title }}</h2>
+    <p>{{ j.description[:140] }}{% if j.description|length > 140 %}…{% endif %}</p>
+    <small>{{ icon('pin') }} {{ j.location }} · {{ j.employment_type }}</small>
+    <span class="go">View and apply →</span>
+  </a>
+  {% else %}
+  <div class="card empty">No open roles right now. Check back soon.</div>
+  {% endfor %}
+</section>
+{% endblock %}

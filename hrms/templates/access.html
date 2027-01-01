@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Who sees what{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Checked on the server for every page and API call, not only hidden in the menu</p><h1>Who can see and do what</h1></div></header>
+<p class="you-are card" data-reveal>You're signed in as <b>{{ g.user.name }}</b>, <b>{{ {'hr_admin': 'HR admin', 'manager': 'Manager', 'employee': 'Employee'}[g.user.role] }}</b>.</p>
+{% set rows = [
+  ("Own profile, leave, attendance, payslips", "Yes", "Yes", "Yes"),
+  ("Salary and birth date of others", "Everyone", "No", "No"),
+  ("Other people's profiles", "Everyone", "Their team", "Basic card only"),
+  ("Approve leave and WFH", "Everyone", "Their direct reports", "No"),
+  ("Add, edit, deactivate employees", "Yes", "No", "No"),
+  ("Holidays and announcements", "Add and remove", "Read", "Read"),
+  ("Helpdesk tickets", "Answers all", "Raises own", "Raises own"),
+  ("Ask HR with AI", "Not needed, HR answers", "Yes", "Yes"),
+  ("Open and close jobs", "Yes", "No", "No"),
+  ("See candidates", "All jobs", "Only jobs they hire for", "No"),
+  ("Move candidates", "Any stage", "Shortlist, interview, turn down", "No"),
+  ("Make offers and hire", "Yes", "No", "No"),
+  ("Run AI resume shortlist", "Yes", "Reads the result", "No"),
+  ("Refer a friend", "Yes", "Yes", "Yes"),
+  ("Policy assistant", "Yes", "Yes", "Yes"),
+] %}
+<section class="card flush" data-reveal>
+  <table class="table access"><thead><tr><th>What</th><th>HR admin</th><th>Manager</th><th>Employee</th></tr></thead><tbody>
+  {% for what, hrv, mv, ev in rows %}
+  <tr><td>{{ what }}</td>{% for v in (hrv, mv, ev) %}<td class="{{ 'no' if v == 'No' else 'yes' }} {{ 'mine' if loop.index0 == ['hr_admin', 'manager', 'employee'].index(g.user.role) }}">{{ v }}</td>{% endfor %}</tr>
+  {% endfor %}</tbody></table>
+</section>
+<p class="small muted" data-reveal>Job portals send applications with a secret token to the intake API. The public career site needs no login. The AI never moves a candidate or approves anything: people do.</p>
+{% endblock %}

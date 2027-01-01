@@ -1,0 +1,13 @@
+Nisha Fernandes
+UX Designer · Goa · nisha.fernandes@example.com
+
+Experience
+UX Designer, ShopLoop (2022 to now), 3 years
+- Designed checkout and order tracking screens for the web store; both shipped in 2024.
+- Plan and run usability tests every sprint and share findings with the team.
+- Built the first shared component library in Figma.
+
+UX Intern, Tripwise (2021)
+- Helped run user interviews for the hotel search redesign.
+
+Portfolio with case studies: nishaf.in

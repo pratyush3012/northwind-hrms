@@ -1,0 +1,24 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Careers{% endblock %} · Northwind Labs</title>
+  <meta name="description" content="Open jobs at Northwind Labs, Bengaluru. Apply in two minutes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body class="public">
+<header class="pub-top">
+  <a class="brand" href="{{ url_for('hiring.careers') }}"><span class="mark">N</span><span><b>Northwind Labs</b><small>Careers</small></span></a>
+  <a class="btn small ghost-light" href="{{ url_for('auth.login') }}">Employee login</a>
+</header>
+<main class="pub-main">{% block content %}{% endblock %}</main>
+<footer class="pub-foot">Northwind Labs is a made up company for a technical assessment. Your application is only stored in this demo app.</footer>
+<div id="toasts" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

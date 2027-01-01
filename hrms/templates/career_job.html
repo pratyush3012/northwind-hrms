@@ -1,0 +1,30 @@
+{% extends "_public.html" %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('hiring.careers') }}">← All jobs</a></p>
+<div class="grid2 wide-left">
+  <article class="card">
+    <p class="eyebrow">{{ job.department or 'Northwind' }} · {{ job.location }} · {{ job.employment_type }}</p>
+    <h1>{{ job.title }}</h1>
+    <p class="lead">{{ job.description }}</p>
+    <h3 class="sub">What we're looking for</h3>
+    <ul class="ticks">{% for r in reqs %}<li>{{ r }}</li>{% endfor %}</ul>
+  </article>
+  <section class="card" id="apply">
+    <h2>Apply</h2>
+    <p class="muted small">Takes two minutes. We reply to everyone.</p>
+    {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="form" novalidate data-loading="apply">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="{{ 'bad' if field == 'name' }}">Full name<input name="name" maxlength="120" required value="{{ values.get('name', '') }}" autocomplete="name"></label>
+      <label class="{{ 'bad' if field == 'email' }}">Email<input name="email" type="email" maxlength="200" required value="{{ values.get('email', '') }}" autocomplete="email"></label>
+      <label>Phone<input name="phone" maxlength="30" value="{{ values.get('phone', '') }}" autocomplete="tel" placeholder="Optional"></label>
+      <label class="{{ 'bad' if field == 'resume' }}">Resume<input type="file" name="resume" accept=".pdf,.docx,.txt" required><small>PDF or Word, up to 2 MB</small></label>
+      <label>Anything you'd like us to know<textarea name="note" rows="3" maxlength="2000" placeholder="Optional">{{ values.get('note', '') }}</textarea></label>
+      <button class="btn primary wide">Send application</button>
+      <p class="tiny muted">HR may use an AI tool to compare your resume with the requirements above. A person makes every decision.</p>
+    </form>
+  </section>
+</div>
+{% endblock %}

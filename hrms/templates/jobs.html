@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Hiring{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow">{% if hr %}Every opening and candidate{% elif g.user.role == MANAGER %}Your openings, plus every open job to refer friends{% else %}Open jobs: refer a friend{% endif %}</p><h1>Hiring</h1></div>
+  <div class="actions">
+    <a class="btn ghost" href="{{ url_for('hiring.careers') }}" target="_blank" rel="noopener">{{ icon('briefcase') }} Career site</a>
+    {% if hr %}<a class="btn primary" href="{{ url_for('hiring.job_new') }}">Open a job</a>{% endif %}
+  </div>
+</header>
+{% if hr or counts.jobs %}
+<div class="stats three" data-reveal>
+  <div class="stat"><small>Open jobs{{ '' if hr else ' you hire for' }}</small><b data-count="{{ counts.jobs }}">{{ counts.jobs }}</b></div>
+  <div class="stat"><small>New applications</small><b data-count="{{ counts.new }}">{{ counts.new }}</b><span>not reviewed yet</span></div>
+  <div class="stat"><small>In the pipeline</small><b data-count="{{ counts.active }}">{{ counts.active }}</b><span>shortlisted or interviewing</span></div>
+</div>
+{% endif %}
+{% if hr %}<nav class="tabs sub-tabs" data-reveal><a href="?" class="{{ 'on' if not status }}">All</a><a href="?status=open" class="{{ 'on' if status == 'open' }}">Open</a><a href="?status=closed" class="{{ 'on' if status == 'closed' }}">Closed</a></nav>{% endif %}
+<section class="job-rows" data-reveal>
+  {% for j in jobs %}
+  <a class="job-row card" href="{{ url_for('hiring.job', job_id=j.id) }}">
+    <span class="tk-ico">{{ icon('briefcase') }}</span>
+    <span class="jr-main"><b>{{ j.title }}</b><small>{{ j.department or '' }} · {{ j.location }} · {{ j.employment_type }}{% if j.hiring_manager_name %} · hiring manager {{ j.hiring_manager_name }}{% endif %}</small></span>
+    {% if j.can_see_candidates %}
+      <span class="jr-nums"><b>{{ j.n_all }}</b><small>applied</small></span>
+      <span class="jr-nums"><b>{{ j.n_new }}</b><small>new</small></span>
+      <span class="jr-nums"><b>{{ j.n_active }}</b><small>in process</small></span>
+    {% else %}<span class="btn small">{{ icon('userplus') }} Refer a friend</span>{% endif %}
+    <span class="status s-{{ 'approved' if j.status == 'open' else 'cancelled' }}">{{ j.status|capitalize }}</span>
+  </a>
+  {% else %}<div class="card empty">{{ icon('briefcase') }}No jobs here yet.</div>{% endfor %}
+</section>
+{% if referrals %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>People you referred</h2></div>
+  <table class="table stack"><thead><tr><th>Name</th><th>Job</th><th>Where they are</th><th>Referred</th></tr></thead><tbody>
+  {% for r in referrals %}<tr><td>{{ r.name }}</td><td>{{ r.job_title }}</td><td><span class="stage st-{{ r.stage }}">{{ stages[r.stage] }}</span></td><td>{{ r.created_at|short_date }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endblock %}

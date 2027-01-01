@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit job' if job else 'Open a job' }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Edit opening' if job else 'New opening' }} · goes live on the career site while it's open</p><h1>{{ job.title if job else 'Open a job' }}</h1></div></header>
+<section class="card narrow" data-reveal>
+  {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="cols2">
+      <label class="{{ 'bad' if field == 'title' }}">Job title<input name="title" maxlength="120" required value="{{ values.get('title') or '' }}"></label>
+      <label>Department<input name="department" maxlength="80" value="{{ values.get('department') or '' }}"></label>
+      <label>Location<input name="location" maxlength="80" value="{{ values.get('location') or '' }}" placeholder="Bengaluru"></label>
+      <label class="{{ 'bad' if field == 'employment_type' }}">Type<select name="employment_type">{% for t in types %}<option {{ 'selected' if values.get('employment_type') == t }}>{{ t }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="{{ 'bad' if field == 'hiring_manager_id' }}">Hiring manager<select name="hiring_manager_id"><option value="">HR only</option>
+      {% for m in managers %}<option value="{{ m.id }}" {{ 'selected' if values.get('hiring_manager_id')|string == m.id|string }}>{{ m.name }} · {{ m.designation or '' }}</option>{% endfor %}</select>
+      <small>They see this job's candidates and give feedback. HR makes offers.</small></label>
+    <label class="{{ 'bad' if field == 'description' }}">About the role<textarea name="description" rows="4" maxlength="6000" required>{{ values.get('description') or '' }}</textarea></label>
+    <label class="{{ 'bad' if field == 'requirements' }}">Requirements, one per line<textarea name="requirements" rows="6" maxlength="4000" required placeholder="3+ years building web apps&#10;Strong SQL">{{ values.get('requirements') or '' }}</textarea>
+      <small>The AI shortlist checks each resume against these lines, one by one.</small></label>
+    <div class="row-actions"><button class="btn primary">{{ 'Save' if job else 'Open job' }}</button><a class="btn ghost" href="{{ url_for('hiring.job', job_id=job.id) if job else url_for('hiring.jobs') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

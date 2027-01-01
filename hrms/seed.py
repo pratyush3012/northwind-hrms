@@ -237,3 +237,43 @@ def seed_all(conn, seed_dir) -> str:
         notes += load_announcements(conn, ann_file)
     conn.commit()
     return json.dumps({"seeded_at": datetime.now().isoformat(timespec="seconds"), "notes": notes})
+
+
+def load_hiring(conn, seed_dir) -> str:
+    """Sample job openings and applications (jobs.json), with resumes copied to instance/resumes."""
+    from . import recruitment
+    seed_dir = Path(seed_dir)
+    path = seed_dir / "jobs.json"
+    if not path.exists():
+        return json.dumps({"notes": ["No jobs.json in data/seed/, so no sample jobs."]})
+    emp_id = lambda email: (conn.execute("SELECT id FROM employees WHERE email = ?", ((email or "").lower(),)).fetchone() or [None])[0]
+    hr = conn.execute("SELECT id FROM employees WHERE role = 'hr_admin' ORDER BY id LIMIT 1").fetchone()
+    jobs = json.loads(path.read_text(encoding="utf-8"))
+    n_jobs = n_apps = 0
+    notes = []
+    for j in jobs:
+        cur = conn.execute("""INSERT INTO jobs (title, department, location, employment_type, description, requirements,
+                              status, hiring_manager_id, created_by) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)""",
+                           (j["title"], j.get("department"), j.get("location"), j.get("employment_type", "Full time"),
+                            j["description"], j["requirements"], emp_id(j.get("hiring_manager")), hr[0] if hr else None))
+        job_id = cur.lastrowid
+        n_jobs += 1
+        for a in j.get("applicants", []):
+            f = seed_dir / a["file"]
+            if not f.exists():
+                notes.append(f"Missing resume {a['file']}")
+                continue
+            try:
+                stored, original, text = recruitment.read_resume(conn, f.name, f.read_bytes())
+            except Exception as e:  # noqa: BLE001
+                notes.append(f"Couldn't read {a['file']}: {e}")
+                continue
+            conn.execute("""INSERT OR IGNORE INTO applicants (job_id, name, email, phone, source, referred_by, resume_file,
+                            resume_name, resume_text, stage) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'applied')""",
+                         (job_id, a["name"], a["email"].lower(), a.get("phone"), a["source"], emp_id(a.get("referred_by")),
+                          stored, original, text))
+            n_apps += 1
+        if j.get("status") == "closed":
+            conn.execute("UPDATE jobs SET status = 'closed' WHERE id = ?", (job_id,))
+    conn.commit()
+    return json.dumps({"notes": [f"{n_jobs} jobs and {n_apps} applications from jobs.json"] + notes})

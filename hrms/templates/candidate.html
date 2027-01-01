@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ a.name }}{% endblock %}
+{% block content %}
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal>
+  <div><p class="eyebrow"><a href="{{ url_for('hiring.jobs') }}">Hiring</a> · <a href="{{ url_for('hiring.job', job_id=job.id) }}">{{ job.title }}</a></p>
+    <h1>{{ a.name }} <span class="stage st-{{ a.stage }}">{{ stages[a.stage] }}</span></h1>
+    <p class="muted">{{ a.email }}{% if a.phone %} · {{ a.phone }}{% endif %} · came from {{ a.source }}{% if a.referred_by_name %}, referred by {{ a.referred_by_name }}{% endif %} · {{ a.created_at|short_date }}</p></div>
+  {% if a.resume_file %}<div class="actions"><a class="btn ghost" href="{{ url_for('hiring.candidate_resume', aid=a.id) }}">{{ icon('download') }} Resume</a></div>{% endif %}
+</header>
+
+{% if allowed %}
+<section class="card stage-bar" data-reveal>
+  <b>Move to</b>
+  {% for s in allowed %}
+  <form method="post" action="{{ url_for('hiring.candidate_move', aid=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="stage" value="{{ s }}"><button class="btn small {{ 'danger' if s == 'rejected' else ('primary' if s in ('hired', 'offer') else '') }}">{{ stages[s] }}</button></form>
+  {% endfor %}
+  {% if not hr %}<small class="muted">As hiring manager you can shortlist, interview or turn down. HR makes offers and hires.</small>{% endif %}
+</section>
+{% endif %}
+
+<div class="grid2 wide-left">
+  <section class="card" data-reveal>
+    <div class="card-head"><h2>{{ icon('spark') }} AI screen</h2>
+      {% if hr and ai_status.enabled %}<form method="post" action="{{ url_for('hiring.candidate_screen', aid=a.id) }}" data-loading="screen"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">{{ 'Screen again' if ai else 'Screen now' }}</button></form>{% endif %}
+    </div>
+    {% if ai %}
+      <p class="ai-score"><b>{{ (ai.score * 100)|round|int }}%</b> of requirements met · suggestion: <span class="pick pk-{{ suggestion|lower|replace(' ', '-') }}">{{ suggestion }}</span></p>
+      <ul class="verdicts">
+      {% for r in ai.rows %}
+        <li class="v-{{ r.verdict }}"><b>{{ r.requirement }}</b> <span class="v-tag">{{ r.verdict|replace('_', ' ') }}</span>
+          {% if r.quote %}<blockquote>“{{ r.quote }}”</blockquote>{% endif %}
+          <small>{{ r.reason }}</small></li>
+      {% endfor %}
+      </ul>
+      <p class="tiny muted">By {{ ai.model }} on {{ ai.checked_at|replace('T', ' ') }}. Every quote was checked against the resume by plain code{% if ai.quotes_rejected %}, and {{ ai.quotes_rejected }} quote{{ '' if ai.quotes_rejected == 1 else 's' }} that didn't match were thrown out{% endif %}. The AI only suggests.</p>
+    {% elif not ai_status.enabled %}<p class="muted">{{ ai_status.message }}</p>
+    {% else %}<p class="muted">Not screened yet.{% if not hr %} HR runs the AI screen.{% endif %}</p>{% endif %}
+  </section>
+  <section class="card" data-reveal>
+    <h2>Keyword match <small class="muted">plain code, no AI</small></h2>
+    <p class="small muted">A rough first look: {{ kw.met }} of {{ kw.total }} requirements have at least half their key words in the resume. It can miss synonyms, so read the resume too.</p>
+    <ul class="kw">{% for r in kw.rows %}<li class="{{ 'met' if r.met }}"><span>{{ '✓' if r.met else '·' }}</span> {{ r.requirement }}{% if r.found %}<small>found: {{ r.found|join(', ') }}</small>{% endif %}</li>{% endfor %}</ul>
+  </section>
+</div>
+
+<div class="grid2 wide-left">
+  <section class="card" data-reveal>
+    <h2>Resume</h2>
+    {% if a.note %}<p class="cover"><b>Their note:</b> {{ a.note }}</p>{% endif %}
+    <pre class="resume">{{ a.resume_text }}</pre>
+  </section>
+  <section class="card" data-reveal>
+    <h2>Feedback and history</h2>
+    <ul class="timeline">
+      {% for n in notes %}<li><b>{{ n.author_name }}</b> <small>{{ n.created_at|short_date }}</small><p>{{ n.body }}</p></li>
+      {% else %}<li class="muted">Nothing yet.</li>{% endfor %}
+    </ul>
+    <form method="post" action="{{ url_for('hiring.candidate_note', aid=a.id) }}" class="form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Add feedback<textarea name="body" rows="3" maxlength="2000" required placeholder="How did the interview go?"></textarea></label>
+      <button class="btn primary">Add</button></form>
+  </section>
+</div>
+{% endblock %}

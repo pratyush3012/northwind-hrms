@@ -1,0 +1,35 @@
+[
+ {"title": "Senior Backend Engineer", "department": "Engineering", "location": "Bengaluru (hybrid)", "employment_type": "Full time",
+  "hiring_manager": "vikram.mehta@northwind.test", "status": "open",
+  "description": "You'll build and run the services behind our customer dashboards, and help two junior engineers grow. We work in small teams that ship every week, with 2 days a week from home.",
+  "requirements": "4+ years building backend services in Python\nStrong SQL and hands on experience with PostgreSQL\nHas designed and maintained REST APIs used by other teams\nWrites automated tests and has set up CI pipelines\nHas deployed and run services on a cloud platform such as AWS or GCP\nClear written communication in English",
+  "applicants": [
+   {"name": "Asha Verma", "email": "asha.verma@example.com", "phone": "+91 98450 11223", "source": "Career site", "file": "resumes/asha_verma.pdf"},
+   {"name": "Rohit Kulkarni", "email": "rohit.kulkarni@example.com", "phone": "+91 99001 44321", "source": "LinkedIn", "file": "resumes/rohit_kulkarni.docx"},
+   {"name": "Sneha Pillai", "email": "sneha.pillai@example.com", "phone": "+91 97400 77812", "source": "Referral", "referred_by": "priya.sharma@northwind.test", "file": "resumes/sneha_pillai.pdf"},
+   {"name": "Imran Sheikh", "email": "imran.sheikh@example.com", "phone": "+91 98860 55210", "source": "Naukri", "file": "resumes/imran_sheikh.docx"},
+   {"name": "Kavita Rao", "email": "kavita.rao@example.com", "phone": "+91 90080 33456", "source": "Indeed", "file": "resumes/kavita_rao.pdf"}
+  ]},
+ {"title": "Product Designer", "department": "Product", "location": "Bengaluru", "employment_type": "Full time",
+  "hiring_manager": "neha.kapoor@northwind.test", "status": "open",
+  "description": "Design the screens our customers use every day, from first sketch to shipped feature, working closely with product managers and engineers.",
+  "requirements": "3+ years designing web or mobile products\nA portfolio with shipped work\nComfortable running user interviews and usability tests\nWorks in Figma and keeps a design system tidy\nExplains design decisions clearly to engineers",
+  "applicants": [
+   {"name": "Meghna Joshi", "email": "meghna.joshi@example.com", "phone": "+91 98111 22009", "source": "Career site", "file": "applicants/meghna_joshi.txt"},
+   {"name": "Tarun Bedi", "email": "tarun.bedi@example.com", "phone": "+91 99350 61244", "source": "LinkedIn", "file": "applicants/tarun_bedi.txt"},
+   {"name": "Nisha Fernandes", "email": "nisha.fernandes@example.com", "phone": "+91 90040 18872", "source": "Naukri", "file": "applicants/nisha_fernandes.txt"}
+  ]},
+ {"title": "Sales Associate", "department": "Sales", "location": "Mumbai", "employment_type": "Full time",
+  "hiring_manager": "rohan.gupta@northwind.test", "status": "open",
+  "description": "Find and win new customers for Northwind's analytics product in western India.",
+  "requirements": "1+ year in B2B or SaaS sales\nHas met a monthly or quarterly sales target\nComfortable with cold calls and product demos\nKeeps a CRM up to date\nSpeaks English and Hindi",
+  "applicants": [
+   {"name": "Kunal Shah", "email": "kunal.shah@example.com", "phone": "+91 98200 71130", "source": "Indeed", "file": "applicants/kunal_shah.txt"},
+   {"name": "Pooja Nair", "email": "pooja.nair.sales@example.com", "phone": "+91 98190 44012", "source": "Walk in", "file": "applicants/pooja_nair.txt"}
+  ]},
+ {"title": "Finance Intern", "department": "Finance", "location": "Bengaluru", "employment_type": "Internship",
+  "hiring_manager": "arjun.nair@northwind.test", "status": "closed",
+  "description": "A six month internship helping the finance team with month end close and vendor payments.",
+  "requirements": "Studying commerce, finance or accounting\nGood with spreadsheets\nCareful with numbers",
+  "applicants": []}
+]
