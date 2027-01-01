@@ -354,3 +354,21 @@ def load_activity(conn) -> str:
                      (reports[1][0], (last_sat - timedelta(days=7)).isoformat(), "Weekend data migration"))
     conn.commit()
     return json.dumps({"notes": [f"{marked} attendance days, {missed} missed punches, {fixes} fix requests, comp offs"]})
+
+
+OPTIONAL_HOLIDAYS = [("01-13", "Lohri"), ("01-14", "Makar Sankranti and Pongal"), ("04-14", "Ambedkar Jayanti"),
+                     ("05-01", "Labour Day"), ("12-24", "Christmas Eve"), ("12-31", "New Year's Eve")]
+
+
+def load_optional_holidays(conn, years) -> str:
+    """Optional (restricted) holidays: everyone can pick 2 a year as optional leave."""
+    n = 0
+    for y in years:
+        for md, name in OPTIONAL_HOLIDAYS:
+            d = f"{y}-{md}"
+            if not conn.execute("SELECT 1 FROM holidays WHERE date = ?", (d,)).fetchone():
+                conn.execute("INSERT INTO holidays (date, name, optional) VALUES (?, ?, 1)", (d, name))
+                n += 1
+    conn.commit()
+    return json.dumps({"notes": [f"{n} optional holidays"]})
+

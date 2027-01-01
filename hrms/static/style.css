@@ -1056,3 +1056,34 @@ html, body { overflow-x: clip; }
   .note-in { width: 100%; }
   .clock-card { padding: 20px; }
 }
+
+/* ===================================================================== more leave types */
+.type-pick .more-type { display: none; }
+.type-pick.all .more-type, .type-pick .more-type:has(input:checked) { display: block; }
+.type-pick span { padding: 10px 8px; font-size: 14px; }
+.more-types-btn { margin: 8px 0 4px; font-size: 13px; }
+.type-note { margin: 4px 0 10px; min-height: 1em; }
+.half-seg { margin: 4px 0 14px; }
+.half-seg.hidden { display: none; }
+.type-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; padding: 0 20px 20px; }
+.type-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px; background: #fffdf9; }
+.type-card b { font-size: 15px; }
+.type-card .tc-left { font: 600 24px/1.1 var(--serif); }
+.type-card .tc-left small { font: 400 13px var(--sans, inherit); color: var(--ink-3); }
+.type-card.unpaid { background: #faf5ee; }
+.type-card .tag { align-self: flex-start; }
+.adjust-form { display: grid; grid-template-columns: 180px 110px minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.adjust-form label { margin: 0; }
+.tag.t-maternity, .tag.t-paternity { background: #fde7ef; color: #8a2f55; }
+.tag.t-bereavement { background: #ece9e4; color: #4a4540; }
+.tag.t-marriage { background: #fff0d8; color: #9a5b00; }
+.tag.t-optional { background: var(--jade-soft); color: #15694f; }
+.tag.t-lop, .tag.t-sabbatical { background: #f1e6dc; color: #6b4b33; }
+@media (max-width: 600px) {
+  .adjust-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .adjust-form .grow, .adjust-form .btn { grid-column: 1 / -1; }
+  .type-cards { padding: 0 14px 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.pk-day.opt { background: #eaf6ef; }
+.pk-day.opt small { color: #15694f; }

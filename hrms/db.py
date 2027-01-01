@@ -24,8 +24,21 @@ CREATE TABLE IF NOT EXISTS employees (
 );
 
 CREATE TABLE IF NOT EXISTS holidays (
-    date TEXT PRIMARY KEY,
-    name TEXT NOT NULL
+    date     TEXT PRIMARY KEY,
+    name     TEXT NOT NULL,
+    optional INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS leave_adjustments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    leave_type  TEXT NOT NULL,
+    year        INTEGER NOT NULL,
+    month       INTEGER NOT NULL,
+    days        REAL NOT NULL,
+    reason      TEXT NOT NULL,
+    added_by    INTEGER REFERENCES employees(id),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS attendance (
@@ -41,10 +54,11 @@ CREATE TABLE IF NOT EXISTS attendance (
 CREATE TABLE IF NOT EXISTS leave_requests (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_id INTEGER NOT NULL REFERENCES employees(id),
-    leave_type  TEXT NOT NULL CHECK (leave_type IN ('casual', 'sick')),
+    leave_type  TEXT NOT NULL,
     start_date  TEXT NOT NULL,
     end_date    TEXT NOT NULL,
-    days        INTEGER NOT NULL,
+    days        REAL NOT NULL,
+    half        TEXT,
     reason      TEXT,
     status      TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
     decided_by  INTEGER REFERENCES employees(id),
@@ -268,6 +282,14 @@ def init_database(app) -> None:
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded', ?)", (report,))
             conn.commit()
         import os
+        optional = conn.execute("SELECT value FROM meta WHERE key = 'seeded_optional'").fetchone()
+        if not optional and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .config import today as _today
+            from .seed import load_optional_holidays
+
+            note = load_optional_holidays(conn, (_today().year, _today().year + 1))
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_optional', ?)", (note,))
+            conn.commit()
         activity = conn.execute("SELECT value FROM meta WHERE key = 'seeded_activity'").fetchone()
         if not activity and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
             from .seed import load_activity
@@ -306,6 +328,27 @@ def _migrate(conn) -> None:
     for col in ("check_in", "check_out", "source", "note"):
         if col not in acols:
             conn.execute(f"ALTER TABLE attendance ADD COLUMN {col} TEXT")
+    hcols = {r[1] for r in conn.execute("PRAGMA table_info(holidays)")}
+    if "optional" not in hcols:
+        conn.execute("ALTER TABLE holidays ADD COLUMN optional INTEGER NOT NULL DEFAULT 0")
+    old_sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'leave_requests'").fetchone()
+    if old_sql and "IN ('casual', 'sick')" in old_sql[0]:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")]
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("""CREATE TABLE leave_requests_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL REFERENCES employees(id),
+            leave_type TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, days REAL NOT NULL,
+            half TEXT, reason TEXT,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+            decided_by INTEGER REFERENCES employees(id), decided_at TEXT, decision_note TEXT, doctor_note TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')))""")
+        keep = [c for c in cols if c in ("id", "employee_id", "leave_type", "start_date", "end_date", "days", "reason",
+                                          "status", "decided_by", "decided_at", "decision_note", "doctor_note", "created_at")]
+        conn.execute(f"INSERT INTO leave_requests_new ({', '.join(keep)}) SELECT {', '.join(keep)} FROM leave_requests")
+        conn.execute("DROP TABLE leave_requests")
+        conn.execute("ALTER TABLE leave_requests_new RENAME TO leave_requests")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status)")
+        conn.execute("PRAGMA foreign_keys = ON")
     lcols = {r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")}
     if "doctor_note" not in lcols:
         conn.execute("ALTER TABLE leave_requests ADD COLUMN doctor_note TEXT")

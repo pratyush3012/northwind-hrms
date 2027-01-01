@@ -29,7 +29,17 @@ def avatar(pid, name, cls=""):
 
 
 def register_filters(app):
-    app.jinja_env.globals.update(csrf_token=csrf_token, ROLE_LABELS=ROLE_LABELS, HR=HR, MANAGER=MANAGER, avatar=avatar)
+    from .leave_rules import LABELS as LEAVE_LABELS
+    app.jinja_env.globals.update(csrf_token=csrf_token, ROLE_LABELS=ROLE_LABELS, HR=HR, MANAGER=MANAGER, avatar=avatar,
+                                 LEAVE_LABELS=LEAVE_LABELS)
+
+    @app.template_filter("days")
+    def days_filter(value):
+        """2.0 -> 2, 1.5 -> 1.5"""
+        if value is None:
+            return ""
+        v = round(float(value), 2)
+        return str(int(v)) if v.is_integer() else f"{v:g}"
 
     @app.template_filter("nice_date")
     def nice_date(value):
@@ -211,9 +221,13 @@ def employee_detail(eid):
     bal = leave.balances(db, g.user, eid, t)
     reqs = leave.list_for(db, g.user, "employee", employee_id=eid)[:10]
     from . import workplace
+    from .leave_rules import LABELS as LEAVE_LABELS
     return render_template("employee_detail.html", emp=emp, mgr=mgr, reports=reports, bal=bal, reqs=reqs,
                            can_decide=can_decide_leave(g.user, emp), today=t, team=workplace.team_of(db, emp),
-                           resignation=workplace.resignation_current(db, emp["id"]))
+                           resignation=workplace.resignation_current(db, emp["id"]),
+                           cards=leave.type_cards(db, g.user, eid, t),
+                           adj_log=leave.adjustment_log(db, g.user, eid) if is_hr(g.user) else [],
+                           adj_types=[(k, v) for k, v in LEAVE_LABELS.items() if k != "lop"])
 
 
 @bp.route("/employees/<int:eid>/edit", methods=["GET", "POST"])
@@ -367,7 +381,19 @@ def leave_page():
     others = employees.search(db, g.user, status="active") if is_hr(g.user) else []
     hols = [dict(r) for r in db.execute("SELECT date, name FROM holidays ORDER BY date")]
     return render_template("leave.html", bal=bal, reqs=reqs, today=t, others=others, holidays=hols,
-                           picker=leave.picker_data(db, g.user, t), values=request.args)
+                           picker=leave.picker_data(db, g.user, t), values=request.args,
+                           cards=leave.type_cards(db, g.user, g.user["id"], t))
+
+
+@bp.post("/employees/<int:eid>/leave-adjust")
+@login_required
+def leave_adjust(eid):
+    try:
+        leave.adjust(get_db(), g.user, eid, form_data(), today())
+        flash("Leave balance updated. The change and reason are in the history below.", "ok")
+    except AppError as e:
+        flash(e.message, "error")
+    return redirect(url_for("pages.employee_detail", eid=eid) + "#leave-bucket")
 
 
 @bp.post("/leave/apply")

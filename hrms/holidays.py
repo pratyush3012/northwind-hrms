@@ -12,7 +12,7 @@ def years(conn, today: date) -> list[int]:
 
 
 def for_year(conn, year: int):
-    return conn.execute("SELECT date, name FROM holidays WHERE substr(date, 1, 4) = ? ORDER BY date",
+    return conn.execute("SELECT date, name, optional FROM holidays WHERE substr(date, 1, 4) = ? ORDER BY date",
                         (str(year),)).fetchall()
 
 
@@ -34,7 +34,8 @@ def add(conn, user, data: dict) -> date:
         raise ValidationError("Keep the name under 80 characters.", "name")
     if conn.execute("SELECT 1 FROM holidays WHERE date = ?", (d.isoformat(),)).fetchone():
         raise ValidationError("There's already a holiday on that date.", "date")
-    conn.execute("INSERT INTO holidays (date, name) VALUES (?, ?)", (d.isoformat(), name))
+    optional = 1 if str(data.get("optional") or "").lower() in ("1", "on", "true", "yes") else 0
+    conn.execute("INSERT INTO holidays (date, name, optional) VALUES (?, ?, ?)", (d.isoformat(), name, optional))
     conn.commit()
     return d
 

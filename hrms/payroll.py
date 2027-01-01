@@ -66,6 +66,13 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
                           GROUP BY status""", (emp["id"], first.isoformat(), last.isoformat())).fetchall()
     counts = {r["status"]: r["n"] for r in att}
     lop_days = counts.get("absent", 0) + 0.5 * counts.get("half_day", 0)
+    absent_days = lop_days
+    for r in conn.execute("""SELECT start_date, end_date, half FROM leave_requests WHERE employee_id = ? AND status = 'approved'
+                             AND leave_type IN ('lop', 'sabbatical') AND start_date <= ? AND end_date >= ?""",
+                          (emp["id"], last.isoformat(), first.isoformat())):
+        s_, e_ = max(first, date.fromisoformat(r["start_date"])), min(last, date.fromisoformat(r["end_date"]))
+        span = [d for d in work if s_ <= d <= e_ and d >= paid_from]
+        lop_days += 0.5 if r["half"] and span else len(span)
 
     gross = round(emp["annual_ctc"] / 12)
     basic = round(gross * 0.5)
@@ -81,7 +88,8 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
     tds = round(annual_tax(emp["annual_ctc"]) / 12 * prorate)
     deductions = [("Provident fund (12% of basic)", pf), ("Professional tax", pt), ("Income tax (estimate)", tds)]
     if lop:
-        deductions.insert(0, (f"Loss of pay ({lop_days:g} day{'s' if lop_days != 1 else ''} absent)", lop))
+        what = "absent" if lop_days == absent_days else ("unpaid leave" if not absent_days else "absent or unpaid leave")
+        deductions.insert(0, (f"Loss of pay ({lop_days:g} day{'s' if lop_days != 1 else ''} {what})", lop))
     if joining_adj:
         deductions.insert(0, ("Days before joining", joining_adj))
     total_ded = sum(v for _, v in deductions)

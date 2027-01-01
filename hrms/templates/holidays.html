@@ -13,7 +13,7 @@
 <section class="card flush" data-reveal>
 <table class="table">
   <thead><tr><th>Date</th><th>Day</th><th>Holiday</th>{% if hr %}<th></th>{% endif %}</tr></thead>
-  <tbody>{% for h in rows %}<tr class="{{ 'dim' if h.date < today.isoformat() }}"><td>{{ h.date|short_date }} {{ h.date[:4] }}</td><td>{{ (h.date|nice_date)[:3] }}</td><td>{{ h.name }}</td>
+  <tbody>{% for h in rows %}<tr class="{{ 'dim' if h.date < today.isoformat() }}"><td>{{ h.date|short_date }} {{ h.date[:4] }}</td><td>{{ (h.date|nice_date)[:3] }}</td><td>{{ h.name }}{% if h.optional %} <span class="tag t-optional">Optional</span>{% endif %}</td>
     {% if hr %}<td class="right"><form method="post" action="{{ url_for('pages.holiday_delete', day=h.date) }}" data-confirm="Leave already booked keeps its day count. New requests will count {{ h.date|short_date }} as a working day." data-confirm-title="Remove {{ h.name }}?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Remove</button></form></td>{% endif %}</tr>
   {% else %}<tr><td colspan="4" class="muted">No holidays for {{ year }}.</td></tr>{% endfor %}</tbody>
 </table>
@@ -25,6 +25,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Date<input type="date" name="date" value="{{ values.get('date', '') }}" required></label>
     <label>Name<input name="name" maxlength="80" value="{{ values.get('name', '') }}" placeholder="Republic Day" required></label>
+    <label class="check"><input type="checkbox" name="optional" value="1"> Optional holiday (people pick 2 a year)</label>
     <button class="btn primary wide">Add holiday</button>
   </form>
   <p class="small muted">Leave already booked keeps the days it had. Only new requests skip the new date.</p>

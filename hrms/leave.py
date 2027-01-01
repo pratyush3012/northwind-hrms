@@ -5,7 +5,8 @@ from pathlib import Path
 
 from . import employees
 from .errors import NotFound, PermissionDenied, ValidationError
-from .leave_rules import LEAVE_TYPES, LeaveRuleError, check_new_request, get_balance
+from .leave_rules import (BASE_TYPES, EXTRA_TYPES, HALF_DAY_TYPES, LABELS, LEAVE_TYPES, LeaveRuleError,
+                          check_new_request, get_balance)
 from .permissions import can_decide_leave, is_hr, manages
 
 
@@ -16,9 +17,56 @@ def _parse(value, field):
         raise ValidationError("Use a date like 2027-01-15.", field)
 
 
-def balances(conn, user, employee_id, today: date) -> dict:
+def balances(conn, user, employee_id, today: date, every_type: bool = False) -> dict:
+    """Casual and sick (the brief's two) by default; every type with every_type=True."""
     emp = employees.get_for(conn, user, employee_id)
-    return {t: get_balance(conn, emp, t, today).as_dict() for t in LEAVE_TYPES}
+    types = LEAVE_TYPES if every_type else BASE_TYPES
+    return {t: get_balance(conn, emp, t, today).as_dict() for t in types}
+
+
+def type_cards(conn, user, employee_id, today: date) -> list[dict]:
+    """The other leave types with what's left, for the leave page."""
+    emp = employees.get_for(conn, user, employee_id)
+    out = []
+    for t, cfg in EXTRA_TYPES.items():
+        b = get_balance(conn, emp, t, today).as_dict()
+        start = date.fromisoformat(emp["join_date"]) + timedelta(days=cfg.get("min_service", 0))
+        out.append({"type": t, "label": cfg["label"], "note": cfg["note"], "unpaid": cfg.get("unpaid", False),
+                    "hr_only": cfg.get("hr_only", False), "eligible_from": start.isoformat() if start > today else None, **b})
+    return out
+
+
+def adjust(conn, user, employee_id, data: dict, today: date) -> None:
+    """HR adds days to (or takes days from) someone's leave for this year, with a reason."""
+    if not is_hr(user):
+        raise PermissionDenied("Only HR can add or take away leave days.")
+    emp = employees.get(conn, employee_id)
+    t = (data.get("leave_type") or "").strip()
+    if t not in LEAVE_TYPES or t == "lop":
+        raise ValidationError("Pick a leave type that has a balance.", "leave_type")
+    try:
+        days = float(data.get("days"))
+    except (TypeError, ValueError):
+        raise ValidationError("Days must be a number, like 2 or -1 or 0.5.", "days")
+    if days == 0 or abs(days) > 60 or (days * 2) != int(days * 2):
+        raise ValidationError("Use whole or half days, between -60 and 60, not 0.", "days")
+    reason = (data.get("reason") or "").strip()
+    if len(reason) < 3:
+        raise ValidationError("Say why, for example: comp off for the launch weekend.", "reason")
+    if days < 0:
+        left = get_balance(conn, emp, t, today).available or 0
+        if -days > left:
+            raise ValidationError(f"{emp['name']} has only {left} {LABELS[t].lower()} day(s) free, so you can take "
+                                  f"away at most that.", "days")
+    conn.execute("""INSERT INTO leave_adjustments (employee_id, leave_type, year, month, days, reason, added_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)""", (emp["id"], t, today.year, today.month, days, reason[:300], user["id"]))
+    conn.commit()
+
+
+def adjustment_log(conn, user, employee_id) -> list:
+    employees.get_for(conn, user, employee_id)
+    return conn.execute("""SELECT a.*, e.name AS added_by_name FROM leave_adjustments a LEFT JOIN employees e ON e.id = a.added_by
+                           WHERE a.employee_id = ? ORDER BY a.id DESC""", (employee_id,)).fetchall()
 
 
 CASUAL_NOTICE_DAYS = 3        # policy 3.4: casual leave at least 3 working days ahead
@@ -101,6 +149,9 @@ def apply(conn, user, data: dict, today: date, note_upload=None) -> int:
         raise ValidationError("Start date is required.", "start_date")
     start = _parse(data.get("start_date"), "start_date")
     end = _parse(data.get("end_date") or data.get("start_date"), "end_date")
+    half = (data.get("half") or "").strip().lower() or None
+    if half in ("full", "none"):
+        half = None
     reason = (data.get("reason") or "").strip()
     if len(reason) > 500:
         raise ValidationError("Keep the reason under 500 characters.", "reason")
@@ -108,7 +159,7 @@ def apply(conn, user, data: dict, today: date, note_upload=None) -> int:
         raise ValidationError(f"{start.year} is closed, so leave can't be added to it any more. "
                               "Ask HR if a past record needs fixing.", "start_date")
     try:
-        days = check_new_request(conn, emp, leave_type, start, end)
+        days = check_new_request(conn, emp, leave_type, start, end, half=half)
     except LeaveRuleError as e:
         raise ValidationError(e.message, e.field)
     on_behalf = is_hr(user) and target_id != user["id"]
@@ -122,9 +173,9 @@ def apply(conn, user, data: dict, today: date, note_upload=None) -> int:
     if note and leave_type != "sick":
         raise ValidationError("Doctor's notes go with sick leave.", "doctor_note")
     cur = conn.execute(
-        """INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, reason, status, doctor_note)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)""",
-        (emp["id"], leave_type, start.isoformat(), end.isoformat(), days, reason, note))
+        """INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, half, reason, status, doctor_note)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
+        (emp["id"], leave_type, start.isoformat(), end.isoformat(), days, half, reason, note))
     conn.commit()
     return cur.lastrowid
 
@@ -152,6 +203,8 @@ def decide(conn, user, request_id, approve: bool, note: str = "") -> None:
         raise PermissionDenied("You can only approve or reject leave for your own team.")
     if req["status"] != "pending":
         raise ValidationError(f"This request is already {req['status']}.")
+    if EXTRA_TYPES.get(req["leave_type"], {}).get("hr_only") and not is_hr(user):
+        raise PermissionDenied(f"{LABELS[req['leave_type']]} leave is approved by HR.")
     conn.execute(
         """UPDATE leave_requests SET status = ?, decided_by = ?, decided_at = datetime('now'), decision_note = ?
            WHERE id = ?""", ("approved" if approve else "rejected", user["id"], (note or "").strip()[:500], req["id"]))
@@ -224,6 +277,8 @@ def picker_data(conn, user, today: date) -> dict:
     wfh = conn.execute("""SELECT date FROM wfh_requests WHERE employee_id = ? AND status IN ('pending', 'approved')""",
                        (emp["id"],)).fetchall()
     bal = balances(conn, user, user["id"], today)
+    from .leave_rules import optional_dates
+    left = {c["type"]: c["available"] for c in type_cards(conn, user, user["id"], today)}
     return {
         "today": today.isoformat(), "year": year, "join_date": emp["join_date"],
         "holidays": {d.isoformat(): n for d, n in holiday_dates(conn).items()},
@@ -235,4 +290,9 @@ def picker_data(conn, user, today: date) -> dict:
         "note_after": NOTE_AFTER_DAYS,
         "holiday_years": sorted({d.year for d in holiday_dates(conn)}),
         "entitlement": {"casual": bal["casual"]["entitlement"], "sick": bal["sick"]["entitlement"]},
+        "types": {t: {"label": cfg["label"], "days": cfg["days"], "left": left.get(t), "per_request": cfg.get("per_request"),
+                      "only_optional": cfg.get("only_optional", False), "note": cfg["note"]}
+                  for t, cfg in EXTRA_TYPES.items()},
+        "optional": {d.isoformat(): n for d, n in optional_dates(conn).items()},
+        "half_types": list(HALF_DAY_TYPES),
     }

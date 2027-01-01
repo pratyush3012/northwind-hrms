@@ -230,6 +230,29 @@ year's list is out, every weekday counts as a working day, and the leave calenda
 and past requests stay as history. Someone who still has active direct reports can't be
 deactivated until they're moved, and the last HR admin can't be deactivated or demoted.
 
+## More leave types (beyond the brief)
+
+The brief's two types, casual and sick, keep exactly the rules above. These were added because
+Indian companies have them, and HR asked for them:
+
+| Type | Rule |
+|---|---|
+| Maternity | 182 calendar days (26 weeks, Maternity Benefit Act), after 80 days of service, paid |
+| Paternity | 5 working days a year, paid |
+| Bereavement | Up to 3 working days at a time, 5 a year, paid |
+| Marriage | 5 working days once while employed, after 3 months, paid |
+| Optional holiday | 2 a year, only on dates in the optional holiday list (HR marks a holiday as optional) |
+| Loss of pay | No limit, unpaid: cut from that month's payslip |
+| Sabbatical | Up to 90 calendar days, once, after 3 years, unpaid, approved by HR only |
+
+- **Half days.** Casual, sick and loss of pay can be taken as a first or second half of one day
+  (0.5 of a day). Balances show halves.
+- **HR adjustments.** On a person's profile HR can add days to or take days from any type with a
+  balance, for the current year, with a reason. Casual days added count from that month. Every
+  change is listed with who made it and why. Days can't be taken below what's free.
+- **Optional holidays** are working days for everyone who doesn't book them.
+- **Loss of pay and sabbatical** days in a month are added to absences on the payslip.
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

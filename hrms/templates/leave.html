@@ -5,6 +5,19 @@
 <section class="card" data-reveal>{% include "_balance.html" %}
   <p class="muted small">Casual leave lands 1 day on the 1st of each month and doesn't carry over to next year. You can book a later month using the credit you'll have by then. Sick leave is all credited on 1 January. Weekends and <a href="{{ url_for('pages.holidays') }}">company holidays</a> aren't counted. Pending requests hold days until they're decided.</p>
 </section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Other leave</h2><small class="muted">Maternity, paternity and the rest, with what's left for you</small></div>
+  <div class="type-cards">
+    {% for c in cards %}
+    <div class="type-card{{ ' unpaid' if c.unpaid }}">
+      <b>{{ c.label }}</b>
+      <span class="tc-left">{% if c.eligible_from %}<small>You can take it from</small> {{ c.eligible_from|short_date }} {{ c.eligible_from[:4] }}{% elif c.available is none %}No limit{% else %}{{ c.available|days }}<small> of {{ c.entitlement|days }} left</small>{% endif %}</span>
+      <small class="muted">{{ c.note }}</small>
+      {% if c.pending %}<small class="tag wait">{{ c.pending|days }} pending</small>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
 <section class="card" id="apply" data-reveal>
   <div class="card-head"><h2>Apply for leave</h2><small class="muted">Tap a start day, then an end day. It goes to {{ 'your manager' if g.user.manager_id else 'HR' }}.</small></div>
   <form method="post" action="{{ url_for('pages.leave_apply') }}" class="picker" novalidate enctype="multipart/form-data" data-picker='{{ picker|tojson }}' data-mode="leave">
@@ -20,9 +33,20 @@
         {% for o in others if o.id != g.user.id %}<option value="{{ o.id }}" {{ 'selected' if values.get('employee_id')|string == o.id|string }}>{{ o.name }}</option>{% endfor %}</select>
         <small>Warnings here are for your own balance. For someone else, the server checks theirs.</small></label>
       {% endif %}
+      {% set vt = values.get('leave_type') or 'casual' %}
       <div class="type-pick" role="radiogroup" aria-label="Leave type">
-        <label><input type="radio" name="leave_type" value="casual" {{ 'checked' if values.get('leave_type') != 'sick' }}><span>Casual<small>{{ bal.casual.available }} free now</small></span></label>
-        <label><input type="radio" name="leave_type" value="sick" {{ 'checked' if values.get('leave_type') == 'sick' }}><span>Sick<small>{{ bal.sick.available }} left</small></span></label>
+        <label><input type="radio" name="leave_type" value="casual" {{ 'checked' if vt == 'casual' }}><span>Casual<small>{{ bal.casual.available|days }} free now</small></span></label>
+        <label><input type="radio" name="leave_type" value="sick" {{ 'checked' if vt == 'sick' }}><span>Sick<small>{{ bal.sick.available|days }} left</small></span></label>
+        {% for c in cards %}
+        <label class="more-type"><input type="radio" name="leave_type" value="{{ c.type }}" {{ 'checked' if vt == c.type }}><span>{{ c.label }}<small>{% if c.available is none %}No limit, unpaid{% else %}{{ c.available|days }} left{% endif %}</small></span></label>
+        {% endfor %}
+      </div>
+      <button type="button" class="linkbtn more-types-btn" data-more-types>Show all leave types</button>
+      <p class="type-note muted small" data-type-note></p>
+      <div class="seg half-seg" role="radiogroup" aria-label="Full or half day" data-half-box>
+        {% for v, lbl in (('', 'Full day'), ('first', 'First half'), ('second', 'Second half')) %}
+        <label><input type="radio" name="half" value="{{ v }}" {{ 'checked' if (values.get('half') or '') == v }}><span>{{ lbl }}</span></label>
+        {% endfor %}
       </div>
       <div class="meter-ring">
         <div class="gauge"><svg viewBox="0 0 92 92" aria-hidden="true"><circle class="track" cx="46" cy="46" r="38"/><circle class="fill" data-pk-ring cx="46" cy="46" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"/></svg><span data-pk-left>0</span></div>

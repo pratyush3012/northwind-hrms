@@ -287,6 +287,8 @@
     var ring = form.querySelector("[data-pk-ring]"), left = form.querySelector("[data-pk-left]");
     var daysEl = form.querySelector("[data-pk-days]"), rangeEl = form.querySelector("[data-pk-range]");
     var forSel = form.querySelector("[data-pk-for]"), noteBox = form.querySelector("[data-pk-note]");
+    var halfBox = form.querySelector("[data-half-box]"), typeNote = form.querySelector("[data-type-note]");
+    var typePick = form.querySelector(".type-pick"), moreBtn = form.querySelector("[data-more-types]");
     var C = 238.76, MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     var parse = function (v) { if (!v) return null; var p = v.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); };
@@ -317,6 +319,7 @@
         var hol = P.holidays[k], tk = mode === "leave" ? takenBy(k) : (wfhSet[k] ? 1 : null);
         if (isWeekend(d)) { cls.push("off"); }
         if (hol) { cls.push("hol"); lab = hol; }
+        if (!hol && P.optional && P.optional[k]) { cls.push("opt"); lab = "Optional"; }
         if (tk) { cls.push("taken"); lab = mode === "leave" ? (tk.status === "pending" ? "Pending" : "Booked") : "Requested"; }
         if (mode === "wfh" && !tk && takenBy(k)) { cls.push("taken"); lab = "On leave"; }
         if (d < today) cls.push("past");
@@ -357,27 +360,43 @@
         show(warnBox, warn); show(okBox, warn ? "" : ok);
         return;
       }
-      var days = range().filter(function (d) { return !isWeekend(d) && !P.holidays[iso(d)]; }).length;
-      var t = type(), avail = t === "sick" ? P.sick_left : (start && start.getFullYear() === P.year ? P.casual_room[String(start.getMonth() + 1)] : P.casual_room[String(today.getMonth() + 1)]);
-      var ent = P.entitlement[t] || 1;
+      var t = type(), X = (P.types || {})[t];
+      var halfSel = form.querySelector("[name=half]:checked"), half = halfSel ? halfSel.value : "";
+      var canHalf = (P.half_types || []).indexOf(t) >= 0 && (!end || !start || iso(end) === iso(start));
+      if (halfBox) halfBox.classList.toggle("hidden", !canHalf);
+      if (!canHalf) half = "";
+      var days;
+      if (X && X.only_optional) days = range().filter(function (d) { return P.optional && P.optional[iso(d)]; }).length;
+      else if (X && X.days === "calendar") days = range().length;
+      else days = range().filter(function (d) { return !isWeekend(d) && !P.holidays[iso(d)]; }).length;
+      if (half && days) days = 0.5;
+      var avail = X ? X.left : (t === "sick" ? P.sick_left : (start && start.getFullYear() === P.year ? P.casual_room[String(start.getMonth() + 1)] : P.casual_room[String(today.getMonth() + 1)]));
+      var ent = X ? Math.max(X.left || 1, 1) : (P.entitlement[t] || 1);
+      var label = X ? X.label.toLowerCase() : t;
+      if (typeNote) typeNote.textContent = X ? X.note : (t === "casual" ? "Needs 3 working days' notice. One day is credited each month." : "Over 2 days in a row needs a doctor's note.");
       if (start) {
         var b = end || start, skipped = range().length - days;
-        daysEl.textContent = days + (days === 1 ? " working day" : " working days");
+        var unit = X && X.days === "calendar" ? " day" : " working day";
+        daysEl.textContent = days + (days === 1 ? unit : unit + "s");
         rangeEl.textContent = start.toDateString().slice(4, 10) + (iso(b) !== iso(start) ? " to " + b.toDateString().slice(4, 10) : "") + (skipped ? " · " + skipped + " weekend or holiday day" + (skipped === 1 ? "" : "s") + " skipped" : "");
         var clash = null; range().some(function (d) { clash = takenBy(iso(d)); return !!clash; });
         if (start < join) warn = "That's before your joining date.";
-        else if (b.getFullYear() !== start.getFullYear()) warn = "A request can't cross into a new year. Split it into two.";
+        else if (b.getFullYear() !== start.getFullYear() && !(X && X.days === "calendar")) warn = "A request can't cross into a new year. Split it into two.";
+        else if (X && X.only_optional && days < range().length) warn = "Pick dates from the optional holiday list. They're marked Optional on the calendar.";
         else if (days === 0) warn = "These dates are only weekends or holidays, so no leave is needed.";
         else if (clash) warn = "These dates overlap your " + clash.status + " " + clash.leave_type + " leave (" + clash.start_date + " to " + clash.end_date + ").";
         else if (t === "casual" && forSelf() && P.casual_earliest && iso(start) < P.casual_earliest) warn = "Casual leave needs 3 working days' notice, so the earliest start is " + parse(P.casual_earliest).toDateString().slice(0, 10) + ". If you're unwell, pick sick leave.";
-        else if (forSelf() && start.getFullYear() === P.year && days > avail) warn = "Not enough " + t + " leave: this needs " + days + ", and " + avail + " can be booked for " + MONTHS[start.getMonth()] + (t === "casual" ? " (casual lands 1 a month)." : ".");
-        else ok = forSelf() ? "Looks good. You'll have " + Math.max(0, avail - days) + " " + t + " day" + (avail - days === 1 ? "" : "s") + " left after this." : "The server will check their balance when you send it.";
+        else if (X && X.per_request && days > X.per_request) warn = X.label + " leave is up to " + X.per_request + " days at a time. This is " + days + ".";
+        else if (forSelf() && avail != null && start.getFullYear() === P.year && days > avail) warn = "Not enough " + label + " leave: this needs " + days + ", and " + avail + " can be booked" + (X ? "." : " for " + MONTHS[start.getMonth()] + (t === "casual" ? " (casual lands 1 a month)." : "."));
+        else if (avail == null) ok = "Looks good. This leave is unpaid, so it's cut from that month's pay.";
+        else ok = forSelf() ? "Looks good. You'll have " + Math.max(0, avail - days) + " " + label + " day" + (avail - days === 1 ? "" : "s") + " left after this." : "The server will check their balance when you send it.";
         if (!warn && t === "sick" && days > (P.note_after || 2)) ok += " Attach a doctor's note, since this is more than " + (P.note_after || 2) + " days.";
         if (!warn && P.holiday_years && P.holiday_years.indexOf(start.getFullYear()) < 0) ok += " The " + start.getFullYear() + " holiday list isn't out yet, so every weekday counts.";
-        setRing(forSelf() ? Math.max(0, avail - (warn ? 0 : days)) : avail, ent);
+        if (avail == null) { setRing(1, 1); left.textContent = "-"; }
+        else setRing(forSelf() ? Math.max(0, avail - (warn ? 0 : days)) : avail, ent);
       } else {
         daysEl.textContent = "0 days"; rangeEl.textContent = "Tap a start day, then an end day";
-        setRing(avail, ent);
+        if (avail == null) { setRing(1, 1); left.textContent = "-"; } else setRing(avail, ent);
       }
       show(warnBox, warn); show(okBox, warn ? "" : ok);
       if (noteBox) noteBox.classList.toggle("show", t === "sick");
@@ -393,12 +412,21 @@
     });
     grid.addEventListener("mouseover", function (e) {
       var b = e.target.closest("[data-d]"); if (!b || mode === "wfh" || !start || end) return;
-      hover = parse(b.getAttribute("data-d")); draw();
+      /* redraw only when the pointer moves to another day: redrawing under the pointer on every
+         mouseover replaced the button between press and release, so the end day's click was lost */
+      var k = b.getAttribute("data-d");
+      if (hover && iso(hover) === k) return;
+      hover = parse(k); draw();
     });
     grid.addEventListener("mouseleave", function () { if (hover) { hover = null; draw(); } });
     form.querySelector("[data-pk-prev]").addEventListener("click", function () { view.setMonth(view.getMonth() - 1); draw(); });
     form.querySelector("[data-pk-next]").addEventListener("click", function () { view.setMonth(view.getMonth() + 1); draw(); });
     $$("[name=leave_type]", form).forEach(function (r) { r.addEventListener("change", update); });
+    $$("[name=half]", form).forEach(function (r) { r.addEventListener("change", update); });
+    if (moreBtn && typePick) moreBtn.addEventListener("click", function () {
+      var all = typePick.classList.toggle("all");
+      moreBtn.textContent = all ? "Show fewer" : "Show all leave types";
+    });
     if (forSel) forSel.addEventListener("change", update);
     [inStart, inEnd].forEach(function (inp) { if (inp) inp.addEventListener("change", function () {
       start = parse(inStart.value); end = inEnd ? parse(inEnd.value) : null;

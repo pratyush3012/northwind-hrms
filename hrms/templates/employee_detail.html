@@ -71,6 +71,36 @@
   </section>
 </div>
 
+<section class="card" id="leave-bucket" data-reveal>
+  <div class="card-head"><h2>All leave types</h2><small class="muted">{{ today.year }}</small></div>
+  <div class="table-scroll">
+  <table class="table stack">
+    <thead><tr><th>Type</th><th>Allowed</th><th>Taken</th><th>Pending</th><th>Left</th></tr></thead>
+    <tbody>
+      {% for t, b in bal.items() %}<tr><td><b>{{ LEAVE_LABELS[t] }}</b></td><td>{{ b.entitlement|days }}</td><td>{{ b.used|days }}</td><td>{{ b.pending|days }}</td><td><b>{{ b.available|days }}</b></td></tr>{% endfor %}
+      {% for c in cards %}<tr><td><b>{{ c.label }}</b>{% if c.unpaid %} <small class="muted">unpaid</small>{% endif %}</td><td>{{ c.entitlement|days if c.entitlement is not none else 'No limit' }}</td><td>{{ c.used|days }}</td><td>{{ c.pending|days }}</td><td><b>{% if c.eligible_from %}From {{ c.eligible_from|short_date }} {{ c.eligible_from[:4] }}{% else %}{{ c.available|days if c.available is not none else '-' }}{% endif %}</b></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if g.user.role == HR %}
+  <h3 class="sub">Add or take away days</h3>
+  <form method="post" action="{{ url_for('pages.leave_adjust', eid=emp.id) }}" class="form adjust-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Leave type<select name="leave_type">{% for k, lbl in adj_types %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></label>
+    <label>Days<input type="number" name="days" step="0.5" min="-60" max="60" placeholder="2 or -1" required></label>
+    <label class="grow">Reason<input name="reason" maxlength="300" placeholder="For example: comp off for the launch weekend" required></label>
+    <button class="btn primary">Save</button>
+  </form>
+  <p class="muted small">Adds to (or takes from) {{ emp.name }}'s {{ today.year }} balance straight away. Use a minus sign to take days away.</p>
+  {% if adj_log %}
+  <ul class="timeline">
+    {% for a in adj_log %}<li><b>{{ '+' if a.days > 0 }}{{ a.days|days }} {{ LEAVE_LABELS.get(a.leave_type, a.leave_type) }}</b> for {{ a.year }}
+      <small class="muted block">{{ a.added_by_name }} · {{ a.created_at[:10] }} · {{ a.reason }}</small></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+
 <section class="card" data-reveal>
   <div class="card-head"><h2>Recent leave</h2>{% if me %}<a href="{{ url_for('pages.leave_page') }}">Apply</a>{% endif %}</div>
   {% include "_requests.html" %}
