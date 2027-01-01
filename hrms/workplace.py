@@ -240,6 +240,9 @@ def resignation_decide(conn, user, rid, accept: bool, note: str = "") -> None:
     conn.execute("UPDATE resignations SET status = ?, decided_by = ?, decided_at = datetime('now'), note = ? WHERE id = ?",
                  ("accepted" if accept else "rejected", user["id"], (note or "").strip()[:500], rid))
     conn.commit()
+    if accept:
+        from . import lifecycle
+        lifecycle.start(conn, None, owner["id"], "offboarding", date.fromisoformat(r["last_working_day"]))
 
 
 def resignation_withdraw(conn, user, rid) -> None:

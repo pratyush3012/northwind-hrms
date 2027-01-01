@@ -94,6 +94,8 @@ def register_filters(app):
                 counts["approvals"] += sum(attendance.pending_counts(db, u).values())
                 from . import claims as _claims
                 counts["approvals"] += _claims.pending_count(db, u)
+                from . import lifecycle as _life
+                counts["documents"] = _life.pending_documents(db, u)
             if is_hr(u):
                 counts["tickets"] = db.execute("SELECT COUNT(*) FROM tickets WHERE status = 'open'").fetchone()[0]
             else:
@@ -235,6 +237,7 @@ def employee_detail(eid):
                            resignation=workplace.resignation_current(db, emp["id"]),
                            cards=leave.type_cards(db, g.user, eid, t),
                            kit=__import__("hrms.claims", fromlist=["x"]).assets_of(db, g.user, eid),
+                           journey={k: __import__("hrms.lifecycle", fromlist=["x"]).progress(db, eid, k) for k in ("onboarding", "offboarding")},
                            adj_log=leave.adjustment_log(db, g.user, eid) if is_hr(g.user) else [],
                            adj_types=[(k, v) for k, v in LEAVE_LABELS.items() if k != "lop"])
 

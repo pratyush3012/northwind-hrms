@@ -426,3 +426,39 @@ def load_assets_and_claims(conn) -> str:
                       (t - timedelta(days=ago - 5)).isoformat() if status == "paid" else None))
     conn.commit()
     return json.dumps({"notes": [f"{sum(n.values())} assets and {len(samples)} expense claims"]})
+
+
+def load_lifecycle(conn) -> str:
+    """Made up joining and exit lists: the three newest joiners get an onboarding list, done up to today, and
+    one employee gets an accepted resignation a few weeks out, with the exit list started."""
+    from datetime import date, timedelta
+
+    from . import lifecycle
+    from .config import today
+
+    t = today()
+    hr = conn.execute("SELECT id FROM employees WHERE role = 'hr_admin' ORDER BY id LIMIT 1").fetchone()
+    hr_id = hr[0] if hr else None
+    newest = conn.execute("SELECT id, join_date FROM employees WHERE is_active = 1 AND role = 'employee' "
+                          "ORDER BY join_date DESC LIMIT 3").fetchall()
+    made = 0
+    for p in newest:
+        made += lifecycle.start(conn, None, p["id"], "onboarding", date.fromisoformat(p["join_date"]))
+        conn.execute("UPDATE checklist_items SET done_at = due_on, done_by = ? WHERE employee_id = ? AND kind = 'onboarding' "
+                     "AND due_on < ?", (hr_id, p["id"], t.isoformat()))
+    leaver = conn.execute(
+        "SELECT e.id FROM employees e WHERE e.is_active = 1 AND e.role = 'employee' AND e.manager_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM resignations r WHERE r.employee_id = e.id) "
+        "AND e.id NOT IN ({}) ORDER BY e.join_date LIMIT 1".format(",".join(str(p["id"]) for p in newest) or "0")).fetchone()
+    if leaver:
+        lwd = t + timedelta(days=18)
+        mgr = conn.execute("SELECT manager_id FROM employees WHERE id = ?", (leaver[0],)).fetchone()[0]
+        conn.execute("INSERT INTO resignations (employee_id, reason, submitted_on, notice_days, last_working_day, status, "
+                     "decided_by, decided_at, note) VALUES (?, ?, ?, 30, ?, 'accepted', ?, ?, ?)",
+                     (leaver[0], "Moving to another city for family reasons.", (t - timedelta(days=12)).isoformat(),
+                      lwd.isoformat(), mgr, (t - timedelta(days=11)).isoformat(), "Thanks for everything, all the best."))
+        made += lifecycle.start(conn, None, leaver[0], "offboarding", lwd)
+        conn.execute("UPDATE checklist_items SET done_at = ?, done_by = ? WHERE employee_id = ? AND kind = 'offboarding' "
+                     "AND step = 'Plan the handover of work'", ((t - timedelta(days=3)).isoformat(), mgr, leaver[0]))
+    conn.commit()
+    return f"{made} checklist steps"

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">ID proofs, bank proof, certificates · PDF, JPG or PNG up to 3 MB</p><h1>{{ 'Documents' if not emp or emp.id == g.user.id else emp.name ~ "'s documents" }}</h1></div></header>
+{% if g.user.role == HR %}
+<nav class="tabs sub-tabs" data-reveal><a href="{{ url_for('life.documents') }}" class="{{ 'on' if tab == 'mine' and (not emp or emp.id == g.user.id) }}">Mine</a><a href="?tab=review&status=submitted" class="{{ 'on' if tab == 'review' }}">To check</a>{% if emp and emp.id != g.user.id %}<a class="on" href="#">{{ emp.name }}</a>{% endif %}</nav>
+{% endif %}
+{% if tab == 'review' %}
+<nav class="tabs sub-tabs" data-reveal>{% for s in ('submitted', 'verified', 'rejected') %}<a href="?tab=review&status={{ s }}" class="{{ 'on' if status == s }}">{{ {'submitted': 'Waiting', 'verified': 'Checked', 'rejected': 'Sent back'}[s] }}</a>{% endfor %}</nav>
+{% endif %}
+<div class="{{ 'grid2 wide-left' if tab != 'review' }}">
+<section class="card flush" data-reveal>
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr>{% if tab == 'review' %}<th>Employee</th>{% endif %}<th>Document</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in rows %}
+    <tr>{% if tab == 'review' %}<td><a href="{{ url_for('life.documents', eid=d.employee_id) }}">{{ d.employee_name }}</a></td>{% endif %}
+      <td><b>{{ d.kind }}</b><small class="muted block"><a href="{{ url_for('life.document_file', did=d.id) }}" target="_blank" rel="noopener">{{ d.original_name }}</a> · {{ d.uploaded_at[:10]|nice_date }}</small></td>
+      <td><span class="status s-{{ {'submitted': 'pending', 'verified': 'approved', 'rejected': 'rejected'}[d.status] }}">{{ {'submitted': 'Waiting for HR', 'verified': 'Checked', 'rejected': 'Sent back'}[d.status] }}</span>{% if d.note %}<small class="muted block">{{ d.note }}</small>{% endif %}</td>
+      <td class="right row-actions">{% if g.user.role == HR and d.status == 'submitted' %}
+        <form method="post" action="{{ url_for('life.document_action', did=d.id, action='verify') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Looks right</button></form>
+        <form method="post" action="{{ url_for('life.document_action', did=d.id, action='reject') }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="note" class="note-in" placeholder="What's wrong?" maxlength="300" required><button class="btn small ghost">Send back</button></form>
+      {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}{{ 'Nothing to check.' if tab == 'review' else 'No documents yet.' }}</div>{% endif %}
+</section>
+{% if tab != 'review' %}
+<section class="card" data-reveal data-tour="doc-upload">
+  <div class="card-head"><h2>Upload</h2></div>
+  <form method="post" class="form" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if emp and emp.id != g.user.id %}<input type="hidden" name="eid" value="{{ emp.id }}">{% endif %}
+    <label>What is it<select name="kind">{% for k in kinds %}<option {{ 'disabled' if k in have and k != 'Other' }}>{{ k }}{{ ' (uploaded)' if k in have and k != 'Other' }}</option>{% endfor %}</select></label>
+    <label>File<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></label>
+    <button class="btn primary wide">Upload</button>
+  </form>
+  <p class="muted small">Only you and HR can open these files.</p>
+</section>
+{% endif %}
+</div>
+{% endblock %}

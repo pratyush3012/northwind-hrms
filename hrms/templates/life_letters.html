@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Letters{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Made from your record, with a reference number, ready to print or save as PDF</p><h1>Letters</h1></div></header>
+<div class="grid2 wide-left">
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>{{ 'Issued letters' if g.user.role == HR else 'My letters' }}</h2></div>
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr><th>Letter</th>{% if g.user.role == HR %}<th>For</th>{% endif %}<th>Issued</th></tr></thead>
+    <tbody>{% for l in rows %}<tr><td><a href="{{ url_for('life.letter', lid=l.id) }}" target="_blank" rel="noopener"><b>{{ kinds[l.kind][0] }}</b></a><small class="muted block">{{ l.ref }}</small></td>{% if g.user.role == HR %}<td>{{ l.employee_name }}</td>{% endif %}<td>{{ l.issued_on|nice_date }}<small class="muted block">by {{ l.issued_by_name }}</small></td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}No letters yet.</div>{% endif %}
+</section>
+<section class="card" data-reveal data-tour="letter-form">
+  <div class="card-head"><h2>Make a letter</h2></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if people %}<label>For<select name="employee_id">{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == g.user.id }}>{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Letter<select name="kind">{% for k, v in kinds.items() if v[1] == 'self' or g.user.role == HR %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select></label>
+    <label>For what <small>Optional, for example: bank loan, visa, new flat</small><input name="purpose" maxlength="120"></label>
+    <button class="btn primary wide">Make letter</button>
+  </form>
+  <p class="muted small">{% if g.user.role == HR %}Experience and relieving letters open on or after the last working day. Relieving waits for the exit checklist.{% else %}Need an experience or relieving letter? HR issues those after your last working day.{% endif %}</p>
+</section>
+</div>
+{% endblock %}

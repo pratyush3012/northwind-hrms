@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ emp.name }} · checklist{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">{% if g.user.role == HR or g.user.id != emp.id %}<a href="{{ url_for('life.board') }}">Joining and exit</a> · {% endif %}<a href="{{ url_for('pages.employee_detail', eid=emp.id) }}">{{ emp.name }}</a></p><h1>{{ 'My checklist' if g.user.id == emp.id else 'Checklist' }}</h1></div></header>
+{% if not lists %}
+<section class="card" data-reveal><div class="empty">{{ icon('check') }}No joining or exit checklist for {{ 'you' if g.user.id == emp.id else emp.name }}.</div>
+{% if g.user.role == HR %}
+<form method="post" action="{{ url_for('life.start_exit', eid=emp.id) }}" class="inline-form pad"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Start an exit list, last working day <input type="date" name="last_day" required></label><button class="btn ghost">Start</button></form>
+{% endif %}</section>
+{% endif %}
+{% for kind, items in lists.items() %}
+{% set done = items|selectattr('done_at')|list|length %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>{{ 'Joining' if kind == 'onboarding' else 'Leaving' }}</h2><small class="muted">{{ done }} of {{ items|length }} done</small></div>
+  <div class="meter pad-x"><i style="width: {{ (100 * done / items|length)|round|int }}%"></i></div>
+  <ul class="steps">
+    {% for s in items %}
+    {% set late = not s.done_at and s.due_on < today.isoformat() %}
+    <li class="{{ 'done' if s.done_at }} {{ 'late' if late }}">
+      {% if s.can_tick %}
+      <form method="post" action="{{ url_for('life.toggle', item_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="tick" aria-label="{{ 'Open again' if s.done_at else 'Mark done' }}" title="{{ 'Open again' if s.done_at else 'Mark done' }}">{{ icon('check') }}</button></form>
+      {% else %}<span class="tick ro">{{ icon('check') }}</span>{% endif %}
+      <div><b>{{ s.step }}</b>
+        <small class="muted block"><span class="owner o-{{ s.owner }}">{{ s.owner_label }}</span> · {{ 'done ' ~ (s.done_at|nice_date) ~ (' by ' ~ s.done_by_name if s.done_by_name else '') if s.done_at else ('was due ' if late else 'due ') ~ (s.due_on|nice_date) }}</small>
+        {% if s.step.startswith('Return the laptop') and not s.done_at %}
+          <small class="block">{% if kit %}Still with them: {% for a in kit %}<b>{{ a.tag }}</b> {{ a.name }}{{ ', ' if not loop.last }}{% endfor %}. {% if g.user.role == HR %}<a href="{{ url_for('claims.assets', q=emp.name) }}">Take back</a>{% endif %}{% else %}Nothing is with them now.{% endif %}</small>
+        {% elif s.step.startswith('Upload ID proof') %}
+          <small class="block"><a href="{{ url_for('life.documents', eid=emp.id if emp.id != g.user.id else None) }}">Documents</a></small>
+        {% elif s.step.startswith('Issue experience') and g.user.role == HR %}
+          <small class="block"><a href="{{ url_for('life.letters') }}">Letters</a></small>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Joining and exit{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Checklists for new joiners and people leaving</p><h1>Joining and exit</h1></div></header>
+<nav class="tabs sub-tabs" data-reveal><a href="?kind=onboarding" class="{{ 'on' if kind == 'onboarding' }}">Joining</a><a href="?kind=offboarding" class="{{ 'on' if kind == 'offboarding' }}">Leaving</a></nav>
+<div class="grid2 wide-left">
+<section class="card flush" data-reveal data-tour="life-list">
+  {% if rows %}
+  <table class="table stack">
+    <thead><tr><th>Person</th><th>{{ 'Joins' if kind == 'onboarding' else 'Last day' }}</th><th>Progress</th><th>Waiting on you</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set pct = (100 * r.done / r.total)|round|int if r.total else 0 %}
+    <tr><td><a href="{{ url_for('life.checklist', eid=r.id) }}"><b>{{ r.name }}</b></a><small class="muted block">{{ r.designation or '' }}{% if r.department %} · {{ r.department }}{% endif %}</small></td>
+      <td>{{ (r.join_date if kind == 'onboarding' else (r.last_day or r.last_due))|nice_date }}</td>
+      <td><div class="meter"><i style="width: {{ pct }}%"></i></div><small class="muted">{{ r.done }} of {{ r.total }} done{% if r.late %} · <span class="late-txt">{{ r.late }} late</span>{% endif %}</small></td>
+      <td>{% if r.mine %}<span class="tag late">{{ r.mine }} step{{ 's' if r.mine != 1 }}</span>{% elif r.done == r.total %}<span class="status s-approved">Complete</span>{% else %}<span class="muted">Nothing</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('userplus' if kind == 'onboarding' else 'exit') }}{{ 'No one is joining right now.' if kind == 'onboarding' else 'No one is leaving right now.' }}</div>{% endif %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>How it works</h2></div>
+  <ul class="plain-list">
+    <li>Adding an employee starts their joining list, with dates counted from the joining day.</li>
+    <li>An accepted resignation starts the exit list, counted from the last working day.</li>
+    <li>HR and IT steps are ticked by HR, manager steps by the manager, and the person ticks their own.</li>
+    <li>Assets must be back before that step can be ticked, and relieving waits for every other step.</li>
+  </ul>
+  {% if people %}
+  <form method="post" action="{{ url_for('life.start_exit_any') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Start an exit without a resignation</h3>
+    <label>Person<select name="eid">{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+    <label>Last working day<input type="date" name="last_day" required></label>
+    <button class="btn ghost">Start exit list</button>
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

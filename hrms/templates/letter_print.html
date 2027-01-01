@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ l.title }} · {{ f.name }}</title>
+<style>
+  body { margin: 0; background: #efe9e1; font: 16px/1.65 Georgia, "Times New Roman", serif; color: #231f1c; }
+  .bar { max-width: 780px; margin: 24px auto 0; display: flex; gap: 10px; justify-content: flex-end; font-family: system-ui, sans-serif; }
+  .bar a, .bar button { font: 600 14px system-ui, sans-serif; padding: 10px 16px; border-radius: 10px; border: 1px solid #d8cfc4; background: #fff; color: #231f1c; text-decoration: none; cursor: pointer; }
+  .bar button { background: linear-gradient(120deg, #ff8a3d, #e8456b); color: #fff; border: 0; }
+  .page { max-width: 780px; margin: 16px auto 40px; background: #fffdf9; padding: 56px 64px; box-shadow: 0 20px 50px rgba(60, 30, 10, .12); border-radius: 6px; }
+  .lh { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #e8456b; padding-bottom: 14px; margin-bottom: 28px; }
+  .lh b { font-size: 26px; letter-spacing: .5px; } .lh small { display: block; font: 12px system-ui, sans-serif; color: #6d645c; }
+  .meta { display: flex; justify-content: space-between; font: 13px system-ui, sans-serif; color: #6d645c; margin-bottom: 26px; }
+  h1 { font-size: 20px; text-align: center; text-transform: uppercase; letter-spacing: 2px; margin: 0 0 24px; }
+  table { border-collapse: collapse; margin: 14px 0; width: 100%; } td { padding: 7px 10px; border: 1px solid #e6ddd2; } td:first-child { color: #6d645c; width: 45%; }
+  .sign { margin-top: 48px; } .sign b { display: block; }
+  .foot { margin-top: 40px; font: 11px system-ui, sans-serif; color: #8a8077; border-top: 1px solid #e6ddd2; padding-top: 10px; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { box-shadow: none; margin: 0; padding: 24px; } }
+  @media (max-width: 640px) { .page { padding: 28px 22px; } .lh { flex-direction: column; align-items: flex-start; gap: 6px; } }
+</style></head>
+<body>
+<div class="bar"><a href="{{ url_for('life.letters') }}">Back</a><button onclick="window.print()">Print or save as PDF</button></div>
+<article class="page">
+  <div class="lh"><div><b>Northwind Labs</b><small>Northwind Labs Pvt. Ltd. · 4th Floor, Prestige Tech Park, Bengaluru 560103</small></div><small>hr@northwind.test</small></div>
+  <div class="meta"><span>Ref: {{ l.ref }}</span><span>Date: {{ f.issued_on_long or (f.issued_on|nice_date) }}</span></div>
+  <h1>{{ l.title }}</h1>
+  {% set since = f.join_date_long or (f.join_date|nice_date) %}
+  {% if l.kind == 'employment' %}
+  <p><b>To whom it may concern</b></p>
+  <p>This is to certify that <b>{{ f.name }}</b> (employee code {{ f.emp_code }}) is working with Northwind Labs as <b>{{ f.designation }}</b>{% if f.department %} in the {{ f.department }} team{% endif %} since {{ since }}.</p>
+  {% if f.purpose %}<p>This letter is issued at their request for {{ f.purpose }}.</p>{% else %}<p>This letter is issued at their request.</p>{% endif %}
+  {% elif l.kind == 'salary' %}
+  <p><b>To whom it may concern</b></p>
+  <p>This is to certify that <b>{{ f.name }}</b> (employee code {{ f.emp_code }}) is working with Northwind Labs as <b>{{ f.designation }}</b> since {{ since }}. Their present salary is:</p>
+  <table><tr><td>Annual CTC</td><td><b>{{ f.annual_ctc|inr }}</b></td></tr><tr><td>Monthly gross</td><td>{{ f.monthly_gross|inr }}</td></tr></table>
+  <p>{% if f.purpose %}This certificate is issued at their request for {{ f.purpose }}.{% else %}This certificate is issued at their request.{% endif %}</p>
+  {% elif l.kind == 'experience' %}
+  <p><b>To whom it may concern</b></p>
+  <p>This is to certify that <b>{{ f.name }}</b> (employee code {{ f.emp_code }}) worked with Northwind Labs from {{ since }} to {{ f.last_day_long or (f.last_day|nice_date) }}. Their last role was <b>{{ f.designation }}</b>{% if f.department %} in the {{ f.department }} team{% endif %}.</p>
+  <p>During this time we found them sincere and good at their work. We wish them the very best.</p>
+  {% else %}
+  <p>Dear {{ f.name }},</p>
+  <p>This is to confirm that your resignation was accepted and you are relieved from your duties at Northwind Labs at the close of business on <b>{{ f.last_day_long or (f.last_day|nice_date) }}</b>. You joined us on {{ since }} and your last role was {{ f.designation }}.</p>
+  <p>Your exit formalities, including the return of company assets and the handover of work, are complete. Your full and final settlement is processed as per company policy.</p>
+  <p>Thank you for your work with us. We wish you success ahead.</p>
+  {% endif %}
+  <div class="sign"><p>For Northwind Labs</p><b>{{ f.signatory or l.issued_by_name }}</b><span>People team, Northwind Labs</span></div>
+  <div class="foot">Made by the Northwind Labs HR portal. A demo letter for a fictional company. To check it, quote the reference number to hr@northwind.test.</div>
+</article>
+</body></html>

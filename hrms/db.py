@@ -315,6 +315,44 @@ CREATE TABLE IF NOT EXISTS asset_events (
     at          TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS checklist_items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    kind        TEXT NOT NULL CHECK (kind IN ('onboarding', 'offboarding')),
+    step        TEXT NOT NULL,
+    owner       TEXT NOT NULL CHECK (owner IN ('hr', 'it', 'manager', 'employee')),
+    due_on      TEXT,
+    done_at     TEXT,
+    done_by     INTEGER REFERENCES employees(id),
+    note        TEXT,
+    position    INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (employee_id, kind, step)
+);
+
+CREATE TABLE IF NOT EXISTS employee_documents (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id   INTEGER NOT NULL REFERENCES employees(id),
+    kind          TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    stored        TEXT NOT NULL,
+    uploaded_by   INTEGER REFERENCES employees(id),
+    uploaded_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    status        TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'verified', 'rejected')),
+    checked_by    INTEGER REFERENCES employees(id),
+    checked_at    TEXT,
+    note          TEXT
+);
+
+CREATE TABLE IF NOT EXISTS letters (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    kind        TEXT NOT NULL,
+    ref         TEXT NOT NULL UNIQUE,
+    issued_by   INTEGER REFERENCES employees(id),
+    issued_on   TEXT NOT NULL,
+    facts       TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);
@@ -377,6 +415,13 @@ def init_database(app) -> None:
 
             note = load_activity(conn)
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_activity', ?)", (note,))
+            conn.commit()
+        life = conn.execute("SELECT value FROM meta WHERE key = 'seeded_lifecycle'").fetchone()
+        if not life and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .seed import load_lifecycle
+
+            note = load_lifecycle(conn)
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_lifecycle', ?)", (note,))
             conn.commit()
         hiring = conn.execute("SELECT value FROM meta WHERE key = 'seeded_hiring'").fetchone()
         if not hiring and app.config.get("AUTO_SEED", True):

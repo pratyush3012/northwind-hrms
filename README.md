@@ -282,6 +282,22 @@ Indian companies have them, and HR asked for them:
   (with a reason). Every move is in the item's history. Everyone sees what they have; a profile
   shows the person's items.
 
+## Joining and exit
+
+- **Checklists.** Adding an employee starts a joining list (welcome mail, laptop and ID card, accounts,
+  offer letter, buddy, documents, payroll, 30 day goals and check in), with due dates counted from the
+  joining day. An accepted resignation starts the exit list (handover, exit interview, expense claims,
+  assets back, access removed, letters, full and final), counted from the last working day. HR can also
+  start an exit list without a resignation. HR ticks HR and IT steps, the manager ticks manager steps,
+  and the person ticks their own. The asset step can't be ticked while anything is still assigned, and
+  the letters step waits for every other exit step.
+- **Documents.** Employees upload ID proof, PAN, bank proof, degree and the rest (PDF, JPG or PNG up to
+  3 MB). HR checks each one or sends it back with a note. Only HR and the person can open a file.
+- **Letters.** Anyone can make their own employment letter and salary certificate. HR issues experience
+  and relieving letters on or after the last working day; relieving also waits for the exit checklist.
+  Each letter gets a reference number and keeps a copy of the facts it was made from, and opens as a
+  printable page (print or save as PDF).
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

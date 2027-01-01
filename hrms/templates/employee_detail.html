@@ -71,6 +71,18 @@
   </section>
 </div>
 
+{% if journey.onboarding.total or journey.offboarding.total or g.user.role == HR or g.user.id == emp.id %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Joining, exit and papers</h2>{% if journey.onboarding.total or journey.offboarding.total or g.user.role == HR %}<a href="{{ url_for('life.checklist', eid=emp.id) }}">Checklist</a>{% endif %}</div>
+  {% for k, lbl in (('onboarding', 'Joining'), ('offboarding', 'Leaving')) if journey[k].total %}
+  <p class="journey"><span>{{ lbl }}</span><span class="meter"><i style="width: {{ (100 * journey[k].done / journey[k].total)|round|int }}%"></i></span><small class="muted">{{ journey[k].done }} of {{ journey[k].total }}</small></p>
+  {% endfor %}
+  {% if g.user.role == HR or g.user.id == emp.id %}
+  <p class="links-row"><a href="{{ url_for('life.documents', eid=emp.id if emp.id != g.user.id else None) }}">Documents</a><a href="{{ url_for('life.letters') }}">Letters</a></p>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="card" data-reveal>
   <div class="card-head"><h2>Company assets</h2>{% if g.user.role == HR %}<a href="{{ url_for('claims.assets') }}">All assets</a>{% endif %}</div>
   {% if kit %}

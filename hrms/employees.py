@@ -176,6 +176,8 @@ def create(conn, user, data: dict, default_password: str) -> int:
     cur = conn.execute(
         f"INSERT INTO employees ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})", vals)
     conn.commit()
+    from . import lifecycle
+    lifecycle.start(conn, None, cur.lastrowid, "onboarding")
     return cur.lastrowid
 
 
