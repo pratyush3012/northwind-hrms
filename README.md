@@ -4,6 +4,12 @@ An HR portal for Northwind Labs, a fictional 40 person company: employees, atten
 leave with the company's leave rules, a dashboard, and two AI features (a policy assistant
 and resume screening).
 
+Beyond the brief it also has the things people use an HR portal for every day: work from home
+requests, a helpdesk for tickets and complaints, payslips, resignation with notice period,
+birthdays and work anniversaries, announcements, an org chart, the reporting manager on every
+profile, and an "Ask HR" chat that turns a plain message into the right form. Leave and WFH
+are picked on a calendar that shows the balance and any rule problem as you tap.
+
 Built with Python, Flask and SQLite. No build step, no database server, no JavaScript framework.
 
 ## Run it (3 commands)
@@ -75,6 +81,10 @@ The model is set by `ANTHROPIC_MODEL` (default `claude-opus-5-6`).
 | Pulling the requirement list out of the job description | Plain code (bullets under headings like "Requirements"). Only if there are none does the LLM list them, and the page says so |
 | Judging each resume against each requirement | **LLM** |
 | Checking each supporting quote is really in the resume | Plain code. A quote that isn't found turns the verdict into "Not supported" |
+| Work from home, helpdesk, payslips, resignation, wishes, announcements, org chart | Plain code |
+| Ask HR: turning a plain message into a leave, WFH or ticket draft | **LLM**. It only fills the form. Nothing is sent until the person presses the form's own button, and the form runs every rule in plain code |
+| Summarising a helpdesk ticket for HR (urgency and next step) | **LLM**, HR only, shown as AI written |
+| Explaining a payslip in plain words | **LLM**. Plain code then flags any number in the explanation that isn't on the payslip |
 
 AI answers are cached in the database, so asking the same thing again doesn't call the LLM twice.
 
@@ -158,6 +168,23 @@ deactivated until they're moved, and the last HR admin can't be deactivated or d
   What the loader did is stored in the database (`meta` table, key `seeded`).
 - **Passwords.** Seeded accounts share the demo password, hashed with Werkzeug. This is for a demo;
   a real rollout would send each person a "set your password" link.
+- **Work from home.** Policy section 5: up to 2 days a week (Monday to Sunday), approved by the
+  manager. Weekends, holidays, days with leave and duplicate days are refused. New joiners work
+  from the office for their first 30 days. A day can be asked for up to a week after it.
+- **Helpdesk.** A ticket is seen only by the person who raised it and HR, not by their manager,
+  so people can raise a complaint about their team. Harassment tickets are always confidential.
+  Only HR changes a ticket's status; a resolved ticket takes no new messages from the employee.
+- **Payslips.** The salaries are made up (an Annual CTC column in the seed file). Gross is CTC/12:
+  basic 50%, HRA 20%, the rest special allowance. PF is 12% of basic capped at 1,800, professional
+  tax 200, and income tax is a simple new regime estimate. Absent days (and half of half days)
+  are loss of pay. Only finished months since joining, at most 12. Only the person and HR can
+  see a payslip. "Download PDF" uses the browser's print to PDF.
+- **Resignation.** Notice is 60 days, or 15 days while still inside the first 3 months
+  (policy section 6). One open resignation at a time. The manager or HR accepts or rejects it;
+  nobody decides their own. The person can withdraw it until it's decided.
+- **Birthdays and anniversaries.** The dashboard shows the next 7 days. Wishes can be sent only
+  to someone who has one that week, once per person per day, and the person sees who wished them.
+- **Announcements.** Only HR posts or removes them.
 - **The JSON API** (`/api/...`) uses the same functions and checks as the pages. Bodies must be
   JSON, which also stops cross site form posts; the HTML forms use a CSRF token.
 
@@ -171,13 +198,17 @@ hrms/employees.py      employee records
 hrms/attendance.py     attendance and the monthly view
 hrms/leave.py          apply, approve, reject, cancel
 hrms/dashboard.py      dashboard numbers
+hrms/workplace.py      work from home, helpdesk, resignation, announcements, wishes, org chart
+hrms/payroll.py        payslips
 hrms/seed.py           loads data/seed/
 hrms/ai/llm.py         the only code that calls the LLM
 hrms/ai/policy.py      policy assistant
 hrms/ai/screening.py   resume screening
+hrms/ai/helpdesk.py    Ask HR drafts, ticket summaries, payslip explanations
 hrms/api.py            JSON API
 hrms/pages.py          HTML pages
-tests/                 pytest tests (leave rules, access, AI checks)
+hrms/pages_more.py     HTML pages for the extras
+tests/                 pytest tests (leave rules, access, AI checks, page flows, extras)
 data/seed/             the supplied seed files
 ```
 
