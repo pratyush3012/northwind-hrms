@@ -1,7 +1,11 @@
+{% from "_icons.html" import icon %}
 {% if not status.enabled %}
-<div class="card ai-off" role="status">
-  <b>AI is switched off</b>
-  <p>{{ status.message }}</p>
-  <p class="small muted">Nothing else in the portal needs AI. Leave rules, attendance and approvals are plain code.</p>
+<div class="card ai-off" role="status" data-reveal>
+  {{ icon('lock') }}
+  <div>
+    <b>AI is switched off</b>
+    <p>{{ status.message }}</p>
+    <p class="small muted">Nothing else in the portal needs AI. Leave rules, attendance and approvals are plain code.</p>
+  </div>
 </div>
 {% endif %}

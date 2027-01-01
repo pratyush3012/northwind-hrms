@@ -1,16 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Policy assistant{% endblock %}
 {% block content %}
-<header class="head"><div><p class="eyebrow">Uses AI · answers only from {{ doc.name or 'the policy document' }}</p><h1>Policy assistant</h1></div></header>
+<header class="head" data-reveal><div><p class="eyebrow">Uses AI · answers only from {{ doc.name or 'the policy document' }}</p><h1>Policy assistant</h1></div></header>
 {% include "_ai_off.html" %}
-{% if doc.error %}<div class="card notice">{{ doc.error }}</div>{% endif %}
+{% if doc.error %}<div class="card notice" data-reveal>{{ doc.error }}</div>{% endif %}
 <div class="grid2 wide-left">
-  <section class="card">
-    <form method="post" class="ask" novalidate>
+  <section class="card" id="ask-card" data-reveal>
+    <form method="post" class="ask" novalidate data-loading="ask-card">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <textarea name="question" rows="2" maxlength="500" placeholder="For example: How many sick days do I get in a year?" {{ 'disabled' if not status.enabled }}>{{ question }}</textarea>
-      <button class="btn primary" {{ 'disabled' if not status.enabled }}>Ask</button>
+      <textarea name="question" rows="2" maxlength="500" placeholder="Ask anything about Northwind's HR policy" aria-label="Your question" {{ 'disabled' if not status.enabled }}>{{ question }}</textarea>
+      <button class="btn primary" type="submit" {{ 'disabled' if not status.enabled }}>Ask</button>
     </form>
+    <div class="suggest">
+      {% for q in ['How many sick days do I get?', 'When do I need a doctor\'s note?', 'Can I work from home?', 'Is there a gym allowance?'] %}
+      <button type="button" data-q="{{ q }}" {{ 'disabled' if not status.enabled }}>{{ q }}</button>
+      {% endfor %}
+    </div>
+    <div class="skeleton" aria-hidden="true"><div class="sk w60"></div><div class="sk big"></div><div class="sk w80"></div><div class="sk"></div></div>
     {% if result %}
     <div class="answer {{ 'ok' if result.answered else 'idk' }}">
       <p class="eyebrow">{{ result.question }}</p>
@@ -28,11 +34,11 @@
     <ul class="list">{% for h in history %}<li><div><b>{{ h.question }}</b><small>{{ h.answer[:140] }}{% if h.section %} · {{ h.section }}{% endif %}</small></div></li>{% endfor %}</ul>
     {% endif %}
   </section>
-  <section class="card">
+  <section class="card" data-reveal>
     <h2>How it works</h2>
     <ul class="plain small">
       <li>The AI reads the policy document, split into its numbered sections, and nothing else.</li>
-      <li>It must copy the exact line it used. The portal then checks that line really is in that section.</li>
+      <li>It has to copy the exact line it used. The portal then checks that line really is in that section.</li>
       <li>If the policy doesn't cover the question, or the line can't be found, you get “I don't know.” instead of a guess.</li>
     </ul>
     {% if doc.sections %}

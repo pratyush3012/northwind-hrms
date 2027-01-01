@@ -2,7 +2,7 @@
 {% block title %}{{ emp.name }}{% endblock %}
 {% block content %}
 {% set hr = g.user.role == HR %}{% set me = g.user.id == emp.id %}
-<header class="head">
+<header class="head" data-reveal>
   <div class="person big"><span class="av">{{ emp.name[:1] }}</span>
     <span><p class="eyebrow">{{ emp.emp_code }} · {{ emp.department or 'No department' }}</p><h1>{{ emp.name }}</h1>
     <span class="role r-{{ emp.role }}">{{ ROLE_LABELS[emp.role] }}</span>{% if not emp.is_active %} <span class="pill off">Deactivated {{ (emp.deactivated_at or '')[:10] }}</span>{% endif %}</span></div>
@@ -11,7 +11,7 @@
     <a class="btn" href="{{ url_for('pages.attendance_month', eid=emp.id) }}">Attendance</a>
     {% if hr and not me %}
       {% if emp.is_active %}
-      <form method="post" action="{{ url_for('pages.employee_deactivate', eid=emp.id) }}" onsubmit="return confirm('Deactivate {{ emp.name }}? They will not be able to log in. Their records stay.')">
+      <form method="post" action="{{ url_for('pages.employee_deactivate', eid=emp.id) }}" data-confirm="{{ emp.name }} won't be able to log in. Their records and history stay, and any pending leave is cancelled." data-confirm-title="Deactivate {{ emp.name }}?" data-danger>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Deactivate</button></form>
       {% else %}
       <form method="post" action="{{ url_for('pages.employee_reactivate', eid=emp.id) }}">
@@ -22,7 +22,7 @@
 </header>
 
 <div class="grid2">
-  <section class="card">
+  <section class="card" data-reveal>
     <h2>Details</h2>
     <dl class="facts">
       <div><dt>Email</dt><dd>{{ emp.email }}</dd></div>
@@ -36,19 +36,19 @@
     <ul class="chips">{% for r in reports %}<li class="{{ 'dim' if not r.is_active }}"><a href="{{ url_for('pages.employee_detail', eid=r.id) }}">{{ r.name }}</a></li>{% endfor %}</ul>
     {% endif %}
   </section>
-  <section class="card">
+  <section class="card" data-reveal>
     <h2>Leave balance</h2>
     {% include "_balance.html" %}
   </section>
 </div>
 
-<section class="card">
+<section class="card" data-reveal>
   <div class="card-head"><h2>Recent leave</h2>{% if me %}<a href="{{ url_for('pages.leave_page') }}">Apply</a>{% endif %}</div>
   {% include "_requests.html" %}
 </section>
 
 {% if me %}
-<section class="card narrow-l">
+<section class="card narrow-l" data-reveal>
   <h2>Change password</h2>
   <form method="post" action="{{ url_for('pages.change_password') }}" class="form inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -38,15 +38,15 @@ def register_filters(app):
 
     @app.errorhandler(PermissionDenied)
     def _denied(e):
-        return render_template("error.html", title="Not allowed", message=e.message), 403
+        return render_template("error.html", title="Not allowed", message=e.message, code=403), 403
 
     @app.errorhandler(NotFound)
     def _nf(e):
-        return render_template("error.html", title="Not found", message=e.message), 404
+        return render_template("error.html", title="Not found", message=e.message, code=404), 404
 
     @app.errorhandler(404)
     def _404(_e):
-        return render_template("error.html", title="Not found", message="That page doesn't exist."), 404
+        return render_template("error.html", title="Not found", message="That page doesn't exist.", code=404), 404
 
     @app.errorhandler(400)
     def _400(e):
@@ -270,7 +270,8 @@ def leave_page():
     bal = leave.balances(db, g.user, g.user["id"], t)
     reqs = leave.list_for(db, g.user, "mine")
     others = employees.search(db, g.user, status="active") if is_hr(g.user) else []
-    return render_template("leave.html", bal=bal, reqs=reqs, today=t, others=others,
+    hols = [dict(r) for r in db.execute("SELECT date, name FROM holidays ORDER BY date")]
+    return render_template("leave.html", bal=bal, reqs=reqs, today=t, others=others, holidays=hols,
                            values=request.args)
 
 

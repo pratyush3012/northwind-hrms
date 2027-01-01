@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Resume screening{% endblock %}
 {% block content %}
-<header class="head"><div><p class="eyebrow">Uses AI · HR only · a screening aid, not a hiring decision</p><h1>Resume screening</h1></div>
-  <form method="post" class="inline-form">
+<header class="head" data-reveal><div><p class="eyebrow">Uses AI · HR only · a screening aid, not a hiring decision</p><h1>Resume screening</h1></div>
+  <form method="post" class="inline-form" data-loading="screen-out">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if result %}<label class="check"><input type="checkbox" name="force" value="1"> Run again</label>{% endif %}
     <button class="btn primary" {{ 'disabled' if not status.enabled or inputs.error }}>{{ 'Screen resumes' if not result else 'Refresh' }}</button>
@@ -10,7 +10,7 @@
 </header>
 {% include "_ai_off.html" %}
 {% if inputs.error %}<div class="card notice">{{ inputs.error }}</div>{% endif %}
-<section class="card">
+<section class="card" data-reveal>
   <div class="card-head"><h2>Job description</h2><small class="muted">{{ inputs.job_description or '—' }} · {{ inputs.resumes|length }} resumes</small></div>
   {% set reqs = result.requirements if result else inputs.requirements %}
   {% if reqs %}
@@ -18,14 +18,16 @@
   <p class="muted small">Requirements {{ 'were listed by the AI, because the job description had no bullet list' if result and result.requirements_source == 'llm' else 'are taken from the job description by plain rules (the bullet points under its requirements headings)' }}.</p>
   {% else %}<p class="muted">No requirement list found yet.</p>{% endif %}
 </section>
+<div id="screen-out">
+<div class="skeleton card" aria-hidden="true"><p class="muted small">Reading each resume against every requirement. This takes a little while.</p><div class="sk big"></div><div class="sk w80"></div><div class="sk"></div><div class="sk w60"></div></div>
 {% if result %}
   {% for c in result.candidates %}
-  <section class="card cand">
+  <section class="card cand" data-reveal>
     <div class="card-head">
       <div><h2>{{ c.name }}</h2><small class="muted">{{ c.file }}</small></div>
-      <div class="score"><b>{{ c.supported }}</b><span>/ {{ result.requirements|length }} supported</span>{% if c.partial %}<em>+{{ c.partial }} partly</em>{% endif %}</div>
+      <div class="score"><b data-count="{{ c.supported }}">{{ c.supported }}</b><span>/ {{ result.requirements|length }} supported</span>{% if c.partial %}<em>+{{ c.partial }} partly</em>{% endif %}</div>
     </div>
-    <table class="table">
+    <table class="table stack">
       <thead><tr><th>Requirement</th><th>Verdict</th><th>Supporting line from the resume</th></tr></thead>
       <tbody>
       {% for r in c.rows %}
@@ -42,4 +44,5 @@
   {% endfor %}
   {% for e in result.errors %}<div class="flash error">{{ e }}</div>{% endfor %}
 {% endif %}
+</div>
 {% endblock %}

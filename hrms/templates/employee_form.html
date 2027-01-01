@@ -2,9 +2,9 @@
 {% block title %}{{ 'Edit ' ~ emp.name if emp else 'Add employee' }}{% endblock %}
 {% block content %}
 {% set hr = g.user.role == HR %}
-<header class="head"><div><p class="eyebrow">{{ 'Edit record' if emp else 'New employee' }}</p>
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Edit record' if emp else 'New employee' }}</p>
 <h1>{{ emp.name if emp else 'Add an employee' }}</h1></div></header>
-<form method="post" class="card form narrow-l" novalidate>
+<form method="post" class="card form narrow-l" novalidate data-reveal>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% macro field(name, label, type='text', required=false, hint='') %}
     <label class="{{ 'bad' if error_field == name }}">{{ label }}{% if required %} <em>*</em>{% endif %}

@@ -1,6 +1,6 @@
 {# leave request table; needs `reqs`. show_name=true adds a person column #}
 {% if reqs %}
-<table class="table">
+<table class="table stack">
   <thead><tr>{% if show_name %}<th>Employee</th>{% endif %}<th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason / note</th><th></th></tr></thead>
   <tbody>
   {% for r in reqs %}
@@ -14,14 +14,14 @@
     <td class="right row-actions">
       {% if r.status == 'pending' and (g.user.role == HR or r.manager_id == g.user.id) and r.employee_id != g.user.id %}
         <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
-        <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
+        <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='reject') }}" data-confirm="{{ r.employee_name }}'s {{ r.days }} day{{ '' if r.days == 1 else 's' }} go back to their balance." data-confirm-title="Reject this leave?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>
       {% endif %}
       {% if r.status in ('pending', 'approved') and (g.user.role == HR or (r.employee_id == g.user.id and (r.status == 'pending' or r.start_date > today_iso))) %}
-        <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='cancel') }}" onsubmit="return confirm('Cancel this leave? The days go back to the balance.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>
+        <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='cancel') }}" data-confirm="The {{ r.days }} day{{ '' if r.days == 1 else 's' }} go back to the balance." data-confirm-title="Cancel this leave?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Cancel</button></form>
       {% endif %}
     </td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
-{% else %}<p class="muted">No leave requests yet.</p>{% endif %}
+{% else %}<div class="empty">No leave requests here yet.</div>{% endif %}

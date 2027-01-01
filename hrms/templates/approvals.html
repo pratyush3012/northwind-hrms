@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Approvals{% endblock %}
 {% block content %}
-<header class="head"><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Leave approvals</h1></div>
+<header class="head" data-reveal><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Leave approvals</h1></div>
   <nav class="tabs">{% for s in ('pending', 'approved', 'rejected', 'cancelled', 'all') %}<a href="?status={{ s }}" class="{{ 'on' if status == s }}">{{ s|capitalize }}</a>{% endfor %}</nav>
 </header>
-<section class="card flush">
+<section class="card flush" data-reveal>
   {% set reqs = rows %}{% set show_name = true %}{% include "_requests.html" %}
 </section>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Attendance{% endblock %}
 {% block content %}
-<header class="head">
+<header class="head" data-reveal>
   <div><p class="eyebrow">{{ day|nice_date }}</p><h1>Attendance</h1></div>
   <form method="get" class="inline-form">
     <input type="date" name="date" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}">
@@ -10,15 +10,16 @@
   </form>
 </header>
 {% if holiday or weekend %}
-  <div class="card notice">{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
+  <div class="card notice" data-reveal>{{ day|nice_date }} is {{ 'a company holiday: ' ~ holiday if holiday else 'a weekend' }}, so there's no attendance to mark.</div>
 {% elif day > today %}
   <div class="card notice">Attendance can't be marked for a future date.</div>
 {% else %}
-<form method="post" action="{{ url_for('pages.attendance_mark') }}" class="card flush">
+<form method="post" action="{{ url_for('pages.attendance_mark') }}" class="card flush" data-reveal>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="date" value="{{ day.isoformat() }}">
-  {% if g.user.role == 'employee' %}<p class="pad muted">You can mark your own attendance for today. Your manager or HR can fix other days.</p>{% endif %}
-  <table class="table">
+  {% if g.user.role == 'employee' %}<p class="pad muted">You can mark your own attendance for today. Your manager or HR can fix other days.</p>
+  {% else %}<div class="pad quickbar"><span class="muted small">Quick fill</span><button type="button" class="btn small" data-mark-all="present">Everyone present</button><button type="button" class="btn small ghost" data-mark-all="absent">Everyone absent</button><span class="muted small">People on leave are skipped. Nothing is saved until you press Save.</span></div>{% endif %}
+  <table class="table stack">
     <thead><tr><th>Person</th><th>Status</th><th class="right">Month</th></tr></thead>
     <tbody>
     {% for p in people %}

@@ -1,15 +1,22 @@
-{# balance cards; needs `bal` #}
+{# balance cards with ring gauges; needs `bal` #}
 <div class="balances">
   {% for t, b in bal.items() %}
-  <div class="bal bal-{{ t }}">
-    <div class="bal-top"><span>{{ t|capitalize }} leave</span><small>{{ b.year }}</small></div>
-    <div class="bal-num">{{ b.available }}<small> day{{ '' if b.available == 1 else 's' }} free now</small></div>
-    <div class="meter"><i style="width: {{ (100 * (b.used + b.pending) / b.entitlement) if b.entitlement else 0 }}%"></i></div>
-    <dl>
-      <div><dt>{{ 'Credited so far' if t == 'casual' else 'Credited' }}</dt><dd>{{ b.credited }}{% if t == 'casual' %} of {{ b.entitlement }}{% endif %}</dd></div>
-      <div><dt>Approved</dt><dd>{{ b.used }}</dd></div>
-      <div><dt>Pending</dt><dd>{{ b.pending }}</dd></div>
-    </dl>
+  {% set C = 238.76 %}{% set frac = (b.available / b.entitlement) if b.entitlement else 0 %}
+  <div class="bal bal-{{ t }}" data-tilt="6">
+    <div class="gauge pop">
+      <svg viewBox="0 0 92 92" aria-hidden="true"><circle class="track" cx="46" cy="46" r="38"/>
+        <circle class="fill" cx="46" cy="46" r="38" stroke-dasharray="{{ C }}" stroke-dashoffset="{{ C }}" data-offset="{{ '%.2f'|format(C * (1 - frac)) }}"/></svg>
+      <span data-count="{{ b.available }}">{{ b.available }}</span>
+    </div>
+    <div>
+      <div class="bal-top"><span>{{ t|capitalize }} leave</span><small>{{ b.year }}</small></div>
+      <div class="bal-free">{{ b.available }} day{{ '' if b.available == 1 else 's' }} free to book now, of {{ b.entitlement }} this year</div>
+      <dl>
+        <div><dt>{{ 'Credited so far' if t == 'casual' else 'Credited' }}</dt><dd>{{ b.credited }}</dd></div>
+        <div><dt>Approved</dt><dd>{{ b.used }}</dd></div>
+        <div><dt>Pending</dt><dd>{{ b.pending }}</dd></div>
+      </dl>
+    </div>
   </div>
   {% endfor %}
 </div>

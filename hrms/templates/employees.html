@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Employees' if g.user.role == HR else 'My team' }}{% endblock %}
 {% block content %}
-<header class="head">
+<header class="head" data-reveal>
   <div><p class="eyebrow">{{ rows|length }} {{ 'person' if rows|length == 1 else 'people' }}</p>
   <h1>{{ 'Employees' if g.user.role == HR else 'My team' }}</h1></div>
   {% if g.user.role == HR %}<a class="btn primary" href="{{ url_for('pages.employee_new') }}">Add employee</a>{% endif %}
 </header>
-<form class="filters card" method="get">
+<form class="filters card" method="get" data-reveal>
   <input type="search" name="q" value="{{ q }}" placeholder="Search name, email, code, department or title">
   {% if g.user.role == HR %}
   <select name="department"><option value="">All departments</option>
@@ -19,8 +19,8 @@
   </select>
   <button class="btn">Search</button>
 </form>
-<div class="card flush">
-<table class="table">
+<div class="card flush" data-reveal>
+<table class="table stack">
   <thead><tr><th>Name</th><th>Department</th><th>Manager</th><th>Joined</th><th>Role</th><th></th></tr></thead>
   <tbody>
   {% for e in rows %}
@@ -33,7 +33,7 @@
       <td class="right"><a href="{{ url_for('pages.attendance_month', eid=e.id) }}">Attendance</a></td>
     </tr>
   {% else %}
-    <tr><td colspan="6" class="muted">Nobody matches that search.</td></tr>
+    <tr><td colspan="6"><div class="empty">Nobody matches that search.</div></td></tr>
   {% endfor %}
   </tbody>
 </table>
