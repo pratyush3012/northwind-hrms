@@ -10,7 +10,17 @@
     <td>{{ r.start_date|short_date }}{% if r.end_date != r.start_date %} to {{ r.end_date|short_date }}{% endif %} {{ r.end_date[:4] }}</td>
     <td>{{ r.days }}</td>
     <td><span class="status s-{{ r.status }}">{{ r.status|capitalize }}</span>{% if r.decided_by_name and r.status != 'pending' %}<small class="muted block">by {{ r.decided_by_name }}</small>{% endif %}</td>
-    <td class="muted small">{{ r.reason or '' }}{% if r.decision_note %}<br><i>{{ r.decision_note }}</i>{% endif %}</td>
+    <td class="muted small">{{ r.reason or '' }}{% if r.decision_note %}<br><i>{{ r.decision_note }}</i>{% endif %}
+      {% if r.leave_type == 'sick' and r.days > 2 and r.status in ('pending', 'approved') %}
+        {% if r.doctor_note %}<br><a href="{{ url_for('pages.leave_note_download', rid=r.id) }}">Doctor's note attached</a>
+        {% else %}<br><span class="warn-text">Doctor's note needed</span>
+          {% if r.employee_id == g.user.id or g.user.role == HR %}
+          <form method="post" action="{{ url_for('pages.leave_note_upload', rid=r.id) }}" enctype="multipart/form-data" class="note-up">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="file" name="doctor_note" accept=".pdf,.jpg,.jpeg,.png" aria-label="Doctor's note file"><button class="btn small">Attach</button></form>
+          {% endif %}
+        {% endif %}
+      {% endif %}</td>
     <td class="right row-actions">
       {% if r.status == 'pending' and (g.user.role == HR or r.manager_id == g.user.id) and r.employee_id != g.user.id %}
         <form method="post" action="{{ url_for('pages.leave_action', rid=r.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>

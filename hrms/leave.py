@@ -1,5 +1,7 @@
 """Leave requests: apply, approve, reject, cancel. The rules themselves are in leave_rules.py."""
-from datetime import date
+import secrets
+from datetime import date, timedelta
+from pathlib import Path
 
 from . import employees
 from .errors import NotFound, PermissionDenied, ValidationError
@@ -19,7 +21,70 @@ def balances(conn, user, employee_id, today: date) -> dict:
     return {t: get_balance(conn, emp, t, today).as_dict() for t in LEAVE_TYPES}
 
 
-def apply(conn, user, data: dict, today: date) -> int:
+CASUAL_NOTICE_DAYS = 3        # policy 3.4: casual leave at least 3 working days ahead
+NOTE_AFTER_DAYS = 2           # policy 3.2: sick leave over 2 days in a row needs a doctor's note
+NOTE_SUFFIXES = (".pdf", ".jpg", ".jpeg", ".png")
+
+
+def casual_earliest(conn, today: date) -> date:
+    """First day casual leave can start: the 3rd working day after today."""
+    from .leave_rules import holiday_dates, is_weekend
+    hol, d, n = holiday_dates(conn), today, 0
+    while n < CASUAL_NOTICE_DAYS:
+        d = d + timedelta(days=1)
+        if not is_weekend(d) and d not in hol:
+            n += 1
+    return d
+
+
+def _note_dir(conn) -> Path:
+    db_file = conn.execute("PRAGMA database_list").fetchone()[2]
+    d = Path(db_file).parent / "doctor_notes"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _save_note(conn, upload) -> str:
+    name, data = upload
+    suffix = Path(name or "").suffix.lower()
+    if suffix not in NOTE_SUFFIXES:
+        raise ValidationError("Attach the doctor's note as a PDF, JPG or PNG.", "doctor_note")
+    if not data or len(data) > 2 * 1024 * 1024:
+        raise ValidationError("The doctor's note must be a file under 2 MB.", "doctor_note")
+    stored = f"{secrets.token_hex(12)}{suffix}"
+    (_note_dir(conn) / stored).write_bytes(data)
+    return stored
+
+
+def needs_note(row) -> bool:
+    return row["leave_type"] == "sick" and row["days"] > NOTE_AFTER_DAYS
+
+
+def attach_note(conn, user, request_id, upload) -> None:
+    r = get_request(conn, request_id)
+    if r["employee_id"] != user["id"] and not is_hr(user):
+        raise PermissionDenied("Only the person on leave or HR can attach the doctor's note.")
+    if r["leave_type"] != "sick":
+        raise ValidationError("Doctor's notes go with sick leave.")
+    if r["status"] in ("rejected", "cancelled"):
+        raise ValidationError(f"This request is {r['status']}.")
+    conn.execute("UPDATE leave_requests SET doctor_note = ? WHERE id = ?", (_save_note(conn, upload), request_id))
+    conn.commit()
+
+
+def note_path(conn, user, request_id) -> Path:
+    r = get_request(conn, request_id)
+    if not (is_hr(user) or r["employee_id"] == user["id"] or r["manager_id"] == user["id"]):
+        raise PermissionDenied("Only the person, their manager and HR can open a doctor's note.")
+    if not r["doctor_note"]:
+        raise NotFound("No doctor's note attached.")
+    p = _note_dir(conn) / Path(r["doctor_note"]).name
+    if not p.exists():
+        raise NotFound("The note file is missing.")
+    return p
+
+
+def apply(conn, user, data: dict, today: date, note_upload=None) -> int:
     """Apply for leave. HR may apply on someone's behalf by passing employee_id."""
     target_id = data.get("employee_id") or user["id"]
     try:
@@ -39,14 +104,27 @@ def apply(conn, user, data: dict, today: date) -> int:
     reason = (data.get("reason") or "").strip()
     if len(reason) > 500:
         raise ValidationError("Keep the reason under 500 characters.", "reason")
+    if start.year < today.year:
+        raise ValidationError(f"{start.year} is closed, so leave can't be added to it any more. "
+                              "Ask HR if a past record needs fixing.", "start_date")
     try:
         days = check_new_request(conn, emp, leave_type, start, end)
     except LeaveRuleError as e:
         raise ValidationError(e.message, e.field)
+    on_behalf = is_hr(user) and target_id != user["id"]
+    if leave_type == "casual" and not on_behalf:
+        earliest = casual_earliest(conn, today)
+        if start < earliest:
+            raise ValidationError(
+                f"Casual leave needs {CASUAL_NOTICE_DAYS} working days' notice (policy 3.4), so the earliest start is "
+                f"{earliest.strftime('%a %d %b')}. If you're unwell, use sick leave instead.", "start_date")
+    note = _save_note(conn, note_upload) if note_upload and note_upload[1] else None
+    if note and leave_type != "sick":
+        raise ValidationError("Doctor's notes go with sick leave.", "doctor_note")
     cur = conn.execute(
-        """INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, reason, status)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending')""",
-        (emp["id"], leave_type, start.isoformat(), end.isoformat(), days, reason))
+        """INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, days, reason, status, doctor_note)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)""",
+        (emp["id"], leave_type, start.isoformat(), end.isoformat(), days, reason, note))
     conn.commit()
     return cur.lastrowid
 
@@ -153,5 +231,8 @@ def picker_data(conn, user, today: date) -> dict:
         "wfh": [r["date"] for r in wfh],
         "casual_room": {m: _casual_room(join, year, booked, m) for m in range(1, 13)},
         "sick_left": bal["sick"]["available"],
+        "casual_earliest": casual_earliest(conn, today).isoformat(),
+        "note_after": NOTE_AFTER_DAYS,
+        "holiday_years": sorted({d.year for d in holiday_dates(conn)}),
         "entitlement": {"casual": bal["casual"]["entitlement"], "sick": bal["sick"]["entitlement"]},
     }

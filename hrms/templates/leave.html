@@ -7,7 +7,7 @@
 </section>
 <section class="card" id="apply" data-reveal>
   <div class="card-head"><h2>Apply for leave</h2><small class="muted">Tap a start day, then an end day. It goes to {{ 'your manager' if g.user.manager_id else 'HR' }}.</small></div>
-  <form method="post" action="{{ url_for('pages.leave_apply') }}" class="picker" novalidate data-picker='{{ picker|tojson }}' data-mode="leave">
+  <form method="post" action="{{ url_for('pages.leave_apply') }}" class="picker" novalidate enctype="multipart/form-data" data-picker='{{ picker|tojson }}' data-mode="leave">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="pk-cal">
       <div class="pk-head"><b data-pk-title>Month</b><div class="pk-nav"><button type="button" data-pk-prev aria-label="Previous month">&lsaquo;</button><button type="button" data-pk-next aria-label="Next month">&rsaquo;</button></div></div>
@@ -35,6 +35,8 @@
         <label>To<input type="date" name="end_date" value="{{ values.get('end_date', '') }}" data-pk-end></label>
       </div>
       <label>Reason<textarea name="reason" rows="2" maxlength="500" placeholder="Optional, a few words help your manager">{{ values.get('reason', '') }}</textarea></label>
+      <label class="note-field" data-pk-note>Doctor's note <small>needed for sick leave over 2 days in a row (policy 3.2). PDF, JPG or PNG, up to 2 MB. You can also add it later.</small>
+        <input type="file" name="doctor_note" accept=".pdf,.jpg,.jpeg,.png"></label>
       <button class="btn primary wide" type="submit">Send for approval</button>
       <p class="muted small">The calendar warns you early. The server checks every rule again when you send it.</p>
     </div>

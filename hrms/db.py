@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS leave_requests (
     decided_by  INTEGER REFERENCES employees(id),
     decided_at  TEXT,
     decision_note TEXT,
+    doctor_note   TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -132,6 +133,48 @@ CREATE TABLE IF NOT EXISTS wishes (
     UNIQUE (from_id, to_id, kind, on_date)
 );
 
+CREATE TABLE IF NOT EXISTS jobs (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    title             TEXT NOT NULL,
+    department        TEXT,
+    location          TEXT,
+    employment_type   TEXT NOT NULL DEFAULT 'Full time',
+    description       TEXT NOT NULL,
+    requirements      TEXT NOT NULL,
+    status            TEXT NOT NULL CHECK (status IN ('open', 'closed')),
+    hiring_manager_id INTEGER REFERENCES employees(id),
+    created_by        INTEGER REFERENCES employees(id),
+    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS applicants (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id          INTEGER NOT NULL REFERENCES jobs(id),
+    name            TEXT NOT NULL,
+    email           TEXT NOT NULL,
+    phone           TEXT,
+    source          TEXT NOT NULL,
+    referred_by     INTEGER REFERENCES employees(id),
+    resume_file     TEXT,
+    resume_name     TEXT,
+    resume_text     TEXT NOT NULL DEFAULT '',
+    note            TEXT,
+    stage           TEXT NOT NULL CHECK (stage IN ('applied', 'shortlisted', 'interview', 'offer', 'hired', 'rejected')),
+    ai_result       TEXT,
+    ai_score        REAL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (job_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS applicant_notes (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    applicant_id INTEGER NOT NULL REFERENCES applicants(id),
+    author_id    INTEGER NOT NULL REFERENCES employees(id),
+    body         TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -175,6 +218,14 @@ def init_database(app) -> None:
             report = seed_all(conn, app.config["SEED_DIR"])
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded', ?)", (report,))
             conn.commit()
+        hiring = conn.execute("SELECT value FROM meta WHERE key = 'seeded_hiring'").fetchone()
+        if not hiring and app.config.get("AUTO_SEED", True):
+            # a database made before recruitment existed gets the sample jobs once, too
+            from .seed import load_hiring
+
+            note = load_hiring(conn, app.config["SEED_DIR"])
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_hiring', ?)", (note,))
+            conn.commit()
     finally:
         conn.close()
 
@@ -186,6 +237,9 @@ def _migrate(conn) -> None:
         conn.execute("ALTER TABLE employees ADD COLUMN birth_date TEXT")
     if "annual_ctc" not in cols:
         conn.execute("ALTER TABLE employees ADD COLUMN annual_ctc INTEGER")
+    lcols = {r[1] for r in conn.execute("PRAGMA table_info(leave_requests)")}
+    if "doctor_note" not in lcols:
+        conn.execute("ALTER TABLE leave_requests ADD COLUMN doctor_note TEXT")
     conn.commit()
 
 

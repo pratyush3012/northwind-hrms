@@ -1,12 +1,34 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Holidays{% endblock %}
 {% block content %}
-<header class="head" data-reveal><div><p class="eyebrow">{{ rows|length }} company holidays</p><h1>Holidays</h1></div></header>
+{% set hr = g.user.role == HR %}
+<header class="head" data-reveal><div><p class="eyebrow">Policy section 4 · {{ rows|length }} company holidays in {{ year }}</p><h1>Holidays</h1></div>
+  <nav class="tabs">{% for y in years %}<a href="?year={{ y }}" class="{{ 'on' if y == year }}">{{ y }}</a>{% endfor %}</nav>
+</header>
+{% if not rows %}
+<div class="card notice" data-reveal>{{ icon('sun') }} The {{ year }} holiday list isn't published yet, so leave in {{ year }} counts every weekday.{% if hr %} Add the holidays below.{% else %} HR adds it at the start of the year.{% endif %}</div>
+{% endif %}
+<div class="{{ 'grid2 wide-left' if hr else '' }}">
 <section class="card flush" data-reveal>
 <table class="table">
-  <thead><tr><th>Date</th><th>Day</th><th>Holiday</th></tr></thead>
-  <tbody>{% for h in rows %}<tr class="{{ 'dim' if h.date < today.isoformat() }}"><td>{{ h.date|short_date }} {{ h.date[:4] }}</td><td>{{ (h.date|nice_date)[:3] }}</td><td>{{ h.name }}</td></tr>
-  {% else %}<tr><td colspan="3" class="muted">No holidays loaded.</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Date</th><th>Day</th><th>Holiday</th>{% if hr %}<th></th>{% endif %}</tr></thead>
+  <tbody>{% for h in rows %}<tr class="{{ 'dim' if h.date < today.isoformat() }}"><td>{{ h.date|short_date }} {{ h.date[:4] }}</td><td>{{ (h.date|nice_date)[:3] }}</td><td>{{ h.name }}</td>
+    {% if hr %}<td class="right"><form method="post" action="{{ url_for('pages.holiday_delete', day=h.date) }}" data-confirm="Leave already booked keeps its day count. New requests will count {{ h.date|short_date }} as a working day." data-confirm-title="Remove {{ h.name }}?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Remove</button></form></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="4" class="muted">No holidays for {{ year }}.</td></tr>{% endfor %}</tbody>
 </table>
 </section>
+{% if hr %}
+<section class="card" data-reveal>
+  <h2>Add a holiday</h2>
+  <form method="post" action="{{ url_for('pages.holiday_add') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Date<input type="date" name="date" value="{{ values.get('date', '') }}" required></label>
+    <label>Name<input name="name" maxlength="80" value="{{ values.get('name', '') }}" placeholder="Republic Day" required></label>
+    <button class="btn primary wide">Add holiday</button>
+  </form>
+  <p class="small muted">Leave already booked keeps the days it had. Only new requests skip the new date.</p>
+</section>
+{% endif %}
+</div>
 {% endblock %}
