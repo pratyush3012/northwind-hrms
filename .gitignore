@@ -1,6 +1,5 @@
-# local data and secrets (never committed)
+# local data (never committed). .env is in the repo with empty values; keep your real key out of commits.
 instance/
-.env
 *.db
 *.sqlite3
 __pycache__/

@@ -71,7 +71,7 @@ ANTHROPIC_API_KEY=your-key-here
 ```
 
 (`.env.example` lists every setting.)
-`.env` is git ignored, so the key never goes into the repo. If you use the Anthropic CLI
+The repo ships a `.env` with every value empty. After you add your key, don't commit that change (`git update-index --skip-worktree .env` makes git ignore it on your machine). If you use the Anthropic CLI
 instead of a key, run `ant auth login` and set `AI_USE_ANT_PROFILE=1` in `.env`
 (CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
