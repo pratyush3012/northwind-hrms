@@ -19,9 +19,9 @@
     <thead><tr><th>Permission</th><th class="c">Manager</th><th class="c">Employee</th><th>Can be passed on</th></tr></thead>
     <tbody>
     {% for m in matrix %}
-    <tr><td><b>{{ m.desc }}</b></td>
+    <tr><td class="perm-name"><b>{{ m.desc }}</b></td>
       {% for role in ('manager', 'employee') %}
-      <td class="c">
+      <td class="c" data-role="{{ role|capitalize }}s">
         <form method="post" action="{{ url_for('hiring.access_role') }}" class="perm-toggle">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="perm" value="{{ m.perm }}">
           <input type="hidden" name="allowed" value="{{ '0' if m[role] else '1' }}">
@@ -30,7 +30,7 @@
         </form>
       </td>
       {% endfor %}
-      <td class="muted small">{{ 'Yes, by a manager to their team' if m.delegable else 'Only HR gives it' }}</td></tr>
+      <td class="muted small perm-note">{{ 'Can be passed on by a manager to their team' if m.delegable else 'Only HR gives it' }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

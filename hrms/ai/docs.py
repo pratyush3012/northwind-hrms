@@ -38,18 +38,45 @@ def normalize(s: str) -> str:
     return s.strip(" .;:,")
 
 
+def _words(s: str) -> list[str]:
+    return re.findall(r"[a-z0-9%+#]+", normalize(s))
+
+
 def quote_found(quote: str, text: str) -> bool:
-    """True if the quote really appears in the text (ignoring case, spacing, punctuation at the ends)."""
-    hay = normalize(text)
-    # a quote may skip words with "..." - then every piece must appear, in order
-    parts = [normalize(p) for p in re.split(r"\.\.\.|\u2026", quote or "")]
+    """True if the quote really appears in the text. Case, spacing and punctuation don't count, and
+    a quote may skip words with "...". A long quote (8 words or more) may also differ by a word or
+    two, as models sometimes drop an "and" or change a comma, as long as 90% of it matches in order."""
+    quote = (quote or "").strip().strip("\"'\u201c\u201d\u2018\u2019")
+    hay = _words(text)
+    hay_s = " " + " ".join(hay) + " "
+    parts = [_words(p) for p in re.split(r"\.\.\.|\u2026", quote)]
     parts = [p for p in parts if p]
-    if not parts or sum(len(p) for p in parts) < 4:
+    if not parts or sum(len(" ".join(p)) for p in parts) < 4:
         return False
     pos = 0
+    exact = True
     for p in parts:
-        i = hay.find(p, pos)
+        i = hay_s.find(" " + " ".join(p) + " ", pos)
         if i < 0:
-            return False
-        pos = i + len(p)
-    return True
+            exact = False
+            break
+        pos = i + len(" ".join(p)) + 1
+    if exact:
+        return True
+    words = [w for p in parts for w in p]
+    if len(parts) > 1 or len(words) < 8:
+        return False
+    from difflib import SequenceMatcher
+    n = len(words)
+    first = set(words[:3]) | set(words[-3:])
+    for i in range(0, max(1, len(hay) - n + 3)):
+        window = hay[i:i + n + 2]
+        if not first & set(window):
+            continue
+        sm = SequenceMatcher(None, words, window, autojunk=False)
+        if sm.quick_ratio() < 0.9:
+            continue
+        matched = sum(b.size for b in sm.get_matching_blocks())
+        if matched / n >= 0.9:
+            return True
+    return False

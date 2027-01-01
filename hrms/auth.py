@@ -23,6 +23,9 @@ def load_user():
     if row is None or not row["is_active"]:
         session.clear()
         return
+    from .security import touch_session
+    if not touch_session():
+        return
     g.user = row
 
 
@@ -31,18 +34,27 @@ def authenticate(email: str, password: str):
     email = (email or "").strip().lower()
     if not email or not password:
         return None, "Enter your email and password."
+    from . import security
+    blocked = security.login_blocked(email)
+    if blocked:
+        return None, blocked
     row = get_db().execute("SELECT * FROM employees WHERE email = ?", (email,)).fetchone()
     if row is None or not check_password_hash(row["password_hash"], password):
+        security.login_failed(email)
         return None, GENERIC_LOGIN_ERROR
+    security.login_ok(email)
     if not row["is_active"]:
         return None, "This account has been deactivated. Please contact HR."
     return row, None
 
 
 def start_session(user):
+    import time
     session.clear()
     session["uid"] = user["id"]
     session["csrf"] = secrets.token_urlsafe(24)
+    session["seen"] = int(time.time())
+    session.permanent = True
 
 
 def csrf_token() -> str:
@@ -77,6 +89,7 @@ def login():
         return redirect(url_for("pages.dashboard"))
     error = None
     if request.method == "POST":
+        check_csrf()
         user, error = authenticate(request.form.get("email"), request.form.get("password"))
         if user:
             start_session(user)
@@ -114,6 +127,8 @@ def signup():
         if request.form.get("website"):            # hidden field only bots fill in
             return redirect(url_for("auth.login"))
         try:
+            from .security import client_ip, limit
+            limit(f"signup:{client_ip()}", 10, 3600, "Too many new accounts from this network. Try again in an hour.")
             uid = accounts.signup(db, request.form, today())
             start_session(db.execute("SELECT * FROM employees WHERE id = ?", (uid,)).fetchone())
             flash("Welcome to Northwind! Your account is ready. A quick tour will show you around.", "celebrate")

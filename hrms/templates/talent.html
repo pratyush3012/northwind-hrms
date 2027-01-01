@@ -76,7 +76,7 @@
   <section class="card" data-reveal>
     <h2>Open jobs they suit</h2>
     <ul class="kw">{% for j in result.open_jobs %}<li class="met"><span>✓</span> <a href="{{ url_for('hiring.job', job_id=j.job_id) }}">{{ j.title }}</a><small>{{ j.reason }}</small></li>
-    {% else %}<li>None of the open jobs is a close match.</li>{% endfor %}</ul>
+    {% else %}<li class="none">None of the open jobs is a close match.</li>{% endfor %}</ul>
     <p class="tiny muted">By {{ result.model }}. Every quote was checked against the resume by plain code, and only Northwind's own job titles are allowed.</p>
     {% if result.dropped %}<details class="small"><summary>{{ result.dropped|length }} thing{{ '' if result.dropped|length == 1 else 's' }} the checks threw out</summary><ul>{% for d in result.dropped %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}
     {% if aid %}<p><a href="{{ url_for('hiring.candidate', aid=aid) }}">Back to the candidate →</a></p>{% endif %}

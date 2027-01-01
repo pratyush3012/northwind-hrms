@@ -25,7 +25,7 @@
   ("Policy assistant", "Yes", "Yes", "Yes"),
 ] %}
 <section class="card flush" data-reveal>
-  <table class="table access"><thead><tr><th>What</th><th>HR admin</th><th>Manager</th><th>Employee</th></tr></thead><tbody>
+  <table class="table access stack"><thead><tr><th>What</th><th>HR admin</th><th>Manager</th><th>Employee</th></tr></thead><tbody>
   {% for what, hrv, mv, ev in rows %}
   <tr><td>{{ what }}</td>{% for v in (hrv, mv, ev) %}<td class="{{ 'no' if v == 'No' else 'yes' }} {{ 'mine' if loop.index0 == ['hr_admin', 'manager', 'employee'].index(g.user.role) }}">{{ v }}</td>{% endfor %}</tr>
   {% endfor %}</tbody></table>

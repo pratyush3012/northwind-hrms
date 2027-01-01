@@ -1219,3 +1219,86 @@ th.num, td.num { text-align: right; }
 .inline-form.g-upd { display: flex; flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
 .g-upd select { width: auto; flex: none; padding-top: 6px; padding-bottom: 6px; }
 .g-upd input[type=range] { width: auto; padding: 0; border: 0; background: none; }
+
+/* ===================================================================== layout fixes */
+.kw li.none { display: block; }
+.news li:has(form) h3 { padding-right: 96px; }
+.news li h3, .news li p { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .news form { position: static; margin-top: 8px; } .news li:has(form) h3 { padding-right: 0; } }
+
+/* ===================================================================== 3D moments */
+.moment { position: fixed; left: 50%; top: 42%; width: 0; height: 0; z-index: 90; pointer-events: none; perspective: 700px; }
+.moment.out { opacity: 0; transition: opacity .45s ease; }
+.moment .m-word { position: absolute; left: 0; top: 78px; transform: translateX(-50%); white-space: nowrap; font: 600 18px/1 Fraunces, Georgia, serif;
+  color: #3b2a22; background: rgba(255, 253, 249, .92); padding: 8px 14px; border-radius: 99px; box-shadow: 0 10px 30px rgba(60, 30, 10, .18);
+  animation: m-word .6s .25s cubic-bezier(.2, .9, .3, 1.4) both; }
+@keyframes m-word { from { opacity: 0; transform: translate(-50%, 14px) scale(.8); } }
+.moment .bit { position: absolute; left: -5px; top: -5px; width: 10px; height: 6px; border-radius: 2px; opacity: 0;
+  animation: m-bit 1.3s var(--d) cubic-bezier(.15, .7, .3, 1) forwards; }
+.moment .bit.heart { width: 14px; height: 14px; background: none; }
+.moment .bit.heart::before { content: "\2665"; font-size: 16px; color: #e8456b; }
+@keyframes m-bit { 10% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--x), var(--y), 0) rotate3d(1, 1, 0, var(--r)); } }
+
+/* sent: a paper plane flies up and away */
+.m-plane { position: absolute; left: -40px; top: -30px; width: 80px; height: 60px; transform-style: preserve-3d;
+  animation: m-fly 1.7s cubic-bezier(.45, .05, .35, 1) forwards; }
+.m-plane i { position: absolute; inset: 0; transform-style: preserve-3d; }
+.m-plane .w1 { background: linear-gradient(135deg, #fff, #ffd9c2); clip-path: polygon(0 50%, 100% 0, 38% 56%); transform: rotateX(18deg); }
+.m-plane .w2 { background: linear-gradient(135deg, #ffb48a, #e8456b); clip-path: polygon(0 50%, 100% 0, 38% 56%, 30% 95%); transform: rotateX(-30deg); transform-origin: 0 50%; }
+.m-plane .body { background: #c2410c; clip-path: polygon(0 50%, 100% 0, 40% 60%); opacity: .35; transform: translateZ(-2px); }
+@keyframes m-fly { 0% { transform: translate3d(-140px, 90px, -120px) rotateY(-30deg) rotateZ(-8deg) scale(.6); opacity: 0; }
+  20% { opacity: 1; } 55% { transform: translate3d(0, 0, 40px) rotateY(10deg) rotateZ(-14deg) scale(1.1); }
+  100% { transform: translate3d(260px, -240px, -200px) rotateY(40deg) rotateZ(-24deg) scale(.5); opacity: 0; } }
+.m-trail { position: absolute; left: -150px; top: 40px; width: 300px; height: 2px; background: linear-gradient(90deg, transparent, rgba(232, 69, 107, .5));
+  transform: rotate(-38deg); transform-origin: left; animation: m-trail 1.2s .2s ease-out both; }
+@keyframes m-trail { from { transform: rotate(-38deg) scaleX(0); } 60% { opacity: 1; } to { transform: rotate(-38deg) scaleX(1); opacity: 0; } }
+
+/* approved: a 3D coin with a tick spins in */
+.m-coin { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; transform-style: preserve-3d;
+  animation: m-spin 1.5s cubic-bezier(.2, .8, .25, 1) forwards; }
+.m-coin .f { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; backface-visibility: hidden;
+  background: radial-gradient(circle at 35% 30%, #5fe0b2, #1f9d76 60%, #137a5a); box-shadow: inset 0 -6px 14px rgba(0, 0, 0, .2), 0 18px 40px rgba(31, 157, 118, .35); }
+.m-coin .front { transform: translateZ(7px); } .m-coin .back { transform: rotateY(180deg) translateZ(7px); }
+.m-coin .edge { position: absolute; inset: 0; border-radius: 50%; background: #137a5a; transform: translateZ(0) scale(.99); }
+.m-coin svg { width: 46px; height: 46px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 30; stroke-dashoffset: 30; animation: m-draw .5s .8s ease-out forwards; }
+@keyframes m-draw { to { stroke-dashoffset: 0; } }
+@keyframes m-spin { 0% { transform: translateY(80px) rotateY(-540deg) scale(.3); opacity: 0; } 30% { opacity: 1; }
+  70% { transform: translateY(-6px) rotateY(12deg) scale(1.08); } 100% { transform: translateY(0) rotateY(0) scale(1); } }
+
+/* wish: a gift box, the lid pops off */
+.m-gift { position: absolute; left: -40px; top: -30px; width: 80px; height: 80px; transform-style: preserve-3d; transform: rotateX(-14deg) rotateY(-24deg);
+  animation: m-drop .6s cubic-bezier(.3, 1.5, .5, 1) both; }
+.m-gift .box { position: absolute; left: 6px; top: 26px; width: 68px; height: 54px; border-radius: 6px;
+  background: linear-gradient(160deg, #ff8a3d, #e8456b); box-shadow: inset -12px -8px 0 rgba(0, 0, 0, .12), 0 16px 34px rgba(232, 69, 107, .35); }
+.m-gift .ribbon { position: absolute; left: 28px; top: 0; width: 12px; height: 100%; background: #ffd166; }
+.m-gift .lid { position: absolute; left: 0; top: 14px; width: 80px; height: 16px; border-radius: 5px; background: linear-gradient(160deg, #ff9d57, #d63a60);
+  animation: m-lid .7s .55s cubic-bezier(.3, 1.3, .5, 1) forwards; }
+.m-gift .bow { position: absolute; left: 26px; top: -2px; width: 28px; height: 18px; border-radius: 50% 50% 0 0; border: 5px solid #ffd166; border-bottom: 0;
+  animation: m-lid .7s .55s cubic-bezier(.3, 1.3, .5, 1) forwards; }
+@keyframes m-drop { from { transform: translateY(-120px) rotateX(-14deg) rotateY(-120deg); opacity: 0; } }
+@keyframes m-lid { to { transform: translate3d(-30px, -70px, 40px) rotate(-38deg); opacity: 0; } }
+.m-wish .bit { animation-delay: calc(var(--d) + .6s); }
+
+/* goal: a star spins up with rays */
+.m-star { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; transform-style: preserve-3d;
+  animation: m-star 1.4s cubic-bezier(.2, .8, .25, 1) forwards; filter: drop-shadow(0 16px 28px rgba(240, 163, 58, .45)); }
+.m-star svg { width: 100%; height: 100%; fill: url(#none); fill: #f0a33a; stroke: #c2410c; stroke-width: .6; }
+.m-star::before { content: ""; position: absolute; inset: -40px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 209, 102, .5) 0 8deg, transparent 8deg 24deg); animation: m-rays 1.4s linear forwards; transform: translateZ(-20px); }
+@keyframes m-star { 0% { transform: scale(.2) rotateY(-360deg); opacity: 0; } 60% { transform: scale(1.15) rotateY(10deg); opacity: 1; } 100% { transform: scale(1) rotateY(0); } }
+@keyframes m-rays { from { transform: translateZ(-20px) rotate(0) scale(.6); opacity: 0; } 30% { opacity: 1; } to { transform: translateZ(-20px) rotate(90deg) scale(1.1); opacity: 0; } }
+@media (max-width: 600px) { .moment { top: 38%; } .moment .m-word { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .moment { display: none; } }
+.news form { position: static; float: right; margin: -2px -4px 6px 12px; }
+.news li:has(form) h3 { padding-right: 0; }
+.news li::after { content: ""; display: block; clear: both; }
+@media (max-width: 600px) {
+  .perm-table thead { display: none; }
+  .perm-table, .perm-table tbody { display: block; }
+  .perm-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .perm-table td { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; }
+  .perm-table td.perm-name, .perm-table td.perm-note { grid-column: 1 / -1; }
+  .perm-table td[data-role]::before { content: attr(data-role); font-size: 13px; color: var(--ink-2, #5b534c); }
+  .perm-table td.c { justify-content: flex-start; }
+}

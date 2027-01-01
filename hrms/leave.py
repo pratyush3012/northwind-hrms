@@ -128,6 +128,8 @@ def _save_note(conn, upload) -> str:
         raise ValidationError("Attach the doctor's note as a PDF, JPG or PNG.", "doctor_note")
     if not data or len(data) > 2 * 1024 * 1024:
         raise ValidationError("The doctor's note must be a file under 2 MB.", "doctor_note")
+    from .security import check_file
+    check_file(suffix, data, "doctor_note")
     stored = f"{secrets.token_hex(12)}{suffix}"
     (_note_dir(conn) / stored).write_bytes(data)
     return stored

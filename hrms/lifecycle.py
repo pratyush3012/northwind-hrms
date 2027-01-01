@@ -221,6 +221,8 @@ def upload(conn, user, employee_id, kind: str, upload_file) -> int:
         raise ValidationError("Upload a PDF, JPG or PNG.", "file")
     if len(data) > 3 * 1024 * 1024:
         raise ValidationError("The file must be under 3 MB.", "file")
+    from .security import check_file
+    check_file(suffix, data, "file")
     stored = f"{secrets.token_hex(12)}{suffix}"
     (_doc_dir(conn) / stored).write_bytes(data)
     status = "verified" if is_hr(user) else "submitted"

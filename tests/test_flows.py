@@ -26,8 +26,9 @@ class Browser:
         return _html.unescape(r.data.decode())
 
     def login(self, email):
-        self.c.get("/login")
-        html = _html.unescape(self.c.post("/login", data={"email": email, "password": PASSWORD}, follow_redirects=True).data.decode())
+        tok = self.token(self.c.get("/login").data.decode())
+        html = _html.unescape(self.c.post("/login", data={"email": email, "password": PASSWORD, "csrf_token": tok},
+                                          follow_redirects=True).data.decode())
         assert "Good to see you" in html, html[:300]
         return html
 
@@ -36,8 +37,10 @@ def test_login_page_lists_demo_accounts_and_rejects_bad_password(app):
     b = Browser(app)
     html = b.get("/login")
     assert "hr@test.local" in html and "manager@test.local" in html
-    r = b.c.post("/login", data={"email": "hr@test.local", "password": "wrong"})
+    r = b.c.post("/login", data={"email": "hr@test.local", "password": "wrong", "csrf_token": b.token(html)})
     assert "don't match" in _html.unescape(r.data.decode())
+    r = b.c.post("/login", data={"email": "hr@test.local", "password": PASSWORD})      # no token: refused
+    assert r.status_code == 400
 
 
 def test_hr_adds_edits_and_deactivates_an_employee(app):

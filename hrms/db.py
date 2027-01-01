@@ -403,6 +403,13 @@ CREATE TABLE IF NOT EXISTS reviews (
     UNIQUE (cycle_id, employee_id)
 );
 
+CREATE TABLE IF NOT EXISTS rate_events (
+    id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL,
+    at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rate ON rate_events(key, at);
+
 CREATE INDEX IF NOT EXISTS idx_attlog_emp ON attendance_log(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_reg_emp ON regularisations(employee_id, request_status);
 CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(employee_id, status);

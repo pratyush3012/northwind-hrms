@@ -305,6 +305,7 @@ def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000) -> d
     """One request whose answer must match `schema`. Returns the parsed dict."""
     if not enabled():
         raise AIDisabled(status()["message"])
+    _rate_limit()
     try:
         if provider() == "anthropic":
             out = _anthropic(system, user, schema, max_tokens)
@@ -318,6 +319,21 @@ def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000) -> d
     if problem:
         raise AIFailed(f"The AI's answer didn't have the expected shape ({problem}).")
     return out
+
+
+def _rate_limit() -> None:
+    """At most 40 AI calls an hour per person (or per address when nobody is signed in), so nobody
+    can run up the AI bill. Outside a web request (scripts, tests of this module) there's no limit."""
+    try:
+        from flask import g, has_request_context
+    except ImportError:
+        return
+    if not has_request_context():
+        return
+    from .. import security
+    user = getattr(g, "user", None)
+    security.limit(f"ai:{user['id'] if user else security.client_ip()}", 40, 3600,
+                   "You've used the AI a lot this hour. Try again a little later.")
 
 
 # --------------------------------------------------------------------------- anthropic

@@ -62,6 +62,8 @@ def wfh_apply():
     try:
         workplace.wfh_apply(get_db(), g.user, _form(), today())
         flash("Work from home request sent to your manager.", "celebrate")
+        from . import moments
+        moments.moment("sent")
         return redirect(url_for("more.wfh_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -76,6 +78,9 @@ def wfh_action(rid, action):
         if action in ("approve", "reject"):
             workplace.wfh_decide(db, g.user, rid, action == "approve")
             flash("Approved." if action == "approve" else "Rejected.", "ok")
+            if action == "approve":
+                from . import moments
+                moments.moment("approved")
         elif action == "cancel":
             workplace.wfh_cancel(db, g.user, rid, today())
             flash("Work from home request cancelled.", "ok")
@@ -258,6 +263,8 @@ def wish(eid, kind):
     try:
         first = workplace.wish(get_db(), g.user, eid, kind, today())
         flash(f"Your wishes are on their way to {first}.", "celebrate")
+        from . import moments
+        moments.moment("wish")
     except AppError as e:
         flash(e.message, "error")
     return redirect(url_for("pages.dashboard"))

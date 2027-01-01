@@ -7,6 +7,7 @@ Plain code does: the list of roles and what people in each role are paid here, c
 quote is really in the resume, throwing out any role that isn't on the list, and the CTC range.
 The CTC is never the model's guess: it comes from what Northwind pays people in that role now."""
 import json
+import re
 import statistics
 
 from .. import recruitment
@@ -103,7 +104,9 @@ def check(raw: dict, catalogue: dict, jobs: dict, text: str) -> dict:
     roles, seen = [], set()
     for r in raw.get("roles", [])[:5]:
         name = (r.get("role") or "").strip()
-        match = next((k for k in catalogue if k.lower() == name.lower()), None)
+        base = re.sub(r"\s*[\(\[].*?[\)\]]\s*$", "", name)            # "Sales Associate (Sales)"
+        base = re.split(r"\s+[-\u2013\u2014,]\s+", base)[0].strip()      # "Sales Associate - Sales"
+        match = next((k for k in catalogue if k.lower() in (name.lower(), base.lower())), None)
         if not match:
             dropped.append(f"Role \"{name}\" isn't a Northwind job title, so it was left out.")
             continue

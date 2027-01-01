@@ -14,6 +14,7 @@
   </section>
   <section class="auth-form">
     <form method="post" class="glass" id="login-form" novalidate data-in="3" data-tilt="4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h2>Welcome back</h2>
       <p class="muted">Log in with your work email.</p>
       {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}

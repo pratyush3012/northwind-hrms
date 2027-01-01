@@ -111,7 +111,12 @@ def register_filters(app):
         if g.get("user") is not None:
             from . import access
             perms = {p: access.has(get_db(), g.user, p) for p in access.PERMS}
-        return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts, "can": perms,
+        from . import moments
+        try:
+            play = moments.take(db, g.user) if g.user else None
+        except Exception:  # noqa: BLE001  a missing column on an old database never breaks a page
+            play = None
+        return {"ai_on": llm.enabled(), "today_iso": t.isoformat(), "nav_counts": counts, "can": perms, "moment": play,
                 "hrms_tz": os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"),
                 "today_nice": t.strftime("%A, %d %B %Y")}
 
@@ -131,6 +136,16 @@ def register_filters(app):
     def _app_error(e):
         # anything a service refuses (a bad month, a bad id in the address) is a clear 400 page, never a 500
         return render_template("error.html", title="Something was off", message=e.message, code=e.status), e.status
+
+    @app.errorhandler(405)
+    def _405(_e):
+        return render_template("error.html", title="Not allowed", message="That action isn't allowed here.", code=405), 405
+
+    @app.errorhandler(500)
+    def _500(_e):
+        return render_template("error.html", title="Something went wrong",
+                               message="Something broke on our side. Nothing you did caused it. Please try again.",
+                               code=500), 500
 
     @app.errorhandler(413)
     def _413(_e):
@@ -451,6 +466,8 @@ def leave_apply():
         if leave.needs_note(r) and not r["doctor_note"]:
             msg += " Sick leave over 2 days needs a doctor's note: add it from My requests."
         flash(msg, "celebrate")
+        from . import moments
+        moments.moment("sent")
         return redirect(url_for("pages.leave_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -549,6 +566,8 @@ def leave_action(rid, action):
         if action == "approve":
             leave.decide(db, g.user, rid, True, request.form.get("note", ""))
             flash("Approved.", "ok")
+            from . import moments
+            moments.moment("approved")
         elif action == "reject":
             leave.decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected. The days are back in their balance.", "ok")

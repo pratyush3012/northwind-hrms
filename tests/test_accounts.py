@@ -95,7 +95,7 @@ def test_own_accounts_remember_the_tour_on_the_server(app):
     r = b.c.post("/api/tour/seen", json={"pages": ["pages.dashboard", "not a page; drop table", 5]})
     assert r.json["seen"] == ["pages.dashboard"]
     b2 = Browser(app)                                                  # another device, same account
-    b2.c.post("/login", data={"email": "nia@test.local", "password": "longpass1"})
+    b2.c.post("/login", data={"email": "nia@test.local", "password": "longpass1", "csrf_token": b2.token(b2.get("/login"))})
     assert "data-tour-seen='[\"pages.dashboard\"]'" in b2.get("/dashboard")
     assert b2.c.post("/api/tour/reset", json={}).json["seen"] == []
 

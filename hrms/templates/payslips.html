@@ -7,7 +7,7 @@
   {% if hr and people %}
   <form method="get" class="inline-filter">
     <label class="sr" for="pe">Employee</label>
-    <select id="pe" name="employee_id" onchange="this.form.submit()">
+    <select id="pe" name="employee_id" data-autosubmit>
       {% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == emp.id }}>{{ p.name }}</option>{% endfor %}
     </select>
   </form>
@@ -38,7 +38,7 @@
         <tr class="tot"><td>Total</td><td class="right">{{ slip.total_deductions|inr }}</td></tr></tbody></table>
     </div>
     <footer class="slip-foot"><small>Annual CTC {{ slip.annual_ctc|inr }}. Income tax is a simple new regime estimate, not real tax advice.</small>
-      <button type="button" class="btn small no-print" onclick="window.print()">{{ icon('download') }} Download PDF</button></footer>
+      <button type="button" class="btn small no-print" data-print>{{ icon('download') }} Download PDF</button></footer>
   </article>
   <section class="card ai-box no-print" id="explain" data-reveal>
     <div class="card-head"><h2>{{ icon('bot') }} Explain my payslip</h2><small class="muted">Uses AI</small></div>

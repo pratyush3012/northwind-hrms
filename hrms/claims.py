@@ -50,6 +50,8 @@ def _save_receipt(conn, upload) -> str:
         raise ValidationError("Attach the receipt as a PDF, JPG or PNG.", "receipt")
     if not data or len(data) > 2 * 1024 * 1024:
         raise ValidationError("The receipt must be a file under 2 MB.", "receipt")
+    from .security import check_file
+    check_file(suffix, data, "receipt")
     stored = f"{secrets.token_hex(12)}{suffix}"
     (_receipt_dir(conn) / stored).write_bytes(data)
     return stored

@@ -462,3 +462,43 @@
   });
   sync();
 })();
+
+/* ---------------------------------------------------------------- print buttons (no inline handlers, for the CSP) */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-print]");
+  if (b) { e.preventDefault(); window.print(); }
+});
+
+/* ---------------------------------------------------------------- 3D moments: sent, approved, wish, goal */
+(function () {
+  var kind = document.body.getAttribute("data-moment");
+  if (!kind) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var COLORS = ["#ff8a3d", "#e8456b", "#1f9d76", "#f0a33a", "#ffd166", "#c2410c"];
+  var stage = document.createElement("div");
+  stage.className = "moment m-" + kind;
+  stage.setAttribute("aria-hidden", "true");
+  var scene = {
+    sent: '<div class="m-plane"><i class="w1"></i><i class="w2"></i><i class="body"></i></div><div class="m-trail"></div><b class="m-word">Sent</b>',
+    approved: '<div class="m-coin"><i class="f front"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><i class="f back"></i><i class="edge"></i></div><b class="m-word">Approved</b>',
+    wish: '<div class="m-gift"><i class="lid"></i><i class="bow"></i><i class="box"><i class="ribbon"></i></i></div><b class="m-word">Wishes sent</b>',
+    goal: '<div class="m-star"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg></div><b class="m-word">Goal done</b>'
+  }[kind];
+  if (!scene) return;
+  stage.innerHTML = scene;
+  var n = kind === "sent" ? 10 : 26;
+  for (var i = 0; i < n; i++) {
+    var c = document.createElement("span");
+    c.className = kind === "wish" && i % 3 === 0 ? "bit heart" : "bit";
+    var a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 140;
+    c.style.setProperty("--x", Math.round(Math.cos(a) * d) + "px");
+    c.style.setProperty("--y", Math.round(Math.sin(a) * d * 0.8 - 60) + "px");
+    c.style.setProperty("--r", Math.round(Math.random() * 720 - 360) + "deg");
+    c.style.setProperty("--d", (Math.random() * 0.25).toFixed(2) + "s");
+    c.style.background = c.className.indexOf("heart") > -1 ? "" : COLORS[i % COLORS.length];
+    stage.appendChild(c);
+  }
+  document.body.appendChild(stage);
+  setTimeout(function () { stage.classList.add("out"); }, 1700);
+  setTimeout(function () { stage.remove(); }, 2200);
+})();

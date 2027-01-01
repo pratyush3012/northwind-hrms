@@ -180,6 +180,8 @@ def read_resume(conn, filename: str, data: bytes) -> tuple[str, str, str]:
         raise ValidationError("The resume file is empty.", "resume")
     if len(data) > MAX_RESUME_BYTES:
         raise ValidationError("The resume is bigger than 2 MB. Please upload a smaller file.", "resume")
+    from .security import check_file
+    check_file(suffix, data, "resume")
     stored = f"{secrets.token_hex(12)}{suffix}"
     path = resume_dir(conn) / stored
     path.write_bytes(data)

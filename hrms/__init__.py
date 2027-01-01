@@ -19,6 +19,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=3 * 1024 * 1024,   # a 2 MB resume plus the rest of the form
     )
+    from . import security
+    security.init_app(app)
     if test_config:
         app.config.update(test_config)
 

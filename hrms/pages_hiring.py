@@ -47,6 +47,8 @@ def career_job(job_id):
         if request.form.get("website"):        # hidden field only bots fill in
             return render_template("career_applied.html", job=job, name="there")
         try:
+            from .security import client_ip, limit
+            limit(f"apply:{client_ip()}", 20, 3600, "Too many applications from this network. Try again in an hour.")
             recruitment.apply(db, job_id, values, _upload(), "Career site")
             return render_template("career_applied.html", job=job, name=values.get("name", "").split(" ")[0])
         except AppError as e:

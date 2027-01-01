@@ -18,7 +18,7 @@
   @media (max-width: 640px) { .page { padding: 28px 22px; } .lh { flex-direction: column; align-items: flex-start; gap: 6px; } }
 </style></head>
 <body>
-<div class="bar"><a href="{{ url_for('life.letters') }}">Back</a><button onclick="window.print()">Print or save as PDF</button></div>
+<div class="bar"><a href="{{ url_for('life.letters') }}">Back</a><button type="button" id="print-btn">Print or save as PDF</button></div>
 <article class="page">
   <div class="lh"><div><b>Northwind Labs</b><small>Northwind Labs Pvt. Ltd. · 4th Floor, Prestige Tech Park, Bengaluru 560103</small></div><small>hr@northwind.test</small></div>
   <div class="meta"><span>Ref: {{ l.ref }}</span><span>Date: {{ f.issued_on_long or (f.issued_on|nice_date) }}</span></div>
@@ -46,4 +46,5 @@
   <div class="sign"><p>For Northwind Labs</p><b>{{ f.signatory or l.issued_by_name }}</b><span>People team, Northwind Labs</span></div>
   <div class="foot">Made by the Northwind Labs HR portal. A demo letter for a fictional company. To check it, quote the reference number to hr@northwind.test.</div>
 </article>
+<script nonce="{{ csp_nonce() }}">document.getElementById("print-btn").addEventListener("click", function () { window.print(); });</script>
 </body></html>

@@ -96,6 +96,9 @@ def goal_update(gid):
     try:
         performance.update_goal(get_db(), g.user, gid, _form())
         flash("Goal updated.", "ok")
+        if request.form.get("status") == "done" or request.form.get("progress") == "100":
+            from . import moments
+            moments.moment("goal")
     except AppError as e:
         flash(e.message, "error")
     return redirect(request.referrer or url_for("perf.reviews"))
@@ -107,6 +110,8 @@ def self_review(cid):
     try:
         performance.self_review(get_db(), g.user, cid, _form(), today())
         flash("Self review saved. Your manager reviews next.", "ok")
+        from . import moments
+        moments.moment("sent")
     except AppError as e:
         flash(e.message, "error")
     return redirect(url_for("perf.reviews", cycle=cid))

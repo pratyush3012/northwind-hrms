@@ -35,6 +35,8 @@ def expenses():
         try:
             claims.claim(db, g.user, draft, today(), (f.filename, f.read()) if f and f.filename else None)
             flash("Claim sent. Your manager will see it in their approvals.", "ok")
+            from . import moments
+            moments.moment("sent")
             return redirect(url_for("claims.expenses"))
         except AppError as e:
             flash(e.message, "error")
@@ -58,6 +60,8 @@ def expense_action(cid, action):
         if action == "approve":
             claims.decide(db, g.user, cid, True, request.form.get("note", ""))
             flash("Approved. HR pays it with the next payroll.", "ok")
+            from . import moments
+            moments.moment("approved")
         elif action == "reject":
             claims.decide(db, g.user, cid, False, request.form.get("note", ""))
             flash("Rejected.", "ok")

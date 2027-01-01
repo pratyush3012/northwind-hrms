@@ -335,6 +335,39 @@ the key changes. If the account is out of credit or quota it pauses for an hour,
 minutes. While off, every AI page shows a plain note and the rest of the portal carries on; HR sees a
 "Try AI again" button. The state is kept in a small file (a hash of the key, never the key itself).
 
+## Security
+
+- **No secrets in the repo.** `.env` holds only empty placeholders and demo settings; a test fails if a
+  key, secret or token ever gets a value there or a key pattern shows up in the code. `SECRET_KEY`
+  comes from the host (Render generates it), or a random one is made in `instance/` (git ignored).
+- **Every record is checked on the server.** Routes call the service layer, which checks role,
+  reporting line and grants before reading or changing anything. A test signs in as a plain employee
+  and tries every address that carries someone else's id (profile, attendance, payslip, leave,
+  receipts, documents, letters, assets, tickets, the JSON API): all refused, nothing changed.
+- **Sessions.** HttpOnly, SameSite=Lax, Secure over HTTPS, a fresh session on every login, and an
+  8 hour idle timeout. Signed in pages are sent with `Cache-Control: no-store`.
+- **CSRF.** Every form, the login form included, carries a per session token; the JSON API only
+  accepts JSON bodies, which another site's form can't send.
+- **Limits.** 5 wrong passwords lock an account for 15 minutes (30 per network), sign ups and public
+  job applications are capped per network, and AI calls are capped at 40 an hour per person.
+- **Headers.** A Content Security Policy with a fresh nonce per page (no outside scripts, no inline
+  handlers, no framing), nosniff, X-Frame-Options DENY, a strict referrer policy, no camera, mic or
+  location, and HSTS over HTTPS.
+- **Uploads.** Type and size are checked, and the file's first bytes must match its type, so a web
+  page can't be uploaded as a "PDF". Files are stored under random names and only served to people
+  allowed to see them.
+- **Passwords** are hashed with Werkzeug (scrypt), at least 8 characters. Error pages never show a
+  stack trace. SQL always uses parameters; templates escape everything.
+- **AI can't widen access.** The AI only returns text and suggestions; anything it proposes runs
+  through the same permission checks as a click, as the person who is signed in.
+
+## Little moments
+
+Sending a request plays a paper plane, an approval a 3D coin with a tick, birthday wishes a gift box,
+and a finished goal a star. Your own request being approved shows the coin the next time you open the
+portal. Each lasts about 2 seconds, never blocks a click, and is off when the device asks for reduced
+motion.
+
 ## Other decisions
 
 - **Attendance.** HR can mark or edit anyone, managers their direct reports, for any past or current

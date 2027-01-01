@@ -150,8 +150,9 @@
     {% if news %}
     <ul class="news">
       {% for n in news %}
-      <li class="{{ 'pin' if n.pinned }}"><h3>{{ n.title }}</h3><p>{{ n.body }}</p><small>{{ n.author_name or 'HR' }} · {{ n.created_at|nice_date }}{{ ' · pinned' if n.pinned }}</small>
-        {% if g.user.role == HR %}<form method="post" action="{{ url_for('more.announcement_delete', aid=n.id) }}" data-confirm="It disappears for everyone." data-confirm-title="Remove this announcement?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost" aria-label="Remove">Remove</button></form>{% endif %}
+      <li class="{{ 'pin' if n.pinned }}">
+        {% if g.user.role == HR %}<form method="post" action="{{ url_for('more.announcement_delete', aid=n.id) }}" data-confirm="It disappears for everyone." data-confirm-title="Remove this announcement?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost" aria-label="Remove {{ n.title }}">Remove</button></form>{% endif %}
+        <h3>{{ n.title }}</h3><p>{{ n.body }}</p><small>{{ n.author_name or 'HR' }} · {{ n.created_at|nice_date }}{{ ' · pinned' if n.pinned }}</small>
       </li>
       {% endfor %}
     </ul>

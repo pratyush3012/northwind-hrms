@@ -128,6 +128,8 @@ def fix():
         try:
             attendance.regularise_apply(db, g.user, draft, today())
             flash("Fix request sent. Your manager will see it in their approvals.", "ok")
+            from . import moments
+            moments.moment("sent")
             return redirect(url_for("time.fix"))
         except AppError as e:
             flash(e.message, "error")
@@ -147,6 +149,8 @@ def fix_action(rid, action):
         if action == "approve":
             attendance.regularise_decide(db, g.user, rid, True, request.form.get("note", ""))
             flash("Approved. The day is updated and the change is in the log.", "ok")
+            from . import moments
+            moments.moment("approved")
         elif action == "reject":
             attendance.regularise_decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected.", "ok")
@@ -193,6 +197,9 @@ def comp_off_action(cid, action):
             verb, part = action.split("_")
             attendance.comp_off_decide(db, g.user, cid, verb == "approve", part)
             flash("Approved." if verb == "approve" else "Rejected.", "ok")
+            if verb == "approve":
+                from . import moments
+                moments.moment("approved")
         elif action == "cancel":
             attendance.comp_off_cancel(db, g.user, cid)
             flash("Cancelled.", "ok")
