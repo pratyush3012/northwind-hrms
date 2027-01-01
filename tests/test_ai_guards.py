@@ -70,3 +70,52 @@ def test_screening_rejects_quotes_not_in_the_resume():
 def test_screening_fills_in_missing_requirements():
     rows = screening.check_resume_result({"results": []}, ["Python"], "text")
     assert rows[0]["verdict"] == "not_supported"
+
+
+class _Block:
+    def __init__(self, text):
+        self.type, self.text = "text", text
+
+
+class _Resp:
+    def __init__(self, text, stop="end_turn"):
+        self.content, self.stop_reason = [_Block(text)], stop
+
+
+class _FakeClient:
+    """Stands in for anthropic.Anthropic(): returns a canned JSON answer."""
+
+    def __init__(self, text):
+        self.text = text
+        self.calls = []
+        outer = self
+
+        class _M:
+            def create(self, **kw):
+                outer.calls.append(kw)
+                return _Resp(outer.text)
+
+        class _B:
+            messages = _M()
+
+        self.beta, self.messages = _B(), _M()
+
+
+def test_assistant_end_to_end_with_a_fake_llm(client, monkeypatch, tmp_path):
+    import json
+    from hrms.ai import llm
+    seed = tmp_path / "seed"
+    (seed / "policy.md").write_text("1. Sick leave\nEmployees get 8 days of sick leave a year.\n2. Travel\nBook trains in advance.\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-not-real")
+    fake = _FakeClient(json.dumps({"answerable": True, "answer": "8 days a year.", "section_id": "S1",
+                                   "quote": "Employees get 8 days of sick leave a year."}))
+    monkeypatch.setattr(llm, "_client", lambda: fake)
+    client.login("esha@test.local")
+    r = client.post("/api/assistant/ask", {"question": "How many sick days do I get?"})
+    assert r.status_code == 200 and r.json["answered"] and r.json["section"]["title"] == "1 Sick leave"
+    sent = fake.calls[0]
+    assert sent["output_config"]["format"]["type"] == "json_schema"
+    assert "Employees get 8 days" in sent["messages"][0]["content"]
+    # the same question again comes from the cache, with no second call
+    client.post("/api/assistant/ask", {"question": "How many sick days do I get?"})
+    assert len(fake.calls) == 1
