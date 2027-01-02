@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Yearly tax summary{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('more.payslips', employee_id=eid) }}">Payslips</a> · worked out from the payslips, like Form 16</p><h1>Tax summary · {{ t.employee.name }}</h1></div>
+  <a class="btn primary" href="?employee_id={{ eid }}&fy={{ t.fy }}&format=pdf">{{ icon('download') }} Download PDF</a></header>
+<nav class="tabs sub-tabs" data-reveal aria-label="Financial year">{% for y in years %}<a href="?employee_id={{ eid }}&fy={{ y }}" class="{{ 'on' if y == t.fy }}">{{ y }} to {{ (y + 1) % 100 }}</a>{% endfor %}</nav>
+<section class="stats fin-stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Salary so far</span><b>{{ t.totals.gross|inr }}</b><small class="muted">{{ t.months|length }} month{{ '' if t.months|length == 1 else 's' }} of {{ t.label }}</small></div>
+  <div class="stat"><span class="eyebrow">Taxable income</span><b>{{ t.taxable|inr }}</b><small class="muted">after the {{ t.standard_deduction|inr }} standard deduction</small></div>
+  <div class="stat"><span class="eyebrow">Tax on that income</span><b>{{ t.tax|inr }}</b><small class="muted">new regime, with cess</small></div>
+  <div class="stat"><span class="eyebrow">Tax held back</span><b>{{ t.totals.tds|inr }}</b><small class="muted">from the payslips</small></div>
+</section>
+<section class="card flush" data-reveal>
+  {% if t.months %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Month</th><th class="num">Gross</th><th class="num">PF</th><th class="num">Prof. tax</th><th class="num">Income tax</th><th class="num">Net</th></tr></thead>
+    <tbody>{% for m in t.months %}
+    <tr><td><a href="{{ url_for('more.payslips', employee_id=eid, year=m.year, month=m.month) }}">{{ m.label }}</a>{% if not m.final %} <small class="muted">estimate</small>{% endif %}</td>
+      <td class="num">{{ m.gross|inr }}</td><td class="num">{{ m.pf|inr }}</td><td class="num">{{ m.pt|inr }}</td><td class="num">{{ m.tds|inr }}</td><td class="num"><b>{{ m.net|inr }}</b></td></tr>
+    {% endfor %}
+    <tr class="total"><td><b>Total</b></td><td class="num"><b>{{ t.totals.gross|inr }}</b></td><td class="num"><b>{{ t.totals.pf|inr }}</b></td><td class="num"><b>{{ t.totals.pt|inr }}</b></td><td class="num"><b>{{ t.totals.tds|inr }}</b></td><td class="num"><b>{{ t.totals.net|inr }}</b></td></tr>
+    </tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}No payslips in this year yet.</div>{% endif %}
+</section>
+<p class="muted small" data-reveal>This summary is worked out from the payslips. The official Form 16 comes from the employer through TRACES.</p>
+{% endblock %}

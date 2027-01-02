@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Salary advances{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Paid out from the bank once approved · paid back from your salary each month</p><h1>Salary advances and loans</h1></div></header>
+{% if runner %}{% include "payroll/_nav.html" %}{% endif %}
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>{{ 'Everyone' if runner else 'Yours' }}</h2></div>
+  {% set rows = every if runner else mine %}
+  {% if rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>{{ 'Person' if runner else 'What' }}</th><th class="num">Amount</th><th class="num">Still owed</th><th>Status</th></tr></thead>
+    <tbody>{% for l in rows %}
+    <tr><td>{% if runner %}<b>{{ l.name }}</b><small class="muted block">{{ l.kind|capitalize }} · {{ l.reason }}</small>{% else %}<b>{{ l.kind|capitalize }}</b><small class="muted block">{{ l.reason }}</small>{% endif %}
+        <small class="muted block">{{ l.emi|inr }} a month from {{ l.starts }}</small></td>
+      <td class="num">{{ l.amount|inr }}</td><td class="num"><b>{{ l.left|inr }}</b></td>
+      <td><span class="status s-{{ {'requested': 'pending', 'approved': 'approved', 'closed': 'cancelled', 'rejected': 'rejected'}[l.status] }}">{{ {'requested': 'Waiting', 'approved': 'Paying back', 'closed': 'Paid back', 'rejected': 'Turned down'}[l.status] }}</span>
+        {% if runner and l.status == 'requested' %}
+        <form method="post" class="loan-act"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ l.id }}">
+          <label class="sr-only" for="ln{{ l.id }}">Note</label><input id="ln{{ l.id }}" name="note" maxlength="300" placeholder="Note, needed to turn down">
+          <button class="btn small primary" name="do" value="approve">Approve and pay</button><button class="btn small ghost" name="do" value="reject">Turn down</button></form>
+        {% elif l.note %}<small class="muted block">{{ l.note }}</small>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('wallet') }}No advances or loans yet.</div>{% endif %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>{{ 'Enter a request' if runner else 'Ask for an advance' }}</h2></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="do" value="request">
+    {% if runner %}<label>For<select name="employee_id">{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == g.user.id }}>{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
+    <div class="row2">
+      <label>Kind<select name="kind"><option value="advance">Salary advance</option><option value="loan">Loan</option></select></label>
+      <label>Pay back over<select name="months">{% for m in [1, 2, 3, 6, 9, 12, 18, 24] %}<option value="{{ m }}">{{ m }} month{{ '' if m == 1 else 's' }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Amount in ₹<input name="amount" inputmode="numeric" placeholder="25000" required></label>
+    <label>What it's for<input name="reason" maxlength="300" placeholder="Rent deposit for a new flat" required></label>
+    {% if not runner and monthly %}<p class="muted small">An advance can be up to two months of salary ({{ (monthly * 2)|inr }}) and is paid back within 3 months. A loan can be up to six months and 24 EMIs.</p>{% endif %}
+    <button class="btn primary">Send request</button>
+  </form>
+</section>
+</div>
+{% endblock %}

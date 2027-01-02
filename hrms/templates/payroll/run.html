@@ -3,7 +3,7 @@
 {% block title %}{{ r.label }} payroll{% endblock %}
 {% block content %}
 <header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('payroll.home') }}">Payroll</a> · made by {{ r.created_by_name or 'HR' }}{% if r.approved_by_name %} · approved by {{ r.approved_by_name }}{% endif %}</p><h1>{{ r.label }}</h1></div>
-  <div class="head-actions"><a class="btn" href="?format=csv">{{ icon('download') }} Register CSV</a>{% if r.status != 'draft' %}<a class="btn" href="?format=bank">{{ icon('download') }} Bank file</a>{% endif %}</div></header>
+  <div class="head-actions"><a class="btn" href="?format=csv">{{ icon('download') }} Register CSV</a>{% if r.status != 'draft' %}<a class="btn" href="?format=bank">{{ icon('download') }} Bank file</a><a class="btn" href="{{ url_for('payroll.run_zip', rid=r.id) }}">{{ icon('download') }} All payslips</a>{% endif %}</div></header>
 {% include "payroll/_nav.html" %}
 <section class="card run-state" data-reveal>
   <div class="steps3">
@@ -17,9 +17,7 @@
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary" name="do" value="approve">{{ icon('check') }} Approve and post</button></form>
       {% else %}<span class="muted small">Someone else with payroll access approves a run you made.</span>{% endif %}
     {% elif r.status == 'approved' %}
-      <form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
-        <button class="btn primary" name="do" value="paid">Mark salaries paid</button></form>
+      <a class="btn primary" href="#payouts">{{ counts.pending[0] }} waiting{% if counts.failed[0] %} · {{ counts.failed[0] }} failed{% endif %}</a>
     {% else %}<span class="tag ok">All paid</span>{% endif %}
   </div>
 </section>
@@ -37,6 +35,7 @@
     <dt>ESI</dt><dd>{{ (r.esi + r.employer_esi)|inr }}{% if not r.esi %} <small class="muted">nobody in this run earns ₹21,000 or less a month</small>{% endif %}</dd>
     <dt>Income tax (TDS)</dt><dd>{{ r.tds|inr }}</dd>
     <dt>Professional tax</dt><dd>{{ r.pt|inr }}</dd>
+    {% if r.recovery %}<dt>Advances recovered</dt><dd>{{ r.recovery|inr }}</dd>{% endif %}
   </dl>
 </section>
 <section class="card" data-reveal>
@@ -46,6 +45,36 @@
   {% endfor %}</tbody></table>
 </section>
 </div>
+{% if items %}
+<section class="card flush" id="payouts" data-reveal>
+  <div class="card-head pad"><h2>Payouts</h2><span class="muted small">{{ counts.paid[0] }} paid · {{ counts.pending[0] }} waiting · {{ counts.failed[0] }} failed</span></div>
+  {% if counts.pending[0] %}
+  <form method="post" action="{{ url_for('payroll.run_payouts', rid=r.id) }}" class="pad pay-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
+    <label>Bank batch reference<input name="reference" maxlength="60" placeholder="HDFC batch 2291"></label>
+    <button class="btn primary" name="do" value="pay">Mark {{ counts.pending[0] }} as paid · {{ counts.pending[1]|inr }}</button>
+  </form>
+  <p class="muted small pad-x">Download the bank file, upload it to the bank, then mark them paid. If the bank sends one back, mark it failed below.</p>
+  {% endif %}
+  <table class="table stack fin-table payout-table">
+    <thead><tr><th>Person</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for it in items %}
+    <tr><td><b>{{ it.name }}</b><small class="muted block">{{ it.emp_code }}{% if it.attempts > 1 %} · try {{ it.attempts }}{% endif %}</small></td>
+      <td class="num">{{ it.amount|inr }}</td>
+      <td><span class="status s-{{ {'paid': 'approved', 'pending': 'pending', 'failed': 'rejected'}[it.status] }}">{{ it.status|capitalize }}</span>
+        {% if it.status == 'failed' %}<small class="muted block">{{ it.reason }}</small>{% elif it.status == 'paid' and it.paid_on %}<small class="muted block">{{ it.paid_on|nice_date }}</small>{% endif %}</td>
+      <td class="right">
+        {% if it.status == 'pending' %}
+        <form method="post" action="{{ url_for('payroll.run_payouts', rid=r.id) }}" class="fail-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="item" value="{{ it.id }}">
+          <label class="sr-only" for="why{{ it.id }}">Why it failed</label><input id="why{{ it.id }}" name="reason" maxlength="200" placeholder="Why it failed"><button class="btn small ghost" name="do" value="fail">Failed</button></form>
+        {% elif it.status == 'failed' %}
+        <form method="post" action="{{ url_for('payroll.run_payouts', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="item" value="{{ it.id }}"><button class="btn small" name="do" value="retry">Try again</button></form>
+        {% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
 <section class="card flush" data-reveal>
   <form method="get" class="card-head pad search-row"><input type="search" name="q" value="{{ q }}" placeholder="Name, code or department" aria-label="Search this run"><button class="btn">Search</button></form>
   {% if res.rows %}

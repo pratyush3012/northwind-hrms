@@ -1,5 +1,5 @@
 <nav class="tabs sub-tabs" data-reveal aria-label="Payroll">
-  {% for ep, label in [('payroll.home', 'Runs'), ('payroll.structures', 'Salary structures'), ('payroll.reports', 'Reports')] %}
-  <a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep or (ep == 'payroll.home' and request.endpoint == 'payroll.run_view') }}"{% if request.endpoint == ep %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% for ep, label in [('payroll.home', 'Runs'), ('payroll.advances', 'Advances'), ('payroll.settlements', 'Full and final'), ('payroll.structures', 'Structures'), ('payroll.reports', 'Reports')] %}
+  <a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep or (ep == 'payroll.home' and request.endpoint == 'payroll.run_view') or (ep == 'payroll.settlements' and request.endpoint == 'payroll.settlement_view') }}"{% if request.endpoint == ep %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

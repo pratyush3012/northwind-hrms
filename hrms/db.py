@@ -454,6 +454,8 @@ def init_database(app) -> None:
         from . import finance, payroll_run
         finance.ensure(conn)
         payroll_run.ensure(conn)
+        from . import payouts
+        payouts.ensure(conn)
         from . import api_erp
         api_erp.ensure(conn)
         seeded = conn.execute("SELECT value FROM meta WHERE key = 'seeded'").fetchone()

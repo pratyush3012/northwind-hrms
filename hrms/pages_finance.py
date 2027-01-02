@@ -254,3 +254,68 @@ def reports():
             return Response(csv, mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=profit-and-loss.csv"})
     return render_template("finance/reports.html", rep=rep, kind=kind, start=start, end=end, today=t,
                            trend=finance.monthly(db, g.user, t, 12))
+
+
+# ----------------------------------------------------------------- vendors and bills
+@bp.route("/bills", methods=["GET", "POST"])
+@login_required
+def bills():
+    _guard()
+    from . import payouts
+    db = get_db()
+    draft = {}
+    if request.method == "POST":
+        draft = _form()
+        try:
+            if request.form.get("do") == "vendor":
+                payouts.add_vendor(db, g.user, draft)
+                flash("Vendor added.", "ok")
+                return redirect(url_for("finance.bills") + "#new")
+            bid = payouts.add_bill(db, g.user, draft, today())
+            b = payouts.bill(db, g.user, bid)
+            from . import moments
+            if b["status"] == "approved":
+                flash(f"Bill {b['bill_no']} recorded and approved.", "ok")
+                moments.moment("approved", "Bill recorded")
+            else:
+                flash(f"Bill {b['bill_no']} sent for approval.", "ok")
+                moments.moment("sent", "Bill sent for approval")
+            return redirect(url_for("finance.bills"))
+        except AppError as e:
+            flash(e.message, "error")
+    status = request.args.get("status", "")
+    return render_template("finance/bills.html", res=payouts.bills(db, g.user, status, _page()), status=status,
+                           vendors=payouts.vendors(db, g.user), expense=finance.accounts(db, ("expense",)), draft=draft, today=today())
+
+
+@bp.route("/bills/<int:bid>", methods=["GET", "POST"])
+@login_required
+def bill_view(bid):
+    _guard()
+    from . import moments, payouts
+    db = get_db()
+    if request.method == "POST":
+        act = request.form.get("do")
+        try:
+            if act in ("approve", "reject"):
+                payouts.decide_bill(db, g.user, bid, act == "approve", request.form.get("note", ""), today())
+                flash("Approved and posted to vendors payable." if act == "approve" else "Rejected.", "ok")
+                moments.moment("approved" if act == "approve" else "rejected", "Bill " + ("approved" if act == "approve" else "rejected"))
+            elif act == "pay":
+                payouts.pay_bill(db, g.user, bid, request.form.get("paid_on", ""), request.form.get("reference", ""), today())
+                flash("Marked as paid from the bank.", "ok")
+                moments.moment("approved", "Vendor paid")
+        except AppError as e:
+            flash(e.message, "error")
+        return redirect(url_for("finance.bill_view", bid=bid))
+    try:
+        b = payouts.bill(db, g.user, bid)
+    except AppError:
+        abort(404)
+    others = [a for a in finance.approvers(db, exclude_id=g.user["id"])]
+    return render_template("finance/bill.html", b=b, can_decide=fin_can(db, "approve_finance") and (b["created_by"] != g.user["id"] or not others),
+                           today=today())
+
+
+def fin_can(db, perm):
+    return finance.can(db, g.user, perm)

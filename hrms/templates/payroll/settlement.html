@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Settlement · {{ d.employee.name }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('payroll.settlements') }}">Full and final</a> · last day {{ s.last_day|nice_date }} · {{ d.months // 12 }} years {{ d.months % 12 }} months of service</p><h1>{{ d.employee.name }}</h1></div>
+  <button type="button" class="btn" data-print>{{ icon('download') }} Download PDF</button></header>
+<section class="card run-state no-print" data-reveal>
+  <div class="steps3"><span class="on">Worked out</span><span class="{{ 'on' if s.status != 'draft' }}">Approved{% if s.approved_by_name %} by {{ s.approved_by_name }}{% endif %}</span><span class="{{ 'on' if s.status == 'paid' }}">Paid{% if s.paid_on %} {{ s.paid_on|nice_date }}{% endif %}</span></div>
+  <div class="run-actions">
+    {% if s.status == 'draft' %}
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost" name="do" value="refresh">Work it out again</button></form>
+      {% if can_approve %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary" name="do" value="approve">{{ icon('check') }} Approve and post</button></form>
+      {% else %}<span class="muted small">Someone else with payroll access approves a settlement you worked out.</span>{% endif %}
+    {% elif s.status == 'approved' %}
+      <form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
+        <label>Reference<input name="reference" maxlength="60" placeholder="UTR or cheque"></label>
+        <button class="btn primary" name="do" value="paid">Mark paid</button></form>
+    {% else %}<span class="tag ok">Paid</span>{% endif %}
+  </div>
+</section>
+<article class="card slip" data-reveal>
+  <div class="slip-net"><span>{{ 'Final amount to pay' if s.total >= 0 else 'They owe the company' }}</span><b>{{ s.total|abs|inr }}</b></div>
+  <div class="slip-cols">
+    <table class="slip-t"><thead><tr><th>Earnings</th><th class="right">Amount</th></tr></thead><tbody>
+      {% for k, v in d.earnings %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}</tbody></table>
+    <table class="slip-t"><thead><tr><th>Deductions</th><th class="right">Amount</th></tr></thead><tbody>
+      {% for k, v in d.deductions %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% else %}<tr><td colspan="2" class="muted">None</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <footer class="slip-foot"><small>Gratuity is paid after 5 years of service (15 days of basic for each year). Unused casual leave is paid at basic divided by 26. Income tax is an estimate.</small></footer>
+</article>
+{% endblock %}

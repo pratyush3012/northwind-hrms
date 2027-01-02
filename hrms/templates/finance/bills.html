@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Vendor bills{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Bills from vendors · approved by a finance manager · paid from the bank</p><h1>Vendor bills</h1></div></header>
+{% include "finance/_nav.html" %}
+<nav class="tabs sub-tabs seg-tabs" data-reveal aria-label="Bill status">{% for k, v in [('', 'All'), ('pending', 'Waiting'), ('approved', 'To pay'), ('paid', 'Paid'), ('rejected', 'Rejected')] %}<a href="?status={{ k }}" class="{{ 'on' if status == k }}">{{ v }}</a>{% endfor %}</nav>
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  {% if res.rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Vendor</th><th>Due</th><th class="num">Amount</th><th>Status</th></tr></thead>
+    <tbody>{% for b in res.rows %}
+    <tr><td><a href="{{ url_for('finance.bill_view', bid=b.id) }}"><b>{{ b.vendor }}</b></a><small class="muted block">{{ b.bill_no }} · {{ b.description }}</small></td>
+      <td>{{ b.due_date|nice_date }}{% if b.status in ('pending', 'approved') and b.due_date < today.isoformat() %}<small class="neg block">Overdue</small>{% endif %}</td>
+      <td class="num"><b>₹{{ b.amount|money }}</b></td>
+      <td><span class="status s-{{ {'pending': 'pending', 'approved': 'open', 'paid': 'approved', 'rejected': 'rejected'}[b.status] }}">{{ {'pending': 'Waiting', 'approved': 'To pay', 'paid': 'Paid', 'rejected': 'Rejected'}[b.status] }}</span></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}No bills here.</div>{% endif %}
+  {% include "finance/_pager.html" %}
+</section>
+<div class="stack-col">
+{% if fin.post %}
+<section class="card" id="new" data-reveal>
+  <div class="card-head"><h2>Enter a bill</h2></div>
+  {% if vendors %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="do" value="bill">
+    <label>Vendor<select name="vendor_id">{% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if draft.get('vendor_id') == v.id|string }}>{{ v.name }}</option>{% endfor %}</select></label>
+    <div class="row2">
+      <label>Bill number<input name="bill_no" maxlength="40" value="{{ draft.get('bill_no', '') }}" placeholder="INV 2291"></label>
+      <label>Amount in ₹<input name="amount" inputmode="decimal" value="{{ draft.get('amount', '') }}" placeholder="18500"></label>
+    </div>
+    <div class="row2">
+      <label>Bill date<input type="date" name="bill_date" max="{{ today.isoformat() }}" value="{{ draft.get('bill_date') or today.isoformat() }}"></label>
+      <label>Due<input type="date" name="due_date" value="{{ draft.get('due_date', '') }}"></label>
+    </div>
+    <label>What it's for<input name="description" maxlength="200" value="{{ draft.get('description', '') }}" placeholder="Office cleaning, December"></label>
+    <label>Expense account<select name="account_id">{% for a in expense %}<option value="{{ a.id }}" {{ 'selected' if draft.get('account_id') == a.id|string }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+    <button class="btn primary">Send for approval</button>
+  </form>
+  {% else %}<p class="muted">Add a vendor first.</p>{% endif %}
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Add a vendor</h2></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="do" value="vendor">
+    <label>Name<input name="name" maxlength="120" placeholder="Sparkle Facility Services"></label>
+    <div class="row2"><label>GSTIN <small class="muted">optional</small><input name="gstin" maxlength="15"></label><label>Bank payee code <small class="muted">optional</small><input name="payee_code" maxlength="30"></label></div>
+    <button class="btn">Add vendor</button>
+  </form>
+</section>
+{% endif %}
+{% if vendors %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Vendors</h2></div>
+  <table class="table fin-table acc-table"><tbody>{% for v in vendors %}<tr><td>{{ v.name }}<small class="muted block">{{ v.bills }} bill{{ '' if v.bills == 1 else 's' }}{% if v.gstin %} · {{ v.gstin }}{% endif %}</small></td><td class="num">{% if v.owed %}₹{{ v.owed|money }}<small class="muted block">to pay</small>{% endif %}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

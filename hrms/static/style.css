@@ -1638,3 +1638,17 @@ pre.code.small { font-size: 12px; padding: 10px 12px; }
 .token-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
 .token-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .token-list form { margin: 0; }
+.pay-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding-top: 0; }
+.pay-bar label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; color: var(--ink-3); flex: 1 1 180px; }
+.pay-bar .btn { flex: 0 0 auto; }
+.pad-x { padding: 0 20px 10px; margin: 0; }
+.fail-form, .loan-act { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; margin: 0; }
+.fail-form input, .loan-act input { width: 160px; min-width: 0; padding: 6px 10px; font-size: 13px; }
+.loan-act { justify-content: flex-start; margin-top: 8px; }
+@media (max-width: 700px) { .fail-form, .loan-act { justify-content: stretch; } .fail-form input, .loan-act input { flex: 1 1 100%; width: auto; } .pay-bar .btn { width: 100%; } }
+.slip-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.money-grid a { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: #fbf6ee; border: 1px solid var(--line); color: inherit; text-decoration: none; min-width: 0; transition: transform .2s var(--ease), box-shadow .2s; }
+.money-grid a:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.money-grid b { font: 600 24px var(--serif); font-variant-numeric: tabular-nums; }
+.money-grid small { color: var(--ink-3); font-size: 12.5px; }

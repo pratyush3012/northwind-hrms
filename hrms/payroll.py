@@ -15,7 +15,11 @@ REBATE_LIMIT = 1200000            # no tax when taxable income is at or below th
 
 
 def annual_tax(ctc: int) -> int:
-    taxable = max(0, ctc - STANDARD_DEDUCTION)
+    return tax_on(max(0, ctc - STANDARD_DEDUCTION))
+
+
+def tax_on(taxable: int) -> int:
+    """New regime tax with the rebate and 4% cess, on income after deductions."""
     if taxable <= REBATE_LIMIT:
         return 0
     tax, lower = 0.0, 0
@@ -90,3 +94,29 @@ def months_for(conn, user, employee_id, today: date) -> list[dict]:
     emp = employees.get(conn, employee_id)
     _can_see(user, emp)
     return [{"year": y, "month": m, "label": f"{calendar.month_name[m]} {y}"} for y, m in available_months(emp, today)]
+
+
+def tax_summary(conn, user, employee_id, fy: int, today: date) -> dict:
+    """A yearly summary like Form 16 for the financial year starting 1 April of `fy`: every month's pay,
+    PF, professional tax and income tax held back, and the tax on the year's income."""
+    emp = employees.get(conn, employee_id)
+    _can_see(user, emp)
+    months, tot = [], {"gross": 0, "pf": 0, "pt": 0, "tds": 0, "net": 0}
+    for i in range(12):
+        y, m = (fy, 4 + i) if i < 9 else (fy + 1, i - 8)
+        try:
+            s = payslip(conn, user, emp["id"], y, m, today)
+        except (NotFound, Exception):
+            continue
+        ded = dict(s["deductions"])
+        row = {"label": f"{calendar.month_abbr[m]} {y}", "final": bool(s.get("final")), "year": y, "month": m,
+               "gross": s.get("earned", s["gross"]), "pf": s.get("pf", ded.get("Provident fund (12% of basic)", 0)),
+               "pt": s.get("pt", ded.get("Professional tax", 0)), "tds": s.get("tds", ded.get("Income tax (estimate)", 0)),
+               "net": s["net"]}
+        months.append(row)
+        for k in tot:
+            tot[k] += row[k]
+    taxable = max(0, tot["gross"] - STANDARD_DEDUCTION - tot["pt"])
+    return {"employee": {"id": emp["id"], "name": emp["name"], "emp_code": emp["emp_code"], "designation": emp["designation"]},
+            "fy": fy, "label": f"April {fy} to March {fy + 1}", "months": months, "totals": tot,
+            "standard_deduction": STANDARD_DEDUCTION if months else 0, "taxable": taxable, "tax": tax_on(taxable) if months else 0}

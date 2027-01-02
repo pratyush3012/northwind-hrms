@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Full and final{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Last salary, leave paid out, gratuity, and anything still owed · a second person approves</p><h1>Full and final settlement</h1></div></header>
+{% include "payroll/_nav.html" %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Leaving soon</h2><span class="muted small">Accepted resignations in the next 45 days</span></div>
+  {% if due %}
+  <table class="table stack fin-table"><thead><tr><th>Person</th><th>Last day</th><th></th></tr></thead><tbody>
+  {% for d in due %}<tr><td><b>{{ d.name }}</b><small class="muted block">{{ d.emp_code }} · {{ d.department or '' }}</small></td><td>{{ d.last_working_day|nice_date }}</td>
+    <td class="right"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="resignation_id" value="{{ d.resignation_id }}"><button class="btn small primary">Work it out</button></form></td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<div class="empty">{{ icon('check') }}Nobody is waiting for a settlement.</div>{% endif %}
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Settlements</h2></div>
+  {% if rows %}
+  <table class="table stack fin-table"><thead><tr><th>Person</th><th>Last day</th><th class="num">Final amount</th><th>Status</th></tr></thead><tbody>
+  {% for s in rows %}<tr><td><a href="{{ url_for('payroll.settlement_view', sid=s.id) }}"><b>{{ s.name }}</b></a><small class="muted block">{{ s.emp_code }}</small></td><td>{{ s.last_day|nice_date }}</td>
+    <td class="num"><b>{{ s.total|inr }}</b></td><td><span class="status s-{{ 'pending' if s.status == 'draft' else 'approved' }}">{{ {'draft': 'Draft', 'approved': 'Approved', 'paid': 'Paid'}[s.status] }}</span></td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<div class="empty">{{ icon('doc') }}No settlements yet.</div>{% endif %}
+</section>
+{% endblock %}

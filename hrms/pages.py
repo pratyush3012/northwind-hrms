@@ -250,7 +250,16 @@ def dashboard():
                            hiring=recruitment.hiring_counts(db, g.user),
                            news=workplace.announcements(db), wfh_pending=wfh_pending, res_pending=res_pending,
                            open_tickets=open_tickets, team=workplace.team_of(db, g.user),
-                           my_wishes=workplace.wishes_for(db, g.user, t), wished=workplace.wished_by(db, g.user, t))
+                           my_wishes=workplace.wishes_for(db, g.user, t), wished=workplace.wished_by(db, g.user, t),
+                           money=_money_overview(db, t))
+
+
+def _money_overview(db, t):
+    try:
+        from . import payouts
+        return payouts.money_overview(db, g.user, t)
+    except Exception:          # the dashboard never breaks because of the finance card
+        return None
 
 
 # ------------------------------------------------------------------ employees

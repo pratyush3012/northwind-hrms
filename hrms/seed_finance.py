@@ -131,10 +131,50 @@ def load_payroll(conn) -> str:
         if m == 0:
             y, m = y - 1, 12
         months.append((y, m))
-    for y, m in reversed(months):
+    from . import payouts
+    # an advance taken before the first run, paid back through it
+    aarav = conn.execute("SELECT * FROM employees WHERE email = 'aarav.khanna@northwind.test'").fetchone()
+    first_y, first_m = months[-1]
+    if aarav:
+        req_day = date(first_y, first_m, 1) - timedelta(days=12)
+        lid = payouts.request_loan(conn, aarav, {"kind": "advance", "amount": "60000", "months": "3", "reason": "Rent deposit for a new flat"},
+                                   req_day)
+        payouts.decide_loan(conn, arjun or hr, lid, True, "", req_day + timedelta(days=1))
+    for n, (y, m) in enumerate(reversed(months)):
         rid = payroll_run.create_run(conn, hr, y, m, t)
         payroll_run.approve(conn, arjun or hr, rid, t)
         end = payroll_run._month_end(y, m)
-        payroll_run.mark_paid(conn, arjun or hr, rid, min(end, t).isoformat(), t)
+        if n == len(months) - 1:                  # the latest month: one transfer came back from the bank
+            items = payouts.salary_items(conn, hr, rid)
+            if items:
+                payouts.fail_item(conn, hr, items[-1]["id"], "Account closed at the bank, asked for new details")
+        payroll_run.mark_paid(conn, arjun or hr, rid, min(end, t).isoformat(), t, f"HDFC batch {2200 + n}")
         done.append(f"{y}-{m:02d}")
+    # an advance request waiting for approval
+    neha = conn.execute("SELECT * FROM employees WHERE is_active = 1 AND role = 'employee' AND annual_ctc > 0 ORDER BY id DESC LIMIT 1").fetchone()
+    if neha:
+        try:
+            payouts.request_loan(conn, neha, {"kind": "loan", "amount": "90000", "months": "6", "reason": "Bike for the daily commute"}, t)
+        except Exception:
+            pass
+    # vendors and their bills
+    shreya = conn.execute("SELECT * FROM employees WHERE email = 'shreya.ghosh@northwind.test'").fetchone() or hr
+    acc = lambda code: conn.execute("SELECT id FROM fin_accounts WHERE code = ?", (code,)).fetchone()[0]
+    vend = {}
+    for name, gst in (("Sparkle Facility Services", "29AAGCS4821K1Z2"), ("Croma Business", "29AACCI1234M1Z9"),
+                      ("Prestige Estates", "29AABCP7711Q1Z1"), ("BrightPrint Studio", None)):
+        vend[name] = payouts.add_vendor(conn, shreya, {"name": name, "gstin": gst or ""})
+    bills = [("Sparkle Facility Services", "SFS 1187", 20, "Office cleaning, last month", "5900", "18500", "paid"),
+             ("BrightPrint Studio", "BPS 044", 9, "Brochures for the client event", "5500", "12600", "approved"),
+             ("Croma Business", "CB 99812", 3, "Two monitors for the design team", "5400", "38400", "pending"),
+             ("Sparkle Facility Services", "SFS 1203", 1, "Deep cleaning after the holidays", "5900", "9200", "pending")]
+    for vname, no, ago, desc, code, amt, state in bills:
+        bday = t - timedelta(days=ago)
+        bid = payouts.add_bill(conn, shreya, {"vendor_id": vend[vname], "bill_no": no, "bill_date": bday.isoformat(),
+                                              "due_date": (bday + timedelta(days=15)).isoformat(), "description": desc,
+                                              "account_id": acc(code), "amount": amt}, t)
+        if state in ("approved", "paid") and payouts.bill(conn, hr, bid)["status"] == "pending":
+            payouts.decide_bill(conn, arjun or hr, bid, True, "", t)
+        if state == "paid":
+            payouts.pay_bill(conn, shreya, bid, (bday + timedelta(days=6)).isoformat(), "UTR 4471209", t)
     return "payroll demo: runs " + ", ".join(done)

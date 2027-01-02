@@ -58,6 +58,24 @@
   {% endif %}
 </section>
 
+{% if money %}
+<section class="card money-card" data-reveal>
+  <div class="card-head"><h2>Money</h2><span class="muted small">Finance and payroll today</span></div>
+  <div class="money-grid">
+    {% if money.view %}
+    <a href="{{ url_for('finance.overview') }}"><span class="eyebrow">Cash and bank</span><b>{{ money.cash|inr }}</b><small>{% if money.waiting %}{{ money.waiting }} entr{{ 'y' if money.waiting == 1 else 'ies' }} waiting for approval{% else %}Nothing waiting for approval{% endif %}</small></a>
+    <a href="{{ url_for('finance.bills', status='approved') }}"><span class="eyebrow">Vendor bills to pay</span><b>{{ (money.bills[1] // 100)|inr }}</b><small>{{ money.bills[0] }} approved{% if money.bills_due %} · {{ money.bills_due }} due this week{% endif %}</small></a>
+    {% endif %}
+    {% if money.pay %}
+    {% if money.run %}
+    <a href="{{ url_for('payroll.run_view', rid=money.run.id) }}"><span class="eyebrow">{{ money.run.label }} payroll</span><b>{{ {'draft': 'Draft', 'approved': 'Approved', 'paid': 'Paid'}[money.run.status] }}</b><small>{% if money.counts.failed[0] %}{{ money.counts.failed[0] }} transfer failed, needs a retry{% elif money.counts.pending[0] %}{{ money.counts.pending[0] }} transfers waiting{% else %}{{ money.run.people }} people · {{ money.run.net|inr }} take home{% endif %}</small></a>
+    {% else %}<a href="{{ url_for('payroll.home') }}"><span class="eyebrow">Payroll</span><b>No run yet</b><small>Start last month's payroll</small></a>{% endif %}
+    <a href="{{ url_for('payroll.advances') }}"><span class="eyebrow">Advances and exits</span><b>{{ money.advances }} request{{ '' if money.advances == 1 else 's' }}</b><small>{{ money.leaving }} full and final settlement{{ '' if money.leaving == 1 else 's' }} to work out</small></a>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
 <div class="grid2">
   <section class="card" data-reveal>
     <div class="card-head"><h2>Today's attendance</h2><a href="{{ url_for('pages.attendance_today') }}">Mark attendance</a></div>

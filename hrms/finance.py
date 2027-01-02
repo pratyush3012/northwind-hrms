@@ -49,7 +49,7 @@ DEFAULT_ACCOUNTS = [
     ("2130", "Professional tax payable", "liability"), ("2200", "Vendors payable", "liability"),
     ("3000", "Owner's capital", "equity"),
     ("4000", "Service revenue", "income"), ("4100", "Fees collected", "income"), ("4200", "Other income", "income"),
-    ("5000", "Salaries and wages", "expense"), ("5010", "Employer PF", "expense"), ("5020", "Employer ESI", "expense"),
+    ("5000", "Salaries and wages", "expense"), ("5010", "Employer PF", "expense"), ("5020", "Employer ESI", "expense"), ("5030", "Gratuity and leave encashment", "expense"),
     ("5100", "Rent", "expense"), ("5200", "Software and tools", "expense"), ("5300", "Travel and reimbursements", "expense"),
     ("5400", "Office supplies", "expense"), ("5500", "Marketing", "expense"), ("5600", "Utilities", "expense"),
     ("5900", "Other expenses", "expense"),

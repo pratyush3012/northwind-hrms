@@ -281,6 +281,10 @@ def compute(conn, emp, year: int, month: int) -> dict:
     if pt:
         deductions.append(("Professional tax", pt))
     deductions.append(("Income tax (estimate)", tds))
+    from .payouts import recovery_for
+    recoveries = recovery_for(conn, emp["id"], year, month)
+    for _lid, label, amt in recoveries:
+        deductions.append((label, amt))
     total_ded = sum(v for _, v in deductions)
     reimbursed = paid_in_month(conn, emp["id"], year, month)
     return {
@@ -292,6 +296,7 @@ def compute(conn, emp, year: int, month: int) -> dict:
         "net": gross - total_ded + reimbursed, "reimbursed": reimbursed, "annual_ctc": emp["annual_ctc"],
         "pf": pf, "esi": esi, "pt": pt, "tds": tds, "employer_pf": pf, "employer_esi": esi_er,
         "structure": s["name"], "pt_state": s["pt_state"],
+        "recovery": sum(a for _, _, a in recoveries), "recoveries": [[lid, amt] for lid, _, amt in recoveries],
     }
 
 
@@ -330,13 +335,16 @@ def open_months(conn, today: date) -> list[tuple[int, int]]:
 
 def _people(conn, year, month):
     first, last = date(year, month, 1), _month_end(year, month)
-    return conn.execute("""SELECT * FROM employees WHERE annual_ctc > 0 AND join_date <= ?
+    rows = conn.execute("""SELECT * FROM employees WHERE annual_ctc > 0 AND join_date <= ?
                            AND (is_active = 1 OR date(deactivated_at) >= ?) ORDER BY department, name""",
                         (last.isoformat(), first.isoformat())).fetchall()
+    from .payouts import settled_by
+    return [e for e in rows if not settled_by(conn, e["id"], year, month)]   # a final settlement already pays them
 
 
 def _fill(conn, run_id, year, month) -> None:
     conn.execute("DELETE FROM pay_run_lines WHERE run_id = ?", (run_id,))
+    conn.execute("DELETE FROM loan_recoveries WHERE run_id = ?", (run_id,))
     tot = {"people": 0, "gross": 0, "deductions": 0, "net": 0, "employer": 0}
     for emp in _people(conn, year, month):
         s = compute(conn, emp, year, month)
@@ -347,7 +355,9 @@ def _fill(conn, run_id, year, month) -> None:
                       s["esi"], s["pt"], s["tds"], s["employer_pf"], s["employer_esi"], s["reimbursed"], json.dumps(s)))
         tot["people"] += 1
         tot["gross"] += s["earned"]
-        tot["deductions"] += s["pf"] + s["esi"] + s["pt"] + s["tds"]
+        tot["deductions"] += s["pf"] + s["esi"] + s["pt"] + s["tds"] + s["recovery"]
+        for lid, amt in s["recoveries"]:
+            conn.execute("INSERT INTO loan_recoveries (loan_id, run_id, amount) VALUES (?, ?, ?)", (lid, run_id, amt))
         tot["net"] += s["net"]
         tot["employer"] += s["employer_pf"] + s["employer_esi"]
     conn.execute("UPDATE pay_runs SET people = :people, gross = :gross, deductions = :deductions, net = :net, employer = :employer "
@@ -380,6 +390,7 @@ def run(conn, user, run_id) -> dict:
                                COALESCE(SUM(reimbursed), 0) reimbursed, COALESCE(SUM(gross), 0) full_gross
                         FROM pay_run_lines WHERE run_id = ?""", (run_id,)).fetchone()
     out.update(dict(t))
+    out["recovery"] = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM loan_recoveries WHERE run_id = ?", (run_id,)).fetchone()[0]
     out["cost"] = out["gross"] + out["employer"]
     return out
 
@@ -426,6 +437,7 @@ def delete_run(conn, user, run_id) -> None:
     r = run(conn, user, run_id)
     if r["status"] != "draft":
         raise ValidationError("An approved run is in the books and can't be deleted.")
+    conn.execute("DELETE FROM loan_recoveries WHERE run_id = ?", (run_id,))
     conn.execute("DELETE FROM pay_run_lines WHERE run_id = ?", (run_id,))
     conn.execute("DELETE FROM pay_runs WHERE id = ?", (run_id,))
     conn.commit()
@@ -461,26 +473,25 @@ def approve(conn, user, run_id, today: date) -> dict:
     _post(conn, user, day, f"Payroll {label}: employer PF", r["employer_pf"], "5010", "2100", run_id, today)
     _post(conn, user, day, f"Payroll {label}: employer ESI", r["employer_esi"], "5020", "2110", run_id, today)
     _post(conn, user, day, f"Payroll {label}: expense claims paid back", r["reimbursed"], "5300", "2000", run_id, today)
+    _post(conn, user, day, f"Payroll {label}: advances and loans recovered", r["recovery"], "5000", "1200", run_id, today)
     conn.execute("UPDATE pay_runs SET status = 'approved', approved_by = ?, approved_at = datetime('now') WHERE id = ?",
                  (user["id"], run_id))
+    from . import payouts
+    payouts.make_salary_items(conn, run_id)
+    payouts.close_paid_loans(conn)
     conn.commit()
     return run(conn, user, run_id)
 
 
-def mark_paid(conn, user, run_id, paid_on: str, today: date) -> dict:
+def mark_paid(conn, user, run_id, paid_on: str, today: date, reference: str = "") -> dict:
+    """Every transfer still waiting in the run went through (failed ones stay failed until retried)."""
     r = run(conn, user, run_id)
-    if r["status"] != "approved":
-        raise ValidationError("Approve the run before marking it paid." if r["status"] == "draft" else "This run is already paid.")
-    try:
-        day = date.fromisoformat(paid_on or today.isoformat())
-    except ValueError:
-        raise ValidationError("Pick the date the salaries went out.", "paid_on") from None
-    if day > today:
-        raise ValidationError("The pay date can't be in the future.", "paid_on")
-    _post(conn, user, day, f"Payroll {r['label']}: salaries paid to bank", r["net"], "2000", "1010", run_id, today)
-    conn.execute("UPDATE pay_runs SET status = 'paid', paid_by = ?, paid_at = datetime('now'), paid_on = ? WHERE id = ?",
-                 (user["id"], day.isoformat(), run_id))
-    conn.commit()
+    if r["status"] == "draft":
+        raise ValidationError("Approve the run before marking it paid.")
+    if r["status"] == "paid":
+        raise ValidationError("This run is already paid.")
+    from . import payouts
+    payouts.pay_pending(conn, user, run_id, paid_on, reference, today)
     return run(conn, user, run_id)
 
 
@@ -540,7 +551,7 @@ def bank_csv(conn, user, run_id) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Payee code", "Payee name", "Amount", "Narration"])
-    for ln in lines(conn, user, run_id, per=10_000)["rows"]:
-        if ln["net"] > 0:
-            w.writerow([ln["emp_code"], ln["name"], f"{ln['net']:.2f}", f"Salary {r['label']}"])
+    from . import payouts
+    for it in payouts.salary_items(conn, user, run_id, "pending"):
+        w.writerow([it["emp_code"], it["name"], f"{it['amount']:.2f}", f"Salary {r['label']}"])
     return buf.getvalue()

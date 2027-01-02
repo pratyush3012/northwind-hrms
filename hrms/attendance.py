@@ -129,8 +129,21 @@ def _row(conn, emp_id, iso):
     return conn.execute("SELECT * FROM attendance WHERE employee_id = ? AND date = ?", (emp_id, iso)).fetchone()
 
 
+def locked_month(conn, iso) -> None:
+    """Attendance for a month is locked once that month's payroll is approved, so pay and attendance always agree."""
+    try:
+        y, m = int(iso[:4]), int(iso[5:7])
+        done = conn.execute("SELECT 1 FROM pay_runs WHERE year = ? AND month = ? AND status != 'draft'", (y, m)).fetchone()
+    except Exception:          # a database without payroll
+        return
+    if done:
+        import calendar
+        raise ValidationError(f"{calendar.month_name[m]} {y} is locked: its payroll is already approved.", "date")
+
+
 def write(conn, emp_id, iso, status, check_in, check_out, by, source, reason="") -> bool:
     """Save a day and log the change. Returns False if nothing changed."""
+    locked_month(conn, iso)
     old = _row(conn, emp_id, iso)
     if old and (old["status"], old["check_in"], old["check_out"]) == (status, check_in, check_out):
         return False
@@ -354,6 +367,7 @@ def regularise_apply(conn, user, data: dict, today: date) -> int:
     if day < today - timedelta(days=REGULARISE_DAYS_BACK):
         raise ValidationError(f"Fixes can be asked for up to {REGULARISE_DAYS_BACK} days back. Ask HR for older days.", "date")
     check_working_day(conn, emp, day)
+    locked_month(conn, day.isoformat())
     check_in, check_out = parse_time(data.get("check_in"), "check_in"), parse_time(data.get("check_out"), "check_out")
     _check_times(status, check_in, check_out)
     if status in ("present", "half_day") and not check_in:

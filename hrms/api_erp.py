@@ -358,6 +358,168 @@ def payslip(eid, year, month):
     return jsonify({"payslip": s})
 
 
+@bp.get("/employees/<int:eid>/tax-summary")
+@api_login_required
+def api_tax(eid):
+    t = today()
+    try:
+        fy = int(request.args.get("fy", t.year if t.month >= 4 else t.year - 1))
+    except ValueError:
+        raise ValidationError("fy has to be a year like 2026.", "fy") from None
+    return jsonify({"tax_summary": payroll.tax_summary(get_db(), g.user, eid, fy, t)})
+
+
+# ----------------------------------------------------------------- payouts, vendors, advances, settlements
+@bp.get("/payroll/runs/<int:rid>/payouts")
+@api_login_required
+def api_payouts(rid):
+    from . import payouts
+    return jsonify({"payouts": payouts.salary_items(get_db(), g.user, rid, request.args.get("status", "")),
+                    "counts": payouts.payout_counts(get_db(), rid)})
+
+
+@bp.post("/payroll/runs/<int:rid>/payouts/pay")
+@api_login_required
+def api_payouts_pay(rid):
+    from . import payouts
+    d = body()
+    n = payouts.pay_pending(get_db(), g.user, rid, d.get("paid_on", ""), d.get("reference", ""), today())
+    return jsonify({"paid": n})
+
+
+@bp.post("/payouts/<int:pid>/<action>")
+@api_login_required
+def api_payout_act(pid, action):
+    from . import payouts
+    if action == "fail":
+        payouts.fail_item(get_db(), g.user, pid, body().get("reason", ""))
+    elif action == "retry":
+        payouts.retry_item(get_db(), g.user, pid)
+    else:
+        raise NotFound("Use fail or retry.")
+    return jsonify({"ok": True})
+
+
+@bp.get("/finance/vendors")
+@api_login_required
+def api_vendors():
+    from . import payouts
+    return jsonify({"vendors": [_money(v, "owed") for v in payouts.vendors(get_db(), g.user)]})
+
+
+@bp.post("/finance/vendors")
+@api_login_required
+def api_vendor_new():
+    from . import payouts
+    return jsonify({"id": payouts.add_vendor(get_db(), g.user, body())}), 201
+
+
+def _bill(b):
+    return _money({k: b.get(k) for k in ("id", "vendor", "vendor_id", "bill_no", "bill_date", "due_date", "description", "amount", "status",
+                                         "note", "paid_on", "reference")}, "amount")
+
+
+@bp.get("/finance/bills")
+@api_login_required
+def api_bills():
+    from . import payouts
+    res = payouts.bills(get_db(), g.user, request.args.get("status", ""), _page())
+    return jsonify({"bills": [_bill(b) for b in res["rows"]], "page": res["page"], "pages": res["pages"], "total": res["total"]})
+
+
+@bp.post("/finance/bills")
+@api_login_required
+def api_bill_new():
+    from . import payouts
+    db = get_db()
+    bid = payouts.add_bill(db, g.user, body(), today())
+    return jsonify({"bill": _bill(payouts.bill(db, g.user, bid))}), 201
+
+
+@bp.post("/finance/bills/<int:bid>/<action>")
+@api_login_required
+def api_bill_act(bid, action):
+    from . import payouts
+    db, d = get_db(), body()
+    if action in ("approve", "reject"):
+        payouts.decide_bill(db, g.user, bid, action == "approve", d.get("note", ""), today())
+    elif action == "pay":
+        payouts.pay_bill(db, g.user, bid, d.get("paid_on", ""), d.get("reference", ""), today())
+    else:
+        raise NotFound("Use approve, reject or pay.")
+    return jsonify({"bill": _bill(payouts.bill(db, g.user, bid))})
+
+
+@bp.get("/payroll/advances")
+@api_login_required
+def api_advances():
+    from . import payouts
+    mine = request.args.get("mine") == "1" or not payroll_run.can(get_db(), g.user)
+    return jsonify({"advances": payouts.loans(get_db(), g.user, mine=mine)})
+
+
+@bp.post("/payroll/advances")
+@api_login_required
+def api_advance_new():
+    from . import payouts
+    d = body()
+    return jsonify({"id": payouts.request_loan(get_db(), g.user, d, today(), d.get("employee_id"))}), 201
+
+
+@bp.post("/payroll/advances/<int:lid>/<action>")
+@api_login_required
+def api_advance_act(lid, action):
+    from . import payouts
+    if action not in ("approve", "reject"):
+        raise NotFound("Use approve or reject.")
+    payouts.decide_loan(get_db(), g.user, lid, action == "approve", body().get("note", ""), today())
+    return jsonify({"ok": True})
+
+
+@bp.get("/payroll/settlements")
+@api_login_required
+def api_settlements():
+    from . import payouts
+    db = get_db()
+    return jsonify({"settlements": payouts.settlements(db, g.user), "leaving_soon": payouts.settleable(db, g.user, today())})
+
+
+@bp.post("/payroll/settlements")
+@api_login_required
+def api_settlement_new():
+    from . import payouts
+    try:
+        rid = int(body().get("resignation_id"))
+    except (TypeError, ValueError):
+        raise ValidationError("Send resignation_id.", "resignation_id") from None
+    db = get_db()
+    sid = payouts.create_settlement(db, g.user, rid, today())
+    return jsonify({"settlement": payouts.settlement(db, g.user, sid)}), 201
+
+
+@bp.get("/payroll/settlements/<int:sid>")
+@api_login_required
+def api_settlement(sid):
+    from . import payouts
+    return jsonify({"settlement": payouts.settlement(get_db(), g.user, sid)})
+
+
+@bp.post("/payroll/settlements/<int:sid>/<action>")
+@api_login_required
+def api_settlement_act(sid, action):
+    from . import payouts
+    db, d = get_db(), body()
+    if action == "approve":
+        payouts.approve_settlement(db, g.user, sid, today())
+    elif action == "paid":
+        payouts.pay_settlement(db, g.user, sid, d.get("paid_on", ""), d.get("reference", ""), today())
+    elif action == "recalculate":
+        payouts.refresh_settlement(db, g.user, sid)
+    else:
+        raise NotFound("Use approve, paid or recalculate.")
+    return jsonify({"settlement": payouts.settlement(db, g.user, sid)})
+
+
 # ----------------------------------------------------------------- description
 @bp.get("/openapi.json")
 def openapi():

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Bill {{ b.bill_no }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('finance.bills') }}">Vendor bills</a> · entered by {{ b.created_by_name or 'Finance' }}</p><h1>{{ b.vendor }} · {{ b.bill_no }}</h1></div></header>
+{% include "finance/_nav.html" %}
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="row-between"><span class="status big s-{{ {'pending': 'pending', 'approved': 'open', 'paid': 'approved', 'rejected': 'rejected'}[b.status] }}">{{ {'pending': 'Waiting for approval', 'approved': 'Approved, to pay', 'paid': 'Paid', 'rejected': 'Rejected'}[b.status] }}</span><b class="big-num">₹{{ b.amount|money }}</b></div>
+  <dl class="facts">
+    <dt>For</dt><dd>{{ b.description }}</dd>
+    <dt>Bill date</dt><dd>{{ b.bill_date|nice_date }}</dd>
+    <dt>Due</dt><dd>{{ b.due_date|nice_date }}</dd>
+    <dt>Account</dt><dd>{{ b.account_code }} {{ b.account }}</dd>
+    {% if b.decided_by_name %}<dt>{{ 'Approved' if b.status in ('approved', 'paid') else 'Rejected' }} by</dt><dd>{{ b.decided_by_name }}{% if b.note %}<small class="muted block">{{ b.note }}</small>{% endif %}</dd>{% endif %}
+    {% if b.paid_on %}<dt>Paid</dt><dd>{{ b.paid_on|nice_date }} · {{ b.reference }}</dd>{% endif %}
+  </dl>
+</section>
+<section class="card" data-reveal>
+  {% if b.status == 'pending' %}
+    {% if can_decide %}
+    <div class="card-head"><h2>Approve this bill</h2></div>
+    <form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Note <small class="muted">needed to reject</small><input name="note" maxlength="300"></label>
+      <div class="row-between"><button class="btn primary" name="do" value="approve">{{ icon('check') }} Approve</button><button class="btn ghost" name="do" value="reject">Reject</button></div></form>
+    {% else %}<p class="muted">A finance manager other than the person who entered it approves this bill.</p>{% endif %}
+  {% elif b.status == 'approved' and fin.post %}
+    <div class="card-head"><h2>Pay this bill</h2></div>
+    <form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row2"><label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
+      <label>Bank reference<input name="reference" maxlength="60" placeholder="UTR or cheque number"></label></div>
+      <button class="btn primary" name="do" value="pay">Mark paid</button></form>
+  {% else %}<p class="muted">Nothing left to do on this bill.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

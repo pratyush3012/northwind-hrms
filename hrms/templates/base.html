@@ -51,6 +51,7 @@
       <a href="{{ url_for('pages.holidays') }}" class="{{ 'on' if ep == 'pages.holidays' }}">{{ icon('sun') }}Holidays</a>
       <div class="navlabel">Me and HR</div>
       <a href="{{ url_for('more.payslips') }}" class="{{ 'on' if ep == 'more.payslips' or ep == 'more.payslip_explain' }}">{{ icon('wallet') }}Payslips</a>
+      {% if not can_payroll %}<a href="{{ url_for('payroll.advances') }}" class="{{ 'on' if ep == 'payroll.advances' }}">{{ icon('wallet') }}Salary advance</a>{% endif %}
       <a href="{{ url_for('claims.expenses') }}" class="{{ 'on' if ep == 'claims.expenses' }}">{{ icon('wallet') }}Expenses</a>
       <a href="{{ url_for('claims.assets') }}" class="{{ 'on' if ep and ep.startswith('claims.asset') }}">{{ icon('laptop') }}{{ 'Assets' if g.user.role == HR else 'My assets' }}</a>
       <a href="{{ url_for('life.documents') }}" class="{{ 'on' if ep == 'life.documents' }}">{{ icon('doc') }}Documents{% if nav_counts.documents %}<span class="pill off" style="margin-left:auto">{{ nav_counts.documents }}</span>{% endif %}</a>

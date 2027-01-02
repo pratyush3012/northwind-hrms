@@ -38,7 +38,8 @@
         <tr class="tot"><td>Total</td><td class="right">{{ slip.total_deductions|inr }}</td></tr></tbody></table>
     </div>
     <footer class="slip-foot"><small>Annual CTC {{ slip.annual_ctc|inr }}{% if slip.structure %} · {{ slip.structure }} structure{% endif %}. Income tax is a simple new regime estimate, not real tax advice.</small>
-      <button type="button" class="btn small no-print" data-print>{{ icon('download') }} Download PDF</button></footer>
+      <span class="slip-actions no-print"><a class="btn small" href="{{ url_for('payroll.payslip_pdf', employee_id=emp.id, year=slip.year, month=slip.month) }}">{{ icon('download') }} Download PDF</a>
+      <a class="btn small ghost" href="{{ url_for('payroll.tax', employee_id=emp.id) }}">Yearly tax summary</a></span></footer>
   </article>
   <section class="card ai-box no-print" id="explain" data-reveal>
     <div class="card-head"><h2>{{ icon('bot') }} Explain my payslip</h2><small class="muted">Uses AI</small></div>
