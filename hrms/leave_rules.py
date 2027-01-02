@@ -10,8 +10,9 @@ Every rule lives here so it can be read (and tested) in one place:
 * Someone who joins mid-year gets a pro-rated balance.
 * Cancelling or rejecting a request gives the days back.
 
-Beyond the brief (see README, "More leave types"): half days for casual, sick and loss of pay,
-maternity, paternity, bereavement, marriage, optional holidays, loss of pay and sabbatical, and
+Beyond the brief (see README, "More leave types"): half days for casual, sick and leave without pay,
+maternity, paternity, bereavement, marriage, optional holidays, leave without pay (LWP, internal key
+"lop", allowed for the same day) and sabbatical, and
 HR adjustments that add days to or take days from a person's leave for a year.
 
 Decisions where the brief was open are written in README.md ("Leave rule decisions").
@@ -39,8 +40,9 @@ EXTRA_TYPES = {
                  "note": "5 working days once while you work here, paid. After 3 months."},
     "optional": {"label": "Optional holiday", "days": "working", "per_year": 2, "only_optional": True,
                  "note": "Pick 2 days a year from the optional holiday list."},
-    "lop": {"label": "Loss of pay", "days": "working", "unpaid": True, "half": True,
-            "note": "Unpaid leave when other leave has run out. It's cut from that month's pay."},
+    "lop": {"label": "Leave without pay", "short": "LWP", "days": "working", "unpaid": True, "half": True,
+            "note": "Unpaid, for emergencies: you can ask for today, even a half day. It doesn't use any "
+                    "leave balance, and the day is cut from that month's pay."},
     "sabbatical": {"label": "Sabbatical", "days": "calendar", "per_request": 90, "per_employment": 90,
                    "min_service": 1095, "unpaid": True, "hr_only": True,
                    "note": "Unpaid break of up to 90 days, after 3 years. HR approves it."},
@@ -49,6 +51,7 @@ BASE_TYPES = ("casual", "sick")
 LEAVE_TYPES = BASE_TYPES + tuple(EXTRA_TYPES)
 HALF_DAY_TYPES = ("casual", "sick", "lop")
 LABELS = {"casual": "Casual", "sick": "Sick", **{k: v["label"] for k, v in EXTRA_TYPES.items()}}
+UNPAID = {k for k, v in EXTRA_TYPES.items() if v.get("unpaid")}
 ACTIVE_STATUSES = ("pending", "approved")  # these hold days; rejected/cancelled don't
 
 
@@ -228,7 +231,7 @@ def get_balance(conn, employee: sqlite3.Row, leave_type: str, as_of: date) -> Ba
             used = sum(r["days"] for r in allr if r["status"] == "approved")
             pending = sum(r["days"] for r in allr if r["status"] == "pending")
         cap = cfg.get("per_year") or cfg.get("per_employment")
-        if cap is None:                      # loss of pay has no limit
+        if cap is None:                      # leave without pay has no limit
             entitlement = credited = available = None
         else:
             entitlement = credited = cap + sum(adj.values())
@@ -264,7 +267,8 @@ def check_new_request(conn, employee: sqlite3.Row, leave_type: str, start: date,
         if end != start:
             raise LeaveRuleError("A half day is for one date. Pick the same start and end day.", "end_date")
     if leave_type in EXTRA_TYPES:
-        return _check_extra(conn, employee, leave_type, start, end, exclude_id)
+        n = _check_extra(conn, employee, leave_type, start, end, exclude_id)
+        return 0.5 if half else n
     if start.year != end.year:
         raise LeaveRuleError(
             "A request can't cross into a new year, because balances reset on 1 January. "

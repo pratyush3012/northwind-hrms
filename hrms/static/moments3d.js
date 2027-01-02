@@ -1,13 +1,16 @@
-/* Big 3D moments, drawn with three.js over the page for about three seconds:
-   sent, wfh_sent, wish   a paper plane glides across, nose first, banking into its turns
-   approved, wfh_approved a gold coin with a tick spins in and paper confetti bursts out
-   goal                   a gold star spins in
-   A big label says what happened. The canvas never takes clicks, so work goes on underneath. */
+/* The paper plane flow, drawn with three.js over the page for about four seconds.
+   Every request that asks for permission uses it: when someone sends a request the plane flies off
+   carrying a note that says what was asked ("Leave request sent"), when the approver decides it flies
+   off from their screen with the answer ("Leave approved"), and the person who asked sees it arrive on
+   the next page they open, even after logging in again. Approvals come with a burst of paper confetti.
+   The plane glides nose first and banks into its turns; the note flutters on a string behind it.
+   A goal marked done gets a spinning star instead. The canvas never takes clicks. */
 import * as THREE from "./vendor/three.module.min.js";
 
 const LABELS = {
   sent: "Request sent", wfh_sent: "Work from home request sent", approved: "Approved",
-  wfh_approved: "Work from home approved", wish: "Wishes sent", goal: "Goal done",
+  wfh_approved: "Work from home approved", wish: "Wishes sent", goal: "Goal done", news: "Request approved",
+  rejected: "Request not approved", news_no: "Request not approved",
 };
 const COLORS = [0xff8a3d, 0xe8456b, 0x1f9d76, 0xffc43d, 0xffd166, 0xc2410c, 0x1fc1b6, 0xffffff];
 let busy = false;
@@ -28,7 +31,9 @@ function play(kind, label) {
   kind = String(kind);
   const text = label || LABELS[kind] || LABELS.sent;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  chip(text, kind);
+  if (kind === "goal" || still) chip(text, /^(news|wfh_approved)$/.test(kind) ? "approved" : kind);
+  else { const sr = document.createElement("div"); sr.className = "sr-only"; sr.setAttribute("role", "status"); sr.textContent = text;
+         document.body.appendChild(sr); setTimeout(() => sr.remove(), 5000); }
   if (still) return;
   const canvas = document.createElement("canvas");
   canvas.className = "moment3d";
@@ -90,27 +95,6 @@ function play(kind, label) {
   const back = (x) => { x = Math.min(1, Math.max(0, x)); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
   /* ---------------------------------------------------------------- pieces */
-  function tickShape(size) {
-    const s = new THREE.Shape();
-    s.moveTo(-0.55 * size, 0.05 * size); s.lineTo(-0.18 * size, -0.35 * size); s.lineTo(0.6 * size, 0.45 * size);
-    s.lineTo(0.45 * size, 0.6 * size); s.lineTo(-0.18 * size, -0.02 * size); s.lineTo(-0.4 * size, 0.22 * size); s.closePath();
-    return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
-  }
-  function coin(r = 1.5) {
-    const g = new THREE.Group();
-    const gold = std(0xf7bd45, { metalness: 0.35, roughness: 0.3, emissive: 0x8a5200, emissiveIntensity: 0.35 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.32, 64), gold);
-    body.rotation.x = Math.PI / 2; g.add(body);
-    const rimT = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 12, 64), std(0xffdf8a, { metalness: 0.3, roughness: 0.25, emissive: 0x7a4a00, emissiveIntensity: 0.3 }));
-    g.add(rimT);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.78, 64), std(0x1f9d76, { roughness: 0.35 }));
-    face.position.z = 0.17; g.add(face);
-    const back = face.clone(); back.position.z = -0.17; back.rotation.y = Math.PI; g.add(back);
-    const t1 = new THREE.Mesh(tickShape(r * 0.95), std(0xffffff, { roughness: 0.3 }));
-    t1.position.z = 0.18; g.add(t1);
-    const t2 = t1.clone(); t2.rotation.y = Math.PI; t2.position.z = -0.18; g.add(t2);
-    return g;
-  }
   function plane() {
     // a classic dart: nose at +z, wings with a little V, a keel folded under, white on top
     const g = new THREE.Group();
@@ -145,13 +129,20 @@ function play(kind, label) {
 
   /* ---------------------------------------------------------------- scenes */
   let update;
-  const T = 3.0;
-  if (kind === "sent" || kind === "wfh_sent" || kind === "wish") {
+  // every request flow uses the plane: it goes out carrying what was asked, and comes back with the answer
+  const news = kind !== "goal";
+  const mood = /^(approved|wfh_approved|news)$/.test(kind) ? "yes" : /^(rejected|news_no)$/.test(kind) ? "no" : "out";
+  const T = news ? 4.4 : 3.0;
+  if (news) {
     // one smooth glide across the screen at an even speed: the nose follows the path and the plane
     // banks into each turn the way a real paper plane does, leaving a soft trail behind
     const p = plane(); stage.add(p);
     const k = narrow ? 0.34 : 1;                                      // the screen is much narrower on a phone
-    const path = new THREE.CatmullRomCurve3([
+    const path = new THREE.CatmullRomCurve3(news ? [
+      // carrying a note: a flatter, slower pass so the note can be read
+      new THREE.Vector3(-9 * k, -0.9, 0), new THREE.Vector3(-4 * k, -0.35, 0.6),
+      new THREE.Vector3(0, 0.15, 0.8), new THREE.Vector3(4 * k, 0.45, 0.5), new THREE.Vector3(10 * k, 1.0, -0.2),
+    ] : [
       new THREE.Vector3(-8 * k, -2.4, 0), new THREE.Vector3(-3.6 * k, -1.35, 0.7),
       new THREE.Vector3(0, 0.15, 1.0), new THREE.Vector3(3.6 * k, 0.95, 0.5), new THREE.Vector3(8.5 * k, 2.3, -0.6),
     ], false, "centripetal");
@@ -159,7 +150,35 @@ function play(kind, label) {
     const q = new THREE.Quaternion(), roll = new THREE.Quaternion(), WORLD_UP = new THREE.Vector3(0, 1, 0);
     let popped = false, bank = 0, trail = null;
     const trailPts = [], trailMat = new THREE.MeshBasicMaterial({ color: 0xff9a5c, transparent: true, opacity: 0.6 });
-    const DUR = 2.7;
+    const DUR = news ? 4.0 : 2.7;
+    // the note: a strip of paper on a string, drawn with the words on a canvas, fluttering behind the tail
+    let note = null, noteGeo = null, rope = null, baseX = null;
+    const NOTE_W = 3.2, NOTE_H = 0.86, GAP = narrow ? 0.26 : 0.13;
+    if (news) {
+      const c = document.createElement("canvas"); c.width = 1024; c.height = 276;
+      const g2 = c.getContext("2d");
+      g2.fillStyle = "#fffaf0"; g2.fillRect(0, 0, 1024, 276);
+      g2.strokeStyle = "#f0a33a"; g2.lineWidth = 10; g2.strokeRect(14, 14, 996, 248);
+      g2.fillStyle = mood === "yes" ? "#1f9d76" : mood === "no" ? "#8a7d72" : "#e8456b";
+      g2.beginPath(); g2.arc(120, 138, 62, 0, Math.PI * 2); g2.fill();
+      g2.strokeStyle = "#ffffff"; g2.fillStyle = "#ffffff"; g2.lineWidth = 18; g2.lineCap = "round"; g2.lineJoin = "round";
+      g2.beginPath();
+      if (mood === "yes") { g2.moveTo(88, 140); g2.lineTo(112, 164); g2.lineTo(156, 112); g2.stroke(); }
+      else if (mood === "no") { g2.moveTo(96, 138); g2.lineTo(144, 138); g2.stroke(); }
+      else { g2.moveTo(84, 140); g2.lineTo(160, 104); g2.lineTo(132, 172); g2.lineTo(120, 146); g2.closePath(); g2.fill(); }
+      let size = 104;
+      do { g2.font = `700 ${size}px Fraunces, Georgia, serif`; size -= 4; } while (g2.measureText(text).width > 780 && size > 40);
+      g2.fillStyle = "#3b2418"; g2.textBaseline = "middle"; g2.fillText(text, 210, 146);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      noteGeo = new THREE.PlaneGeometry(NOTE_W, NOTE_H, 28, 1);
+      baseX = Float32Array.from(noteGeo.attributes.position.array.filter((_, i) => i % 3 === 0));
+      note = new THREE.Mesh(noteGeo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true }));
+      if (narrow) note.scale.setScalar(1.3);
+      stage.add(note);
+      rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+                            new THREE.LineBasicMaterial({ color: 0x8a6a5a, transparent: true }));
+      stage.add(rope);
+    }
     update = (t, dt) => {
       const u = Math.min(1, t / DUR);
       const s2 = u;
@@ -181,14 +200,32 @@ function play(kind, label) {
       trailPts.push(pos.clone().addScaledVector(fwd, -0.8 * p.scale.x));
       if (trailPts.length > 34) trailPts.shift();
       if (trail) { stage.remove(trail); trail.geometry.dispose(); trail = null; }
-      if (trailPts.length > 3 && u < 0.99) {
+      if (trailPts.length > 3 && u < 0.99 && !note) {
         trail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trailPts), 48, 0.035, 6, false), trailMat);
         stage.add(trail);
       }
       trailMat.opacity = u > 0.9 ? Math.max(0, (1 - u) * 6) : 0.6;
-      if (!popped && u > 0.42) {
+      if (news) {
+        const back = Math.max(0, s2 - GAP);
+        const at = path.getPointAt(back), dir = path.getTangentAt(back);
+        note.position.copy(at).add(new THREE.Vector3(0, -0.2, 0));
+        note.rotation.set(0, 0, Math.atan2(dir.y, dir.x) * 0.35 + Math.sin(t * 3) * 0.025);
+        const arr = noteGeo.attributes.position.array;
+        for (let i = 0; i < baseX.length; i++) {
+          const x = baseX[i], far = (NOTE_W / 2 - x) / NOTE_W;       // 0 at the end tied to the string, 1 at the tail
+          arr[i * 3 + 2] = Math.sin(x * 2.4 - t * 9) * 0.12 * far;
+          arr[i * 3 + 1] = (i < baseX.length / 2 ? NOTE_H / 2 : -NOTE_H / 2) + Math.sin(x * 1.7 - t * 7) * 0.05 * far;
+        }
+        noteGeo.attributes.position.needsUpdate = true;
+        const lead = new THREE.Vector3(NOTE_W / 2 * note.scale.x, 0, 0).applyEuler(note.rotation).add(note.position);
+        const tail = pos.clone().addScaledVector(fwd, -0.75 * p.scale.x);
+        rope.geometry.setFromPoints([tail, lead]);
+        const fade = u > 0.92 ? Math.max(0, (1 - u) * 12) : 1;
+        note.material.opacity = fade; rope.material.opacity = fade;
+      }
+      if (!popped && mood === "yes" && u > 0.5) {
         popped = true;
-        burst(26, pos.clone(), 2.6, { life: 1.5, g: 4 });
+        burst(60, pos.clone(), 3.4, { life: 1.8, g: 4 });
       }
     };
   } else if (kind === "goal") {
@@ -199,16 +236,6 @@ function play(kind, label) {
       st.rotation.y = (1 - ease(t / 1.6)) * Math.PI * 6;
       st.position.y = Math.sin(t * 2) * 0.1;
       if (!popped && t > 0.7) { popped = true; burst(70, new THREE.Vector3(0, 0, 0.5), 5.2); }
-    };
-  } else {
-    const cn = coin(); stage.add(cn);
-    let popped = false;
-    update = (t) => {
-      cn.scale.setScalar(Math.max(0.001, back(t / 0.65)));
-      cn.rotation.y = (1 - ease(t / 1.5)) * Math.PI * 6;
-      cn.rotation.x = Math.sin(t * 2.2) * 0.12;
-      cn.position.y = Math.sin(t * 2) * 0.08;
-      if (!popped && t > 0.55) { popped = true; burst(90, new THREE.Vector3(0, 0, 0.5), 5.6); }
     };
   }
 

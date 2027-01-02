@@ -403,6 +403,14 @@ CREATE TABLE IF NOT EXISTS reviews (
     UNIQUE (cycle_id, employee_id)
 );
 
+CREATE TABLE IF NOT EXISTS moment_seen (
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    kind        TEXT NOT NULL,
+    ref_id      INTEGER NOT NULL,
+    seen_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (employee_id, kind, ref_id)
+);
+
 CREATE TABLE IF NOT EXISTS rate_events (
     id  INTEGER PRIMARY KEY AUTOINCREMENT,
     key TEXT NOT NULL,

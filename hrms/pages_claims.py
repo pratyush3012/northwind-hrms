@@ -66,6 +66,8 @@ def expense_action(cid, action):
         elif action == "reject":
             claims.decide(db, g.user, cid, False, request.form.get("note", ""))
             flash("Rejected.", "ok")
+            from . import moments
+            moments.moment("rejected", "Expense claim not approved")
         elif action == "paid":
             claims.mark_paid(db, g.user, cid, today())
             flash("Marked as paid. It shows on this month's payslip.", "ok")

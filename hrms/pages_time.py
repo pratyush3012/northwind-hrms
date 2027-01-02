@@ -160,6 +160,8 @@ def fix_action(rid, action):
         elif action == "reject":
             attendance.regularise_decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected.", "ok")
+            from . import moments
+            moments.moment("rejected", "Attendance fix not approved")
         elif action == "cancel":
             attendance.regularise_cancel(db, g.user, rid)
             flash("Request cancelled.", "ok")
@@ -207,9 +209,9 @@ def comp_off_action(cid, action):
             verb, part = action.split("_")
             attendance.comp_off_decide(db, g.user, cid, verb == "approve", part)
             flash("Approved." if verb == "approve" else "Rejected.", "ok")
-            if verb == "approve":
-                from . import moments
-                moments.moment("approved", "Comp off approved")
+            from . import moments
+            moments.moment("approved" if verb == "approve" else "rejected",
+                           "Comp off approved" if verb == "approve" else "Comp off not approved")
         elif action == "cancel":
             attendance.comp_off_cancel(db, g.user, cid)
             flash("Cancelled.", "ok")

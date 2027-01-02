@@ -357,7 +357,8 @@ def _chat_plain(conn, user, message, today, acts) -> dict:
         return {"reply": "Here's the work from home request. Check it and confirm.",
                 **_propose(conn, user, "apply_wfh", {"date": d.isoformat()}, today)}
     if re.search(r"\bleave\b|chutti|chhutti|off chahiye", t) and d:
-        kind = "sick" if re.search(r"sick|bimar|fever|unwell|doctor", t) else "casual"
+        kind = ("lop" if re.search(r"without pay|unpaid|lwp|bina salary|bina pay|emergency|loss of pay", t) else
+                "sick" if re.search(r"sick|bimar|fever|unwell|doctor", t) else "casual")
         return {"reply": "Here's the leave request. Check it and confirm.",
                 **_propose(conn, user, "apply_leave", {"leave_type": kind, "start_date": d.isoformat(),
                                                         "end_date": d.isoformat()}, today)}

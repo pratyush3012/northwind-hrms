@@ -387,7 +387,7 @@
         else if (X && X.only_optional && days < range().length) warn = "Pick dates from the optional holiday list. They're marked Optional on the calendar.";
         else if (days === 0) warn = "These dates are only weekends or holidays, so no leave is needed.";
         else if (clash) warn = "These dates overlap your " + clash.status + " " + clash.leave_type + " leave (" + clash.start_date + " to " + clash.end_date + ").";
-        else if (t === "casual" && forSelf() && P.casual_earliest && iso(start) < P.casual_earliest) warn = "Casual leave needs 3 working days' notice, so the earliest start is " + parse(P.casual_earliest).toDateString().slice(0, 10) + ". If you're unwell, pick sick leave.";
+        else if (t === "casual" && forSelf() && P.casual_earliest && iso(start) < P.casual_earliest) warn = "Casual leave needs 3 working days' notice, so the earliest start is " + parse(P.casual_earliest).toDateString().slice(0, 10) + ". If you're unwell pick sick leave, and for an emergency today pick leave without pay.";
         else if (X && X.per_request && days > X.per_request) warn = X.label + " leave is up to " + X.per_request + " days at a time. This is " + days + ".";
         else if (forSelf() && avail != null && start.getFullYear() === P.year && days > avail) warn = "Not enough " + label + " leave: this needs " + days + ", and " + avail + " can be booked" + (X ? "." : " for " + MONTHS[start.getMonth()] + (t === "casual" ? " (casual lands 1 a month)." : "."));
         else if (avail == null) ok = "Looks good. This leave is unpaid, so it's cut from that month's pay.";

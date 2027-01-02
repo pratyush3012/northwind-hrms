@@ -93,7 +93,7 @@
     <ul class="list">
       {% for p in d.pending_approvals['items'] %}
       <li>
-        <div class="person">{{ avatar(p.employee_id, p.employee_name) }}<span><b>{{ p.employee_name }}</b><small>{{ p.leave_type|capitalize }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %}{% if p.start_date[:4] != today_iso[:4] %} {{ p.start_date[:4] }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></span></div>
+        <div class="person">{{ avatar(p.employee_id, p.employee_name) }}<span><b>{{ p.employee_name }}</b><small>{{ LEAVE_LABELS.get(p.leave_type, p.leave_type|capitalize) }} · {{ p.start_date|short_date }}{% if p.end_date != p.start_date %} to {{ p.end_date|short_date }}{% endif %}{% if p.start_date[:4] != today_iso[:4] %} {{ p.start_date[:4] }}{% endif %} · {{ p.days }} day{{ '' if p.days == 1 else 's' }}</small></span></div>
         <div class="row-actions">
           <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ok">Approve</button></form>
           <form method="post" action="{{ url_for('pages.leave_action', rid=p.id, action='reject') }}" data-confirm="{{ p.employee_name }}'s {{ p.days }} day{{ '' if p.days == 1 else 's' }} go back to their balance." data-confirm-title="Reject this leave?" data-danger><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small ghost">Reject</button></form>

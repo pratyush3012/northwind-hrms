@@ -6,7 +6,7 @@
   {% for r in reqs %}
   <tr>
     {% if show_name %}<td><a href="{{ url_for('pages.employee_detail', eid=r.employee_id) }}">{{ r.employee_name }}</a></td>{% endif %}
-    <td><span class="tag t-{{ r.leave_type }}">{{ LEAVE_LABELS.get(r.leave_type, r.leave_type|capitalize) }}</span>{% if r.half %}<small class="muted block">{{ r.half|capitalize }} half</small>{% endif %}</td>
+    <td><span class="tag t-{{ r.leave_type }}">{{ LEAVE_LABELS.get(r.leave_type, r.leave_type|capitalize) }}</span>{% if r.leave_type in ('lop', 'sabbatical') %} <span class="tag unpaid">Unpaid</span>{% endif %}{% set made = r.created_at|local_day %}{% if made and r.start_date <= made %} <span class="tag sameday">{{ 'Same day' if r.start_date == made else 'Past day' }}</span>{% endif %}{% if r.half %}<small class="muted block">{{ r.half|capitalize }} half</small>{% endif %}</td>
     <td>{{ r.start_date|short_date }}{% if r.end_date != r.start_date %} to {{ r.end_date|short_date }}{% endif %} {{ r.end_date[:4] }}</td>
     <td>{{ r.days|days }}</td>
     <td><span class="status s-{{ r.status }}">{{ r.status|capitalize }}</span>{% if r.decided_by_name and r.status != 'pending' %}<small class="muted block">by {{ r.decided_by_name }}</small>{% endif %}</td>

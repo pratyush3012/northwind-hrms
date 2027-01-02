@@ -621,7 +621,11 @@ def month_view(conn, user, employee_id, year: int, month: int, today: date) -> d
         else:
             lv = next((l for l in leaves if l["start_date"] <= iso <= l["end_date"]), None)
             if lv:
-                kind, label = "leave", f"{lv['leave_type'].capitalize()} leave"
+                from .leave_rules import LABELS as _LL, UNPAID as _UN
+                unpaid = lv["leave_type"] in _UN
+                kind, label = "leave", _LL.get(lv["leave_type"], lv["leave_type"].capitalize()) + \
+                    (" (unpaid)" if unpaid and _LL.get(lv["leave_type"], "").startswith("Leave") else (" leave (unpaid)" if unpaid else " leave"))
+                extra = {"unpaid": unpaid, "leave_type": lv["leave_type"]}
                 counts["leave"] += 1
             elif iso in comp:
                 kind, label = "comp_off", "Comp off"
@@ -668,7 +672,7 @@ def register(conn, user, year: int, month: int, today: date) -> dict:
     for p in people:
         v = month_view(conn, user, p["id"], year, month, today)
         rows.append({"id": p["id"], "name": p["name"], "emp_code": p["emp_code"], "department": p["department"],
-                     "cells": [{"code": CODES.get(d["kind"], ""), "kind": d["kind"], "late": d.get("late", False),
+                     "cells": [{"code": "LWP" if d.get("unpaid") else CODES.get(d["kind"], ""), "kind": d["kind"], "late": d.get("late", False),
                                 "date": d["date"], "title": d["label"] + (f" {d.get('check_in')} to {d.get('check_out') or '?'}"
                                                                           if d.get("check_in") else "")}
                                for d in v["days"]],

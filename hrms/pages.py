@@ -63,6 +63,20 @@ def register_filters(app):
             s = ",".join(parts) + "," + tail
         return "₹" + sign + s
 
+    @app.template_filter("local_day")
+    def local_day(value):
+        """The date, in the company's time zone, of a UTC timestamp saved by the database."""
+        if not value:
+            return ""
+        import os
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+        try:
+            t = datetime.strptime(str(value)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            return t.astimezone(ZoneInfo(os.environ.get("HRMS_TIMEZONE", "Asia/Kolkata"))).date().isoformat()
+        except (ValueError, KeyError):
+            return str(value)[:10]
+
     @app.template_filter("short_date")
     def short_date(value):
         if not value:
@@ -485,7 +499,8 @@ def leave_apply():
             msg += " Sick leave over 2 days needs a doctor's note: add it from My requests."
         flash(msg, "celebrate")
         from . import moments
-        moments.moment("sent", "Leave request sent" if r["status"] == "pending" else "Leave approved")
+        moments.moment("sent", moments.leave_words(get_db(), rid, "request sent") if r["status"] == "pending"
+                       else moments.leave_words(get_db(), rid, "approved"))
         return redirect(url_for("pages.leave_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -585,10 +600,12 @@ def leave_action(rid, action):
             leave.decide(db, g.user, rid, True, request.form.get("note", ""))
             flash("Approved.", "ok")
             from . import moments
-            moments.moment("approved", "Leave approved")
+            moments.moment("approved", moments.leave_words(db, rid, "approved"))
         elif action == "reject":
             leave.decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected. The days are back in their balance.", "ok")
+            from . import moments
+            moments.moment("rejected", moments.leave_words(db, rid, "not approved"))
         elif action == "cancel":
             leave.cancel(db, g.user, rid, today())
             flash("Cancelled. The days are back in the balance.", "ok")

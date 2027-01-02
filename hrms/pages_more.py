@@ -79,9 +79,9 @@ def wfh_action(rid, action):
         if action in ("approve", "reject"):
             workplace.wfh_decide(db, g.user, rid, action == "approve")
             flash("Approved." if action == "approve" else "Rejected.", "ok")
-            if action == "approve":
-                from . import moments
-                moments.moment("wfh_approved")
+            from . import moments
+            moments.moment("wfh_approved" if action == "approve" else "rejected",
+                           "Work from home approved" if action == "approve" else "Work from home not approved")
         elif action == "cancel":
             workplace.wfh_cancel(db, g.user, rid, today())
             flash("Work from home request cancelled.", "ok")
@@ -212,6 +212,8 @@ def resignation():
             workplace.resign(db, g.user, _form(), t)
             from . import approvals
             flash(approvals.sent_line(db, g.user, t, "Your resignation was"), "ok")
+            from . import moments
+            moments.moment("sent", "Resignation sent")
         except AppError as e:
             flash(e.message, "error")
         return redirect(url_for("more.resignation"))
@@ -233,6 +235,9 @@ def resignation_action(rid, action):
         elif action in ("accept", "reject"):
             workplace.resignation_decide(db, g.user, rid, action == "accept", request.form.get("note", ""))
             flash("Resignation accepted." if action == "accept" else "Resignation rejected.", "ok")
+            from . import moments
+            moments.moment("approved" if action == "accept" else "rejected",
+                           "Resignation accepted" if action == "accept" else "Resignation not accepted")
     except AppError as e:
         flash(e.message, "error")
     return _back("more.resignation")

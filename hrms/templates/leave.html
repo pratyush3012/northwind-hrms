@@ -39,7 +39,7 @@
         <label><input type="radio" name="leave_type" value="casual" {{ 'checked' if vt == 'casual' }}><span>Casual<small>{{ bal.casual.available|days }} free now</small></span></label>
         <label><input type="radio" name="leave_type" value="sick" {{ 'checked' if vt == 'sick' }}><span>Sick<small>{{ bal.sick.available|days }} left</small></span></label>
         {% for c in cards %}
-        <label class="more-type"><input type="radio" name="leave_type" value="{{ c.type }}" {{ 'checked' if vt == c.type }}><span>{{ c.label }}<small>{% if c.available is none %}No limit, unpaid{% else %}{{ c.available|days }} left{% endif %}</small></span></label>
+        <label class="{{ 'lwp-type' if c.type == 'lop' else 'more-type' }}"><input type="radio" name="leave_type" value="{{ c.type }}" {{ 'checked' if vt == c.type }}><span>{{ c.label }}<small>{% if c.type == 'lop' %}Unpaid · emergency, same day ok{% elif c.available is none %}No limit, unpaid{% else %}{{ c.available|days }} left{% endif %}</small></span></label>
         {% endfor %}
       </div>
       <button type="button" class="linkbtn more-types-btn" data-more-types>Show all leave types</button>
