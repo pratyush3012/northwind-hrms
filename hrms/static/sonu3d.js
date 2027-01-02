@@ -1,6 +1,8 @@
 /* Sonu, the portal helper, as a small 3D character drawn with three.js.
    He digs chunks out of a block of ice and tosses them, makes snowballs and throws them, and changes
-   his props for the season or festival. buddy.js moves him around the page; this file only draws him.
+   his props for the season or festival. Left alone he picks what to do himself, at random times:
+   a snowball fight, a nap, a dance, a cup of chai, a spin. All of it is only drawing: he never
+   touches anyone's data. buddy.js moves him around the page; this file only draws him.
    The canvas never takes clicks: the button under it does. */
 import * as THREE from "./vendor/three.module.min.js";
 
@@ -149,6 +151,48 @@ function start() {
   const held = ball(0.14, 0xffffff, 0, 0, 0.1, 1, 1, 1, armR.hand);
   held.visible = false;
 
+  // a cutting chai glass for his tea break
+  const cup = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.34, 20, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xfff6ea, transparent: true, opacity: 0.7, roughness: 0.15, side: THREE.DoubleSide }));
+  cup.add(glass);
+  const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.125, 0.26, 20), toon(0xc0702a));
+  tea.position.y = -0.03; cup.add(tea);
+  const foam = new THREE.Mesh(new THREE.CircleGeometry(0.155, 20), toon(0xe9b27a));
+  foam.rotation.x = -Math.PI / 2; foam.position.y = 0.1; cup.add(foam);
+  cup.position.set(0.05, 0.2, 0.22);
+  armL.hand.add(cup);
+  cup.visible = false;
+
+  // the little z's that float up while he naps
+  const zTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.font = "700 50px Fraunces, Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 6; g.strokeStyle = "#ffffff"; g.strokeText("z", 32, 34);
+    g.fillStyle = "#3a2418"; g.fillText("z", 32, 34);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  })();
+  const zs = [];
+  function puffZ() {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
+    sp.position.copy(head.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0.45, 0.55, 0.2));
+    sp.scale.setScalar(0.42);
+    scene.add(sp);
+    zs.push({ sp, age: 0 });
+  }
+  function updateZ(dt) {
+    for (let i = zs.length - 1; i >= 0; i--) {
+      const z = zs[i];
+      z.age += dt;
+      z.sp.position.y += dt * 0.55;
+      z.sp.position.x += Math.sin(z.age * 3) * dt * 0.25;
+      z.sp.scale.setScalar(0.42 + z.age * 0.2);
+      z.sp.material.opacity = Math.max(0, 1 - z.age / 2.2);
+      if (z.age > 2.2) { scene.remove(z.sp); z.sp.material.dispose(); zs.splice(i, 1); }
+    }
+  }
+
   const iceMat = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 });
   const ice = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.5, 0.6), iceMat);
   ice.position.set(1.05, 0.25, 0.35); ice.rotation.y = -0.4;
@@ -215,14 +259,31 @@ function start() {
     season === "holi" ? ["throw", "jump", "throw"] :
     season === "diwali" ? ["sparkle", "wave", "sparkle"] :
     season === "monsoon" ? ["jump", "wave"] : ["throw", "wave", "jump"];
-  let next = 0;
+  // what he may pick by himself when nobody is talking to him
+  const FREE = ACTIONS.concat(["dance", "chai", "sleep", "spin", "laugh", "wave"], snowy ? ["snowfight", "snowfight"] : []);
+  let next = 0, nextFree = 3 + Math.random() * 4, last = "", queue = [];
+  function pickFree() {
+    let a = last;
+    for (let i = 0; i < 6 && a === last; i++) a = FREE[Math.floor(Math.random() * FREE.length)];
+    return a;
+  }
   function act(name) {
+    if (name === "snowfight") { queue = ["throw"]; name = "throw"; }
     action = name || ACTIONS[next++ % ACTIONS.length];
+    if (!snowy && action === "dig") action = "throw";
+    last = action;
     actT = 0; thrown = false; dug = 0;
     shovel.visible = action === "dig";
+    cup.visible = action === "chai";
     held.visible = false;
   }
+  function done() {
+    action = "idle"; lastAction = t; shovel.visible = false; cup.visible = false;
+    if (queue.length) { act(queue.shift()); return; }
+    nextFree = t + 4 + Math.random() * 9;          // a random pause before he picks something again
+  }
   window.sonuAct = act;
+  window.__sonuState = () => ({ action, actT });
 
   function throwBall() {
     const dir = side;
@@ -304,6 +365,8 @@ function start() {
     legs[0].rotation.x = legs[1].rotation.x = 0;
     head.rotation.set(0, Math.sin(t * 0.7) * 0.25, 0);
     sonu.position.y = 0;
+    eyes.forEach((e) => (e.scale.y = 1.25));
+    armL.pivot.rotation.y = 0;
 
     if (walking) {
       const s = Math.sin(t * 11);
@@ -327,7 +390,7 @@ function start() {
       sonu.rotation.y = 0.45 * side;
       const count = Math.floor(actT / 1.05);
       if (p > 0.55 && dug <= count) { dug = count + 1; digBurst(); }
-      if (actT > 3.2) { action = "idle"; shovel.visible = false; lastAction = t; }
+      if (actT > 3.2) done();
     } else if (action === "throw") {
       if (actT < 0.6) {                                            // scoop snow
         bodyPivot.rotation.x = actT / 0.6 * 0.5;
@@ -344,7 +407,7 @@ function start() {
         armR.pivot.rotation.x = 2.7 - (actT - 1.6) / 0.5 * 4.2;
         bodyPivot.rotation.x = 0.2;
         if (!thrown && actT > 1.75) { thrown = true; held.visible = false; throwBall(); }
-      } else { action = "idle"; lastAction = t; }
+      } else done();
     } else if (action === "jump") {
       const j = Math.sin(Math.min(1, actT / 0.7) * Math.PI);
       sonu.position.y = j * 0.7;
@@ -358,29 +421,82 @@ function start() {
                 new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(Math.cos(a) * 2, 2 + Math.random() * 2, Math.sin(a)), 0.9, 3, { scale: 0.8 });
         }
       }
-      if (actT > 1.2) { action = "idle"; lastAction = t; }
+      if (actT > 1.2) done();
     } else if (action === "sparkle") {
       armL.pivot.rotation.z = -1.6 + Math.sin(actT * 6) * 0.9;
       armL.pivot.rotation.x = -0.6;
-      if (actT > 3) { action = "idle"; lastAction = t; }
+      if (actT > 3) done();
     } else if (action === "wave") {
       armR.pivot.rotation.z = 2.5 + Math.sin(actT * 12) * 0.35;
-      if (actT > 1.6) { action = "idle"; lastAction = t; }
+      if (actT > 1.6) done();
+    } else if (action === "sleep") {
+      // nods off: head drops, slow breathing, z's float up, then a little start as he wakes
+      const k = Math.min(1, actT / 0.8) * (actT > 5 ? Math.max(0, 1 - (actT - 5) / 0.3) : 1);
+      head.rotation.set(0.25 * k, 0, 0.38 * k);
+      bodyPivot.rotation.z = 0.12 * k;
+      bodyPivot.rotation.x = 0.1 * k;
+      bodyPivot.position.y = Math.sin(t * 1.6) * 0.04 * k;
+      armL.pivot.rotation.z = -0.12; armR.pivot.rotation.z = 0.12;
+      eyes.forEach((e) => (e.scale.y = 1.25 * (1 - 0.88 * k)));
+      if (actT > 0.8 && actT < 5 && Math.floor(actT / 0.9) !== Math.floor((actT - dt) / 0.9)) puffZ();
+      if (actT > 5.3 && actT < 5.6) sonu.position.y = Math.sin((actT - 5.3) / 0.3 * Math.PI) * 0.25;
+      if (actT > 5.8) done();
+    } else if (action === "dance") {
+      const b = actT * 7.5;
+      sonu.position.y = Math.abs(Math.sin(b)) * 0.14;
+      bodyPivot.rotation.z = Math.sin(b) * 0.2;
+      sonu.rotation.y = facing + Math.sin(b / 2) * 0.55;
+      armL.pivot.rotation.z = -1.9 - Math.sin(b) * 0.7;
+      armR.pivot.rotation.z = 1.9 - Math.sin(b) * 0.7;
+      armL.pivot.rotation.x = armR.pivot.rotation.x = -0.3;
+      legs[0].rotation.x = Math.sin(b) * 0.45; legs[1].rotation.x = -Math.sin(b) * 0.45;
+      head.rotation.z = -Math.sin(b) * 0.18;
+      if (actT > 4.2) done();
+    } else if (action === "chai") {
+      // two sips from the glass, steam curling up in between
+      const sip = (a, z) => Math.max(0, Math.min(1, (actT - a) / 0.35, (z - actT) / 0.35));
+      const k = Math.max(sip(0.9, 2.0), sip(2.7, 3.8));
+      armL.pivot.rotation.x = -1.75 * k;
+      armL.pivot.rotation.z = -0.5 + 0.9 * k;
+      armL.pivot.rotation.y = 0.5 * k;
+      head.rotation.x = -0.18 * k;
+      if (k > 0.8) eyes.forEach((e) => (e.scale.y = 0.55));
+      if (Math.random() < dt * 5) {
+        const p = cup.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.18, 0));
+        spawn(puffGeo, 0xffffff, p, new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.6, 0), 1.1, 1, { scale: 0.45, g: -0.2, grow: 0.6 });
+      }
+      if (actT > 4.6) done();
+    } else if (action === "spin") {
+      const k = Math.min(1, actT / 1.1);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      sonu.rotation.y = facing + e * Math.PI * 2;
+      sonu.position.y = Math.sin(k * Math.PI) * 0.35;
+      armL.pivot.rotation.z = -1.4; armR.pivot.rotation.z = 1.4;
+      if (actT > 1.25) done();
+    } else if (action === "laugh") {
+      const shake = Math.sin(actT * 28) * 0.05;
+      bodyPivot.rotation.x = -0.12 + shake;
+      bodyPivot.position.y = Math.abs(Math.sin(actT * 14)) * 0.06;
+      head.rotation.x = -0.22 + shake;
+      armL.pivot.rotation.set(-0.7, 0, -0.75); armR.pivot.rotation.set(-0.7, 0, 0.75);
+      eyes.forEach((e) => (e.scale.y = 0.4));
+      if (actT > 1.9) done();
     }
     if (sparkler) sparks(dt);
     if (hat.userData.pom) hat.userData.pom.position.x = (season === "christmas" ? 0.45 : 0) + Math.sin(t * 3) * 0.03;
 
     // blink
-    if (t > blinkAt) {
+    if (t > blinkAt && !["sleep", "laugh", "chai"].includes(action)) {
       const k = (t - blinkAt) / 0.14;
       const s = k < 1 ? 1 - Math.sin(k * Math.PI) * 0.9 : 1;
       eyes.forEach((e) => (e.scale.y = 1.25 * s));
       if (k >= 1) blinkAt = t + 2 + Math.random() * 3;
     }
-    // on a phone he stays in the corner, so he plays by himself now and then
-    if (root.classList.contains("docked") && action === "idle" && t - lastAction > 7 && !hover) act();
+    // left alone, he picks something to do by himself, at random times
+    if (action === "idle" && !walking && !hover && t > nextFree) act(pickFree());
 
     updateBits(dt);
+    updateZ(dt);
     renderer.render(scene, camera);
   }
 

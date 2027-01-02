@@ -1372,6 +1372,14 @@ th.num, td.num { text-align: right; }
 .buddy-chat > header { position: static; margin: 0; inset: auto; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; color: #fff;
   background: linear-gradient(120deg, #ff8a3d, #e8456b); }
 .buddy-chat header b { font: 600 18px Fraunces, Georgia, serif; display: block; } .buddy-chat header small { opacity: .9; font-size: 12px; }
+.buddy-chat .b-head-tools { display: flex; align-items: center; gap: 8px; }
+.savage-toggle { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 inherit; font-family: inherit; color: #fff;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 7px 10px; cursor: pointer; }
+.savage-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .55); transition: background .2s, box-shadow .2s; }
+.savage-toggle[aria-pressed="true"] { background: #2b120b; border-color: #ffb347; }
+.savage-toggle[aria-pressed="true"] .dot { background: #ffb347; box-shadow: 0 0 8px #ffb347; }
+.savage-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.b-msg.bot.savage { border-left: 3px solid #e8590c; }
 .buddy-chat header .iconbtn { color: #fff; background: rgba(255, 255, 255, .18); border: 0; width: 32px; height: 32px; border-radius: 10px; font-size: 20px; cursor: pointer; }
 .buddy-log { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 10px; align-content: start; min-height: 160px; }
 .b-msg { max-width: 88%; padding: 10px 12px; border-radius: 16px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }

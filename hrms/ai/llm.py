@@ -301,7 +301,7 @@ def cache_key(*parts) -> str:
 
 # --------------------------------------------------------------------------- public call
 
-def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000) -> dict:
+def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000, temperature: float = 0) -> dict:
     """One request whose answer must match `schema`. Returns the parsed dict."""
     if not enabled():
         raise AIDisabled(status()["message"])
@@ -310,7 +310,7 @@ def call_json(system: str, user: str, schema: dict, max_tokens: int = 4000) -> d
         if provider() == "anthropic":
             out = _anthropic(system, user, schema, max_tokens)
         else:
-            out = _openai_compatible(system, user, schema, max_tokens)
+            out = _openai_compatible(system, user, schema, max_tokens, temperature=temperature)
     except AppError:
         raise
     except Exception as e:  # noqa: BLE001  anything unexpected from a provider never crashes a page
@@ -407,13 +407,13 @@ def _http_error(e: urllib.error.HTTPError) -> str:
     return body
 
 
-def _openai_compatible(system, user, schema, max_tokens, _tried=None) -> dict:
+def _openai_compatible(system, user, schema, max_tokens, _tried=None, temperature: float = 0) -> dict:
     who = LABELS.get(provider(), provider())
     url = base_url() + "/chat/completions"
     key = api_key()
     instructions = (system + "\n\nReply with one JSON object only, no other text, that matches this JSON Schema:\n"
                     + json.dumps(schema, ensure_ascii=False))
-    base = {"model": model(), "max_tokens": max_tokens, "temperature": 0,
+    base = {"model": model(), "max_tokens": max_tokens, "temperature": temperature,
             "messages": [{"role": "system", "content": instructions}, {"role": "user", "content": user}]}
     # Try the strictest JSON mode first, then plainer ones: not every server supports every mode.
     formats = [{"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}},
@@ -439,7 +439,7 @@ def _openai_compatible(system, user, schema, max_tokens, _tried=None) -> dict:
                 alt = _pick_model(tried) if len(tried) < 4 else None
                 if alt:
                     _remember_model(alt)      # later calls go straight to the model that works
-                    return _openai_compatible(system, user, schema, max_tokens, tried)
+                    return _openai_compatible(system, user, schema, max_tokens, tried, temperature=temperature)
                 raise AIFailed(f"{who} didn't find the model '{model()}', and no other model on this key answered. "
                                "Set AI_MODEL to a model your account has.")
             if e.code in (400, 422):

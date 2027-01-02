@@ -293,13 +293,14 @@ def payslip_last(conn, user, today):
 
 
 def hello(conn, user, today):
+    from .sonu_voice import HELLO, pick
     first = user["name"].split(" ")[0]
-    return (f"I'm good, thanks for asking, {first}! What can I do for you today?",
-            f"Main badhiya hoon, {first}! Bataiye, aaj kya madad karun?")
+    return pick(HELLO, False, first=first), pick(HELLO, True, first=first)
 
 
 def thanks(conn, user, today):
-    return "Anytime! Anything else?", "Koi baat nahi! Aur kuch?"
+    from .sonu_voice import THANKS, pick
+    return pick(THANKS, False), pick(THANKS, True)
 
 
 def not_approver(conn, user, today):

@@ -96,6 +96,22 @@
   chat.querySelector("[data-buddy-close]").addEventListener("click", close);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !chat.hidden) close(); });
 
+  /* savage mode: the person's own switch, kept on this device */
+  var savage = false, sv = chat.querySelector("[data-savage]");
+  try { savage = localStorage.getItem("sonuSavage") === "1"; } catch (e) {}
+  function paintSavage() {
+    if (!sv) return;
+    sv.setAttribute("aria-pressed", savage ? "true" : "false");
+    sv.querySelector("[data-savage-label]").textContent = savage ? "Savage on" : "Savage off";
+  }
+  if (sv) sv.addEventListener("click", function () {
+    savage = !savage; paintSavage();
+    try { localStorage.setItem("sonuSavage", savage ? "1" : "0"); } catch (e) {}
+    add("bot", savage ? "Savage mode on. Chhedoge to jawab milega, par tameez se." : "Savage mode off. Ab main ekdum shareef hoon.");
+    if (window.sonuAct) window.sonuAct(savage ? "spin" : "wave");
+  });
+  paintSavage();
+
   var history = [];
   function add(who, text) {
     if (who === "me" || who === "bot") { history.push({ who: who, text: text }); history = history.slice(-10); }
@@ -107,6 +123,8 @@
   }
   function show(res) {
     var m = add("bot", res.reply || res.error || "Sorry, something went wrong.");
+    if (res.mood === "savage") m.classList.add("savage");
+    if (res.anim && window.sonuAct && root.classList.contains("has-3d")) window.sonuAct(res.anim);
     if (res.cite) {
       var c = document.createElement("blockquote");
       c.innerHTML = "<small></small><span></span>";
@@ -134,7 +152,7 @@
         var b = document.createElement("button"); b.type = "button"; b.className = "b-choice"; b.textContent = c.label;
         b.addEventListener("click", function () {
           row.remove(); add("me", c.label);
-          send("/api/buddy/chat", { message: c.say, go: !!c.go, history: history.slice(0, -1) });
+          send("/api/buddy/chat", { message: c.say, go: !!c.go, history: history.slice(0, -1), savage: savage });
         });
         row.appendChild(b);
       });
@@ -158,10 +176,10 @@
     e.preventDefault();
     var t = input.value.trim(); if (!t) return;
     add("me", t); input.value = "";
-    send("/api/buddy/chat", { message: t, history: history.slice(0, -1) });
+    send("/api/buddy/chat", { message: t, history: history.slice(0, -1), savage: savage });
   });
   chat.querySelectorAll("[data-say]").forEach(function (b) {
-    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1) }); });
+    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1), savage: savage }); });
   });
 
   /* ----------------------------------------------------------- start */

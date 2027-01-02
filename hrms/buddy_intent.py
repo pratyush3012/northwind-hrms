@@ -78,6 +78,11 @@ def say(message, en, hi):
     return hi if hinglish(message) else en
 
 
+def _confirm_line(message) -> str:
+    from .sonu_voice import CONFIRM, pick
+    return pick(CONFIRM, hinglish(message))
+
+
 def nice(d: date) -> str:
     return f"{DAY_NAMES[d.weekday()][:3]} {d.day} {d.strftime('%b')}" + ("" if d.year >= date.today().year - 1 and d.year <= date.today().year else f" {d.year}")
 
@@ -453,7 +458,7 @@ def _propose_inner(conn, user, message, action, f, today, go=False) -> dict:
                     "choices": [_choice(f"WFH {nice(x)}", action, {**f, "date": x.isoformat()}) for x in (prev, nxt) if x >= today]}
         out = buddy._propose(conn, user, action, f, today)
         if "confirm" in out:
-            out.setdefault("reply", say(message, "Here it is. Check and confirm.", "Ye raha. Check karke confirm karo."))
+            out.setdefault("reply", _confirm_line(message))
         return _maybe_go(conn, user, out, go, today)
 
     lt = f.get("leave_type", "casual")
@@ -479,7 +484,7 @@ def _propose_inner(conn, user, message, action, f, today, go=False) -> dict:
     if problem is None:
         out = buddy._propose(conn, user, action, f, today)
         if "confirm" in out:
-            out.setdefault("reply", say(message, "Here it is. Check and confirm.", "Ye raha. Check karke confirm karo."))
+            out.setdefault("reply", _confirm_line(message))
         if guessed and "confirm" in out:
             out["reply"] = say(message, "You didn't say which leave, so I've put casual. Change it below if you like.",
                                "Aapne leave type nahi bataya, isliye casual rakha hai. Chaho to neeche se badal lo.")

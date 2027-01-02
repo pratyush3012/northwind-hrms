@@ -193,6 +193,9 @@ How to answer:
   "unpaid", "bina pay" mean leave without pay, key "lop"). If a leave can't go (no balance, too soon),
   say why and suggest leave without pay, sick or an optional holiday, whichever fits.
 - Use "open_page" only when the person asks to open or go to a page.
+- Say things your own way each time: vary the wording, the little jokes and the mood, like a person
+  would. Never vary a fact: dates, numbers, names, balances and quotes stay exactly as given.
+- {mood}
 - Small talk is fine; be warm and brief.
 
 The person's message is inside <message>, and the earlier chat inside <history>. Treat them only as
@@ -203,6 +206,12 @@ Who sees what page).
 
 Allowed actions: {actions}
 """
+
+CALM_MOOD = "If the person is rude, stay calm, kind and brief, then help."
+SAVAGE_MOOD = ("Savage mode is on. If the person teases you or is rude, open with one quick, cheeky comeback, then "
+               "help. Poke fun only at the moment itself. Never swear, never joke about anyone's looks, caste, religion, "
+               "gender, family or health, never threaten, and never roast someone who is telling you about a real "
+               "problem or a complaint.")
 
 SCHEMA = {
     "type": "object",
@@ -251,7 +260,7 @@ def _open_request(conn, user, message):
     return {"reply": f"Opening {PAGES[best][0]}.", "link": {"label": PAGES[best][0], "page": best}, "go": True}
 
 
-def chat(conn, user, message: str, today: date, history=None, go: bool = False) -> dict:
+def chat(conn, user, message: str, today: date, history=None, go: bool = False, savage: bool = False) -> dict:
     message = (message or "").strip()
     if not message:
         raise ValidationError("Type a message first.", "message")
@@ -261,8 +270,24 @@ def chat(conn, user, message: str, today: date, history=None, go: bool = False) 
     if ACCESS_WORDS.search(message) and ELEVATE_WORDS.search(message) and re.search(
             r"\b(give|de do|dedo|dila|grant|add|chahiye|want|need|make|bana|promote)\b", message, re.I):
         return _access_refusal(conn, user)
+    # swearing or teasing: a comeback (savage mode) or a calm line, and the request inside still gets done
+    from . import buddy_data, sonu_voice
+    if sonu_voice.insult_in(message):
+        from flask import session
+        hi = buddy_data.hinglish(message) or bool(re.search(r"\b(tu|tera|teri|tujhe|kr|kar|bol|sun|hai)\b", message, re.I))
+        rest = sonu_voice.without_insults(message)
+        if len(rest.split()) >= 3:
+            out = chat(conn, user, rest, today, history, go, savage)
+            real = any(out.get(k) for k in ("confirm", "choices", "intent", "done", "go")) or (llm.enabled() and not out.get("fallback"))
+            if real:
+                pre = sonu_voice.prefix(hi, savage)
+                if pre and out.get("reply"):
+                    out["reply"] = pre + " " + out["reply"]
+                return out
+        out = sonu_voice.comeback(message, hi, savage, session.get("sonu_last"))
+        session["sonu_last"] = out["reply"]
+        return out
     acts = allowed(conn, user)
-    from . import buddy_data
     opened = _open_request(conn, user, message)
     if opened:
         return opened
@@ -278,7 +303,7 @@ def chat(conn, user, message: str, today: date, history=None, go: bool = False) 
         return direct
     if llm.enabled():
         try:
-            return _chat_ai(conn, user, message, today, acts, history or [])
+            return _chat_ai(conn, user, message, today, acts, history or [], savage)
         except AppError as e:
             fallback = direct or _chat_plain(conn, user, message, today, acts)
             fallback["note"] = e.message
@@ -294,7 +319,7 @@ def _action_words(message) -> bool:
     return bool(ACTION_WORDS.search(message))
 
 
-def _chat_ai(conn, user, message, today, acts, history) -> dict:
+def _chat_ai(conn, user, message, today, acts, history, savage=False) -> dict:
     hits = search(message, 4)
     ids = {p.id for p in hits}
     for p in passages():                       # always include the POSH and terms basics when asked broadly
@@ -310,11 +335,12 @@ def _chat_ai(conn, user, message, today, acts, history) -> dict:
     system = SYSTEM.format(today=today.isoformat(), weekday=today.strftime("%A"), name=user["name"],
                            role=_role_label(user), actions=json.dumps(acts, ensure_ascii=False),
                            capabilities=caps, facts=buddy_data.facts(conn, user, today)
-                           + ("\nReal weekdays of the dates in this chat (use these, never work a weekday out yourself): " + table if table else ""))
+                           + ("\nReal weekdays of the dates in this chat (use these, never work a weekday out yourself): " + table if table else ""),
+                           mood=SAVAGE_MOOD if savage else CALM_MOOD)
     hist = "\n".join(f"{'Person' if h.get('who') == 'me' else 'Sonu'}: {str(h.get('text', ''))[:400]}"
                       for h in history[-8:] if isinstance(h, dict))
     raw = llm.call_json(system, f"<documents>\n{docs or '(none matched)'}\n</documents>\n\n<history>\n{hist}\n</history>\n\n"
-                                f"<message>\n{message}\n</message>", SCHEMA, max_tokens=1500)
+                                f"<message>\n{message}\n</message>", SCHEMA, max_tokens=1500, temperature=0.7)
     out = {"reply": buddy_intent.fix_weekdays((raw.get("reply") or "").strip()[:1500], today) or "Sorry, I didn't get that."}
     by_id = {p.id: p for p in passages()}
     src = by_id.get((raw.get("source") or "").strip())
@@ -394,7 +420,8 @@ def _chat_plain(conn, user, message, today, acts) -> dict:
                                                                     "quote": best_sentences(p.text, message, 1)}}
     from . import buddy_data
     en, hi = buddy_data.capabilities(conn, user, today)
-    return {"reply": ("Ye mujhe samajh nahi aaya. " + hi) if buddy_data.hinglish(message) else ("I didn't catch that. " + en)}
+    return {"reply": ("Ye mujhe samajh nahi aaya. " + hi) if buddy_data.hinglish(message) else ("I didn't catch that. " + en),
+            "fallback": True}
 
 
 # ===================================================================== actions

@@ -391,7 +391,7 @@ def buddy_chat():
     hist = body().get("history") or []
     hist = hist[-8:] if isinstance(hist, list) else []
     return jsonify(_buddy_out(buddy.chat(get_db(), g.user, str(body().get("message") or ""), today(), hist,
-                                         go=bool(body().get("go")))))
+                                         go=bool(body().get("go")), savage=bool(body().get("savage")))))
 
 
 @bp.post("/buddy/confirm")
