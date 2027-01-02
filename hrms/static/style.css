@@ -1622,3 +1622,19 @@ p.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin: 
 label.check { flex-direction: row; align-items: center; gap: 10px; }
 .facts dd small { display: block; }
 @media (max-width: 700px) { .run-state { align-items: stretch; } .run-actions, .run-actions .inline-form { width: 100%; } .run-actions .btn { flex: 1; } .pick-people { grid-template-columns: 1fr; } }
+
+/* ================================================================ API docs */
+pre.code { background: #2a1d17; color: #ffe9d6; border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; margin: 10px 0; white-space: pre; }
+pre.code.small { font-size: 12px; padding: 10px 12px; }
+.api-list { list-style: none; margin: 0; padding: 0; }
+.api-list li { padding: 14px 20px; border-top: 1px solid var(--line); min-width: 0; }
+.api-list p { margin: 6px 0 0; }
+.api-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.api-line code { font-size: 13.5px; overflow-wrap: anywhere; min-width: 0; }
+.verb { font: 700 11px/1 ui-monospace, Menlo, monospace; padding: 5px 8px; border-radius: 6px; color: #fff; letter-spacing: .04em; flex: none; }
+.v-get { background: #1f8a5b; } .v-post { background: #e8743b; } .v-patch { background: #b7791f; } .v-delete { background: #c2410c; }
+.token-new { display: grid; gap: 6px; background: #fff6ec; border: 1px dashed #f4a574; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.token-new code { overflow-wrap: anywhere; font-size: 13px; }
+.token-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.token-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.token-list form { margin: 0; }

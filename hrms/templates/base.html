@@ -60,6 +60,7 @@
       {% if (fin and fin.view) or can_payroll %}
       <div class="navlabel">Finance</div>
       {% endif %}
+      {% if (fin and fin.view) or can_payroll %}<a href="{{ url_for('api_erp.docs') }}" class="{{ 'on' if ep == 'api_erp.docs' }}">{{ icon('doc') }}API</a>{% endif %}
       {% if can_payroll %}<a href="{{ url_for('payroll.home') }}" class="{{ 'on' if ep and ep.startswith('payroll.') }}">{{ icon('wallet') }}Payroll</a>{% endif %}
       {% if fin and fin.view %}
       <a href="{{ url_for('finance.overview') }}" class="{{ 'on' if ep in ('finance.overview', 'finance.budgets', 'finance.reports', 'finance.accounts', 'finance.account_ledger') }}">{{ icon('chart') }}Books and reports</a>

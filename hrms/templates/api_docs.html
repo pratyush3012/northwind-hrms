@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}API{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Connect other systems · same permission checks as the pages · amounts in rupees</p><h1>API</h1></div>
+  <a class="btn" href="{{ url_for('api_erp.openapi') }}">{{ icon('download') }} OpenAPI file</a></header>
+<div class="grid2 fin-split">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>How to call it</h2></div>
+  <p>Send a personal token in the header, or sign in with <code>POST /api/login</code> and keep the cookie. Send bodies as JSON.</p>
+  <pre class="code">curl {{ base }}/api/finance/entries?status=pending \
+  -H "Authorization: Bearer nw_your_token"</pre>
+  <p class="muted small">Lists come 50 to a page: add <code>?page=2</code>. Errors come back as <code>{"error": "...", "field": "..."}</code> with a 400, 401, 403 or 404.</p>
+</section>
+<section class="card" id="tokens" data-reveal>
+  <div class="card-head"><h2>Your tokens</h2><span class="muted small">A token acts as you</span></div>
+  {% if new %}
+  <div class="token-new"><span class="small">Copy it now. It won't be shown again.</span><code class="copy-me">{{ new }}</code></div>
+  {% endif %}
+  {% if tokens %}<ul class="token-list">{% for t in tokens %}
+    <li><span><b>{{ t.name }}</b><small class="muted block">ends in {{ t.last4 }} · made {{ t.created_at[:10] }}{% if t.last_used_at %} · last used {{ t.last_used_at[:10] }}{% endif %}</small></span>
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ t.id }}"><button class="btn small ghost" name="do" value="revoke">Remove</button></form></li>
+  {% endfor %}</ul>{% endif %}
+  <form method="post" class="search-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="sr-only" for="tk">What it's for</label><input id="tk" name="name" maxlength="60" placeholder="What it's for, like Tally sync">
+    <button class="btn primary" name="do" value="make">Make token</button>
+  </form>
+</section>
+</div>
+{% for tag, rows in groups.items() %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>{{ tag }}</h2></div>
+  <ul class="api-list">{% for r in rows %}
+    <li><div class="api-line"><span class="verb v-{{ r.method|lower }}">{{ r.method }}</span><code>{{ r.path }}</code></div>
+      <p>{{ r.summary }} <small class="muted">· {{ r.who }}{% if r.params %} · {{ r.params|join(', ') }}{% endif %}</small></p>
+      {% if r.example %}<pre class="code small">{{ dumps(r.example, indent=2, ensure_ascii=False) }}</pre>{% endif %}</li>
+  {% endfor %}</ul>
+</section>
+{% endfor %}
+{% endblock %}

@@ -134,3 +134,18 @@ def test_payroll_pages_open_for_hr(client, db):
     for url in ("/payroll", f"/payroll/runs/{rid}", f"/payroll/runs/{rid}?format=csv", f"/payroll/runs/{rid}?format=bank",
                 "/payroll/structures", "/payroll/structures/1", "/payroll/reports", "/payroll/reports?format=csv"):
         assert client.get(url).status_code == 200, url
+
+
+def test_a_claim_paid_after_the_run_goes_in_the_books_on_its_own(db):
+    from hrms import claims
+    hr, esha = person(db, "hr@test.local"), person(db, "esha@test.local")
+    boss = grant(db, "manager@test.local", "run_payroll")
+    rid = payroll_run.create_run(db, hr, 2027, 3, date(2027, 3, 26))
+    payroll_run.approve(db, boss, rid, date(2027, 3, 26))
+    cid = db.execute("""INSERT INTO expense_claims (employee_id, category, amount, spent_on, description, status)
+                        VALUES (?, 'Travel', 1800, '2027-03-20', 'Cab to client', 'approved')""", (esha["id"],)).lastrowid
+    db.commit()
+    travel = finance.account_by_code(db, "5300")["id"]
+    before = finance.balance(db, travel)
+    claims.mark_paid(db, hr, cid, date(2027, 3, 27))
+    assert finance.balance(db, travel) - before == 180000

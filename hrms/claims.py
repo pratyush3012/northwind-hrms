@@ -131,6 +131,26 @@ def mark_paid(conn, user, cid, today: date) -> None:
     conn.execute("UPDATE expense_claims SET status = 'paid', paid_by = ?, paid_on = ? WHERE id = ?",
                  (user["id"], today.isoformat(), cid))
     conn.commit()
+    _to_books(conn, user, c, today)
+
+
+def _to_books(conn, user, c, today: date) -> None:
+    """A claim is paid back with the month's salary, so the payroll run puts it in the books. If that month's
+    run is already approved, the claim is paid straight from the bank and goes in the books on its own."""
+    try:
+        done = conn.execute("SELECT 1 FROM pay_runs WHERE year = ? AND month = ? AND status != 'draft'",
+                            (today.year, today.month)).fetchone()
+    except Exception:
+        return
+    if not done:
+        return
+    from . import finance
+    emp = conn.execute("SELECT name FROM employees WHERE id = ?", (c["employee_id"],)).fetchone()
+    finance.record(conn, user, {"kind": "expense", "description": f"Expense claim paid back: {c['category']}",
+                                "party": emp["name"] if emp else None, "amount_paise": c["amount"] * 100,
+                                "account_id": finance.account_by_code(conn, "5300")["id"],
+                                "money_account_id": finance.account_by_code(conn, "1010")["id"]},
+                   today, source="claim", source_id=c["id"], auto=True)
 
 
 def cancel(conn, user, cid) -> None:
