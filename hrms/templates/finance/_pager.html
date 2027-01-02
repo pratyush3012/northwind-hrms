@@ -1,0 +1,8 @@
+{% if res.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% set args = request.args.to_dict() %}
+  {% if res.page > 1 %}{% set _ = args.update({'page': res.page - 1}) %}<a class="btn small ghost" href="?{{ args|urlencode }}">Newer</a>{% endif %}
+  <span class="muted">Page {{ res.page }} of {{ res.pages }} · {{ res.total }} in all</span>
+  {% if res.page < res.pages %}{% set _ = args.update({'page': res.page + 1}) %}<a class="btn small ghost" href="?{{ args|urlencode }}">Older</a>{% endif %}
+</nav>
+{% endif %}

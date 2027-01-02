@@ -1,0 +1,5 @@
+<nav class="tabs sub-tabs" data-reveal aria-label="Finance">
+  {% for ep, label in [('finance.overview', 'Overview'), ('finance.entries', 'Entries'), ('finance.receipts', 'Receipts'), ('finance.accounts', 'Accounts'), ('finance.budgets', 'Budgets'), ('finance.reports', 'Reports')] %}
+  <a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep or (ep == 'finance.entries' and request.endpoint == 'finance.entry') or (ep == 'finance.receipts' and request.endpoint == 'finance.receipt_view') or (ep == 'finance.accounts' and request.endpoint == 'finance.account_ledger') }}"{% if request.endpoint == ep %} aria-current="page"{% endif %}>{{ label }}{% if ep == 'finance.entries' and fin.pending %} <b class="count">{{ fin.pending }}</b>{% endif %}</a>
+  {% endfor %}
+</nav>

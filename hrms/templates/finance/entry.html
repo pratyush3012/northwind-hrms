@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t.ref_no }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('finance.entries') }}">Entries</a> · {{ kinds[t.kind] }}</p><h1>{{ t.ref_no }}</h1></div>
+  <span class="status big s-{{ 'approved' if t.status == 'approved' else ('pending' if t.status == 'pending' else 'rejected') }}">{{ t.status|capitalize }}</span></header>
+{% include "finance/_nav.html" %}
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>{{ t.description }}</h2></div>
+  <dl class="facts">
+    <dt>Amount</dt><dd><b class="big-num">₹{{ t.amount|money }}</b></dd>
+    <dt>Date</dt><dd>{{ t.date|nice_date }}</dd>
+    {% if t.party %}<dt>{{ 'Received from' if t.kind == 'income' else 'Paid to' }}</dt><dd>{{ t.party }}</dd>{% endif %}
+    <dt>Debit</dt><dd><a href="{{ url_for('finance.account_ledger', aid=t.debit_account) }}">{{ t.debit_code }} {{ t.debit_name }}</a></dd>
+    <dt>Credit</dt><dd><a href="{{ url_for('finance.account_ledger', aid=t.credit_account) }}">{{ t.credit_code }} {{ t.credit_name }}</a></dd>
+    <dt>Recorded by</dt><dd>{{ t.created_by_name or 'The system' }}{% if t.source != 'manual' %} <span class="tag">{{ t.source|capitalize }}</span>{% endif %}</dd>
+    {% if t.decided_by_name %}<dt>{{ 'Voided by' if t.status == 'void' else ('Approved by' if t.status == 'approved' else 'Rejected by') }}</dt><dd>{{ t.decided_by_name }}{% if t.decided_at %} <small class="muted">{{ t.decided_at|local_day|nice_date }}</small>{% endif %}</dd>{% endif %}
+    {% if t.note %}<dt>Note</dt><dd>{{ t.note }}</dd>{% endif %}
+    {% if rec %}<dt>Receipt</dt><dd><a href="{{ url_for('finance.receipt_view', rid=rec.id) }}">{{ rec.receipt_no }}</a></dd>{% endif %}
+  </dl>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>What happens next</h2></div>
+  {% if t.status == 'pending' and fin.approve and not own %}
+  <p>It counts in the books once you approve it.</p>
+  <form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn ok" name="action" value="approve">Approve</button></form>
+  <form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Reason to reject<input name="note" maxlength="300" placeholder="What needs fixing?"></label>
+    <button class="btn ghost" name="action" value="reject">Reject</button></form>
+  {% elif t.status == 'pending' %}
+  <p>Waiting for a finance manager{% if own %}, because you recorded it{% endif %}.</p>
+  {% elif t.status == 'approved' and fin.approve %}
+  <p>It counts in the books. If it was a mistake, void it: it stays on record and stops counting.</p>
+  <form method="post" class="stack-form" data-confirm="₹{{ t.amount|money }} stops counting in every balance and report." data-confirm-title="Void {{ t.ref_no }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Why<input name="reason" maxlength="250" placeholder="Entered twice" required></label>
+    <button class="btn ghost" name="action" value="void">Void entry</button></form>
+  {% elif t.status == 'approved' %}<p>It counts in the books.</p>
+  {% else %}<p>It doesn't count in the books.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

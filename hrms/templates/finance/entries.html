@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Finance entries{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Every rupee in and out · expenses wait for a finance manager</p><h1>Entries</h1></div>
+  <a class="btn" href="?{{ request.query_string.decode() }}{{ '&' if request.query_string else '' }}format=csv">{{ icon('download') }} Download CSV</a></header>
+{% include "finance/_nav.html" %}
+<form method="get" class="filters card" data-reveal>
+  <label>Status<select name="status" data-autosubmit><option value="">All</option>{% for s in ('pending', 'approved', 'rejected', 'void') %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+  <label>Kind<select name="kind" data-autosubmit><option value="">All</option>{% for k, v in kinds.items() %}<option value="{{ k }}" {{ 'selected' if f.kind == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label class="grow2">Account<select name="account" data-autosubmit><option value="">All</option>{% for a in every %}<option value="{{ a.id }}" {{ 'selected' if f.account == a.id|string }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+  <label>From<input type="date" name="start" value="{{ f.start }}"></label>
+  <label>To<input type="date" name="end" value="{{ f.end }}"></label>
+  <label class="grow2">Search<input type="search" name="q" value="{{ f.q }}" placeholder="Description, party or ref"></label>
+  <button class="btn">Filter</button>
+</form>
+<section class="card flush" data-reveal>
+  {% set rows = res.rows %}{% include "finance/_rows.html" %}
+</section>
+{% include "finance/_pager.html" %}
+{% if fin.post %}
+<section class="card" id="new" data-reveal>
+  <div class="card-head"><h2>New entry</h2></div>
+  <form method="post" class="form" data-fin-entry novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="seg" role="radiogroup" aria-label="Kind of entry">{% for k, v in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if (draft.get('kind') or 'expense') == k }}><span>{{ v }}</span></label>{% endfor %}</div>
+    <div class="row2">
+      <label>Date<input type="date" name="date" max="{{ today.isoformat() }}" value="{{ draft.get('date') or today.isoformat() }}" required></label>
+      <label>Amount in ₹<input name="amount" inputmode="decimal" placeholder="12500.00" value="{{ draft.get('amount', '') }}" required></label>
+    </div>
+    <label>What it was for<input name="description" maxlength="300" value="{{ draft.get('description', '') }}" placeholder="Office rent for January" required></label>
+    <label>Paid to or received from <small class="muted">optional</small><input name="party" maxlength="120" value="{{ draft.get('party', '') }}" placeholder="Vendor, client or person"></label>
+    <div class="row2" data-show="income expense">
+      <label><span data-when="expense">Expense account</span><span data-when="income">Income account</span>
+        <select name="account_id">
+          <optgroup label="Expense" data-when="expense">{% for a in expense %}<option value="{{ a.id }}" {{ 'selected' if draft.get('account_id') == a.id|string }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</optgroup>
+          <optgroup label="Income" data-when="income">{% for a in income %}<option value="{{ a.id }}" {{ 'selected' if draft.get('account_id') == a.id|string }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</optgroup>
+        </select></label>
+      <label><span data-when="expense">Paid from</span><span data-when="income">Received into</span>
+        <select name="money_account_id">{% for a in money %}<option value="{{ a.id }}" {{ 'selected' if draft.get('money_account_id') == a.id|string or (not draft.get('money_account_id') and a.code == '1010') }}>{{ a.code }} {{ a.name }}</option>{% endfor %}
+          <optgroup label="Not paid yet" data-when="expense">{% for a in payable %}<option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>{% endfor %}</optgroup></select></label>
+    </div>
+    <div class="row2" data-show="transfer journal" hidden>
+      <label>Debit (money goes to)<select name="debit_account_id">{% for a in every %}<option value="{{ a.id }}" {{ 'selected' if draft.get('debit_account_id') == a.id|string }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+      <label>Credit (money comes from)<select name="credit_account_id">{% for a in every %}<option value="{{ a.id }}" {{ 'selected' if draft.get('credit_account_id') == a.id|string or (not draft.get('credit_account_id') and a.code == '1010') }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="muted small" data-when="income">Income counts straight away.</p>
+    <p class="muted small" data-when="expense transfer journal">This goes to a finance manager for approval before it counts.</p>
+    <button class="btn primary">Save entry</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

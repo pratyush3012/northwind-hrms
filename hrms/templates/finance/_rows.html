@@ -1,0 +1,13 @@
+{% from "_icons.html" import icon %}
+{% if rows %}
+<table class="table stack fin-table">
+  <thead><tr><th>Date</th><th>Entry</th><th>From and to</th><th class="num">Amount</th><th>Status</th></tr></thead>
+  <tbody>{% for r in rows %}
+  <tr><td>{{ r.date|nice_date }}<small class="muted block">{{ r.ref_no }}</small></td>
+    <td><a href="{{ url_for('finance.entry', tid=r.id) }}">{{ r.description }}</a>{% if r.party %}<small class="muted block">{{ r.party }}</small>{% endif %}</td>
+    <td><small>{{ r.debit_name }}</small><small class="muted block">from {{ r.credit_name }}</small></td>
+    <td class="num"><b class="{{ 'pos' if r.kind == 'income' else '' }}">{{ '+' if r.kind == 'income' else '' }}₹{{ r.amount|money }}</b></td>
+    <td><span class="status s-{{ 'approved' if r.status == 'approved' else ('pending' if r.status == 'pending' else 'rejected') }}">{{ r.status|capitalize }}</span></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<div class="empty">{{ icon('doc') }}No entries here.</div>{% endif %}

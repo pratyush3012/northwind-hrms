@@ -29,6 +29,10 @@ PERMS = {
     "adjust_leave": ("Add or take away leave days", False, set()),
     "manage_holidays": ("Change the holiday list", False, set()),
     "view_salaries": ("See salaries and payslips of the people in scope", False, set()),
+    "view_finance": ("See the finance books: accounts, ledger, receipts, budgets and reports", False, set()),
+    "post_finance": ("Record income and expenses and issue receipts (accountant)", False, set()),
+    "approve_finance": ("Approve finance entries, set budgets and open accounts (finance manager)", False, set()),
+    "run_payroll": ("Run the monthly payroll and post it to the books", False, set()),
 }
 ORDER = list(PERMS)
 

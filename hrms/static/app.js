@@ -505,3 +505,26 @@ window.nwMoment = window.nwMoment || window.nwMomentCss;   // moments3d.js repla
 setTimeout(function () {                                     // if the 3D file never loaded, play the simple one
   if (!window.__moment3d) window.nwMomentCss((document.body.getAttribute("data-moment") || "").replace("wfh_", ""));
 }, 1500);
+
+/* ---------------------------------------------------------------- finance: the entry form shows the fields for its kind */
+(function () {
+  var form = document.querySelector("[data-fin-entry]");
+  if (!form) return;
+  function sync() {
+    var kind = (form.querySelector("input[name=kind]:checked") || {}).value || "expense";
+    form.querySelectorAll("[data-show]").forEach(function (el) {
+      var on = el.getAttribute("data-show").split(" ").indexOf(kind) >= 0;
+      el.hidden = !on;
+      el.querySelectorAll("select,input").forEach(function (i) { i.disabled = !on; });
+    });
+    form.querySelectorAll("[data-when]").forEach(function (el) {
+      var on = el.getAttribute("data-when").split(" ").indexOf(kind) >= 0;
+      if (el.tagName === "OPTGROUP") { el.hidden = !on; el.disabled = !on; } else el.hidden = !on;
+    });
+    var sel = form.querySelector("select[name=account_id]");
+    if (sel && sel.selectedOptions[0] && sel.selectedOptions[0].parentNode.disabled) {
+      var first = sel.querySelector("optgroup:not([disabled]) option"); if (first) sel.value = first.value;
+    }
+  }
+  form.addEventListener("change", sync); sync();
+})();

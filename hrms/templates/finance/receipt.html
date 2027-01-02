@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ r.receipt_no }}{% endblock %}
+{% block content %}
+<header class="head no-print" data-reveal><div><p class="eyebrow"><a href="{{ url_for('finance.receipts') }}">Receipts</a></p><h1>{{ r.receipt_no }}</h1></div>
+  <button type="button" class="btn primary" data-print>{{ icon('download') }} Download PDF</button></header>
+<article class="receipt-paper{{ ' void' if r.voided_at }}" data-reveal>
+  <header class="rp-head"><div class="rp-brand"><span class="logo-mark">N</span><div><b>Northwind Labs Pvt Ltd</b><small>Sector 62, Noida, Uttar Pradesh 201309 · GSTIN 09AAACN1234F1Z5 (sample)</small></div></div>
+    <div class="rp-no"><span>Receipt</span><b>{{ r.receipt_no }}</b><small>{{ r.date|nice_date }}</small></div></header>
+  <dl class="rp-lines">
+    <dt>Received from</dt><dd>{{ r.payer }}{% if r.payer_email %}<small>{{ r.payer_email }}</small>{% endif %}</dd>
+    <dt>For</dt><dd>{{ r.fee_head }}</dd>
+    <dt>Paid by</dt><dd>{{ modes[r.mode] }}{% if r.reference %} · {{ r.reference }}{% endif %}</dd>
+    <dt>Amount in words</dt><dd>{{ r.words }}</dd>
+  </dl>
+  <div class="rp-total"><span>Amount received</span><b>₹{{ r.amount|money }}</b></div>
+  <footer class="rp-foot"><span>Issued by {{ r.created_by_name or 'Finance' }}</span><span>This is a computer made receipt and needs no signature.</span></footer>
+  {% if r.voided_at %}<div class="rp-void">VOID{% if r.void_reason %}<small>{{ r.void_reason }}</small>{% endif %}</div>{% endif %}
+</article>
+{% endblock %}

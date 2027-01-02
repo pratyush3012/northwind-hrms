@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Budgets{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Planned against what really happened · {{ b.label }}</p><h1>Budgets</h1></div>
+  <a class="btn" href="?year={{ b.year }}&month={{ b.month }}&format=csv">{{ icon('download') }} Download CSV</a></header>
+{% include "finance/_nav.html" %}
+<form method="get" class="filters card" data-reveal>
+  <label>Year<select name="year" data-autosubmit>{% for y in range(today.year - 1, today.year + 2) %}<option {{ 'selected' if y == b.year }}>{{ y }}</option>{% endfor %}</select></label>
+  <label>Month<select name="month" data-autosubmit><option value="0" {{ 'selected' if not b.month }}>Whole year</option>{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == b.month }}>{{ ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1] }}</option>{% endfor %}</select></label>
+</form>
+<section class="stats fin-stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Spending budget</span><b>₹{{ b.budget_exp|money }}</b></div>
+  <div class="stat"><span class="eyebrow">Spent</span><b class="{{ 'neg' if b.actual_exp > b.budget_exp and b.budget_exp }}">₹{{ b.actual_exp|money }}</b><small class="muted">{% if b.budget_exp %}{{ (b.actual_exp * 100 / b.budget_exp)|round|int }}% used{% endif %}</small></div>
+  <div class="stat"><span class="eyebrow">Income target</span><b>₹{{ b.budget_inc|money }}</b></div>
+  <div class="stat"><span class="eyebrow">Income so far</span><b class="pos">₹{{ b.actual_inc|money }}</b><small class="muted">{% if b.budget_inc %}{{ (b.actual_inc * 100 / b.budget_inc)|round|int }}% of target{% endif %}</small></div>
+</section>
+<section class="card flush" data-reveal>
+  {% if b.rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Account</th><th class="num">Budget</th><th class="num">Actual</th><th>Used</th></tr></thead>
+    <tbody>{% for r in b.rows %}
+    <tr><td><a href="{{ url_for('finance.account_ledger', aid=r.id) }}">{{ r.name }}</a><small class="muted block">{{ r.code }} · {{ r.type|capitalize }}</small></td>
+      <td class="num">₹{{ r.budget|money }}</td><td class="num"><b class="{{ 'neg' if r.over }}">₹{{ r.actual|money }}</b></td>
+      <td>{% if r.used is not none %}<div class="meter {{ 'over' if r.over }} {{ 'inc' if r.type == 'income' }}"><i style="width: {{ [r.used, 100]|min }}%"></i></div><small class="muted">{{ r.used }}%{% if r.over %} · over by ₹{{ r.diff|money }}{% endif %}</small>{% else %}<small class="muted">No budget</small>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('chart') }}No budget or spending for {{ b.label }}.</div>{% endif %}
+</section>
+{% if fin.approve %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Set a budget</h2></div>
+  <form method="post" class="form grid-form fin-budget-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Account<select name="account_id">{% for a in accounts %}<option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+    <label>Year<select name="year">{% for y in range(today.year, today.year + 2) %}<option {{ 'selected' if y == b.year }}>{{ y }}</option>{% endfor %}</select></label>
+    <label>Month<select name="month"><option value="0">Whole year</option>{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == b.month }}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1] }}</option>{% endfor %}</select></label>
+    <label>Amount in ₹<input name="amount" inputmode="decimal" placeholder="150000" required></label>
+    <button class="btn primary">Save budget</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Finance{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Books for {{ today.strftime('%B %Y') }} · only approved entries count</p><h1>Finance</h1></div>
+  {% if fin.post %}<div class="head-actions"><a class="btn" href="{{ url_for('finance.receipts') }}#new">{{ icon('doc') }} Take a payment</a><a class="btn primary" href="{{ url_for('finance.entries') }}#new">{{ icon('plus') }} New entry</a></div>{% endif %}</header>
+{% include "finance/_nav.html" %}
+<section class="stats fin-stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Cash and bank</span><b>₹{{ o.cash_total|money }}</b><small class="muted">{% for a in o.money %}{{ a.name.split(':')[0] }} ₹{{ a.balance|money }}{% if not loop.last %} · {% endif %}{% endfor %}</small></div>
+  <div class="stat"><span class="eyebrow">Income this month</span><b>₹{{ o.month.total_income|money }}</b><small class="muted">{{ o.receipts_month[0] }} receipt{{ '' if o.receipts_month[0] == 1 else 's' }} · ₹{{ o.receipts_month[1]|money }}</small></div>
+  <div class="stat"><span class="eyebrow">Spent this month</span><b>₹{{ o.month.total_expense|money }}</b><small class="muted">{% if o.budget.budget_exp %}{{ (o.budget.actual_exp * 100 / o.budget.budget_exp)|round|int }}% of the ₹{{ o.budget.budget_exp|money }} budget{% else %}No budget set{% endif %}</small></div>
+  <div class="stat"><span class="eyebrow">{{ 'Profit' if o.month.net >= 0 else 'Loss' }} this month</span><b class="{{ 'pos' if o.month.net >= 0 else 'neg' }}">₹{{ o.month.net|abs|money }}</b><small class="muted">{% if o.pending %}<a href="{{ url_for('finance.entries', status='pending') }}">{{ o.pending }} waiting for approval</a>{% else %}Nothing waiting{% endif %}</small></div>
+</section>
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Income and spending</h2><span class="muted small">Last 6 months</span></div>
+  {% set peak = [1] %}{% for m in o.trend %}{% if m.income > peak[0] %}{% set _ = peak.append(m.income) %}{% set _ = peak.pop(0) %}{% endif %}{% if m.expense > peak[0] %}{% set _ = peak.append(m.expense) %}{% set _ = peak.pop(0) %}{% endif %}{% endfor %}
+  <div class="fin-bars" role="img" aria-label="Income and spending for the last six months">
+    {% for m in o.trend %}
+    <div class="fin-bar"><div class="fin-bar-pair"><i class="in" style="height: {{ (m.income * 100 / peak[0])|round(1) }}%" title="Income ₹{{ m.income|money }}"></i><i class="out" style="height: {{ (m.expense * 100 / peak[0])|round(1) }}%" title="Spent ₹{{ m.expense|money }}"></i></div><span>{{ m.label }}</span></div>
+    {% endfor %}
+  </div>
+  <p class="legend small"><span class="key in"></span>Income <span class="key out"></span>Spent</p>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Budget this month</h2><a class="small" href="{{ url_for('finance.budgets') }}">All budgets</a></div>
+  {% set exp = o.budget.rows|selectattr('type', 'equalto', 'expense')|list %}
+  {% if exp %}
+  <ul class="fin-budget">{% for r in exp[:6] %}
+    <li><div class="row-between"><span>{{ r.name }}</span><span class="{{ 'neg' if r.over }}">₹{{ r.actual|money }} <small class="muted">of ₹{{ r.budget|money }}</small></span></div>
+      <div class="meter {{ 'over' if r.over }}"><i style="width: {{ [r.used or 0, 100]|min }}%"></i></div></li>
+  {% endfor %}</ul>
+  {% else %}<div class="empty">{{ icon('chart') }}No budget for this month yet.</div>{% endif %}
+</section>
+</div>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Latest entries</h2><a class="small" href="{{ url_for('finance.entries') }}">See all</a></div>
+  {% set rows = o.recent %}{% include "finance/_rows.html" %}
+</section>
+{% endblock %}

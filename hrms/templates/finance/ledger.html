@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ led.account.name }}{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('finance.accounts') }}">Accounts</a> · {{ led.account.code }} · {{ led.account.type|capitalize }}</p><h1>{{ led.account.name }}</h1></div>
+  <a class="btn" href="?{{ request.query_string.decode() }}{{ '&' if request.query_string else '' }}format=csv">{{ icon('download') }} Download CSV</a></header>
+{% include "finance/_nav.html" %}
+<form method="get" class="filters card" data-reveal>
+  <label>From<input type="date" name="start" value="{{ start.isoformat() if start else '' }}"></label>
+  <label>To<input type="date" name="end" value="{{ end.isoformat() if end else '' }}"></label>
+  <button class="btn">Show</button>
+  <div class="grow right"><span class="muted small">Balance</span> <b class="big-num">₹{{ led.closing|money }}</b></div>
+</form>
+<section class="card flush" data-reveal>
+  {% if led.rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Date</th><th>Entry</th><th>Against</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+    {% if start %}<tr class="muted"><td>{{ start|nice_date }}</td><td colspan="4">Opening balance</td><td class="num">₹{{ led.opening|money }}</td></tr>{% endif %}
+    {% for r in led.rows %}
+    <tr><td>{{ r.date|nice_date }}<small class="muted block">{{ r.ref_no }}</small></td><td><a href="{{ url_for('finance.entry', tid=r.id) }}">{{ r.description }}</a></td>
+      <td><small>{{ r.other }}</small></td><td class="num">{{ ('₹' ~ (r.debit|money)) if r.debit else '' }}</td><td class="num">{{ ('₹' ~ (r.credit|money)) if r.credit else '' }}</td><td class="num"><b>₹{{ r.running|money }}</b></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}Nothing in this account for these dates.</div>{% endif %}
+</section>
+{% set res = led %}{% include "finance/_pager.html" %}
+{% endblock %}

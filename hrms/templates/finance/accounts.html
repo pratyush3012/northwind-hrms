@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">The chart of accounts · tap one to open its ledger</p><h1>Accounts</h1></div></header>
+{% include "finance/_nav.html" %}
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  {% for typ, label in types.items() %}{% set group = rows|selectattr('type', 'equalto', typ)|list %}{% if group %}
+  <div class="card-head pad"><h2>{{ label }}</h2><span class="muted small">₹{{ group|sum(attribute='balance')|money }}</span></div>
+  <table class="table fin-table acc-table"><tbody>{% for a in group %}
+    <tr><td class="code">{{ a.code }}</td><td><a href="{{ url_for('finance.account_ledger', aid=a.id) }}">{{ a.name }}</a>{% if not a.is_active %} <span class="tag">Closed</span>{% endif %}</td><td class="num">₹{{ a.balance|money }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% endif %}{% endfor %}
+</section>
+{% if fin.approve %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Open an account</h2></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row2">
+      <label>Code<input name="code" inputmode="numeric" maxlength="6" value="{{ draft.get('code', '') }}" placeholder="5250" required></label>
+      <label>Kind<select name="type">{% for k, v in types.items() %}<option value="{{ k }}" {{ 'selected' if draft.get('type', 'expense') == k }}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Name<input name="name" maxlength="80" value="{{ draft.get('name', '') }}" placeholder="Courier and postage" required></label>
+    <p class="muted small">Codes: 1 assets, 2 liabilities, 3 equity, 4 income, 5 expenses.</p>
+    <button class="btn primary">Open account</button>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endblock %}

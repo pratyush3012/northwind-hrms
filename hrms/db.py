@@ -451,6 +451,8 @@ def init_database(app) -> None:
     try:
         conn.executescript(SCHEMA)
         _migrate(conn)
+        from . import finance
+        finance.ensure(conn)
         seeded = conn.execute("SELECT value FROM meta WHERE key = 'seeded'").fetchone()
         if not seeded and app.config.get("AUTO_SEED", True):
             from .seed import seed_all
@@ -494,6 +496,13 @@ def init_database(app) -> None:
 
             note = load_reviews(conn)
             conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_reviews', ?)", (note,))
+            conn.commit()
+        books = conn.execute("SELECT value FROM meta WHERE key = 'seeded_finance'").fetchone()
+        if not books and app.config.get("AUTO_SEED", True) and os.environ.get("HRMS_DEMO_ACTIVITY", "1") != "0":
+            from .seed_finance import load_finance
+
+            note = load_finance(conn)
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('seeded_finance', ?)", (note,))
             conn.commit()
         hiring = conn.execute("SELECT value FROM meta WHERE key = 'seeded_hiring'").fetchone()
         if not hiring and app.config.get("AUTO_SEED", True):

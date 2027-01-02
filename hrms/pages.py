@@ -48,6 +48,14 @@ def register_filters(app):
         d = date.fromisoformat(str(value)[:10])
         return d.strftime("%a, %d %b %Y")
 
+    @app.template_filter("money")
+    def money(p):
+        """Paise to rupees with Indian grouping, paise shown only when there are any: 125050 -> 1,250.50."""
+        p = int(p or 0)
+        sign, p = ("-" if p < 0 else ""), abs(p)
+        r, ps = divmod(p, 100)
+        return sign + inr(r)[1:] + (f".{ps:02d}" if ps else "")
+
     @app.template_filter("inr")
     def inr(value):
         """Indian digit grouping: 1234567 -> 12,34,567."""

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Receipts{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">Fees and payments received · every receipt has its own number</p><h1>Receipts</h1></div></header>
+{% include "finance/_nav.html" %}
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  <form method="get" class="card-head pad search-row"><input type="search" name="q" value="{{ q }}" placeholder="Payer, receipt number or what it was for" aria-label="Search receipts"><button class="btn">Search</button></form>
+  {% if res.rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Receipt</th><th>From</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>{% for r in res.rows %}
+    <tr><td><a href="{{ url_for('finance.receipt_view', rid=r.id) }}"><b>{{ r.receipt_no }}</b></a><small class="muted block">{{ r.date|nice_date }}</small></td>
+      <td>{{ r.payer }}<small class="muted block">{{ r.fee_head }} · {{ modes[r.mode] }}</small></td>
+      <td class="num"><b>₹{{ r.amount|money }}</b>{% if r.voided_at %}<small class="tag late block-tag">Void</small>{% endif %}</td>
+      <td class="right"><a class="btn small ghost" href="{{ url_for('finance.receipt_view', rid=r.id) }}">View</a></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('doc') }}No receipts yet.</div>{% endif %}
+  {% include "finance/_pager.html" %}
+</section>
+{% if fin.post %}
+<section class="card" id="new" data-reveal>
+  <div class="card-head"><h2>Take a payment</h2></div>
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Received from<input name="payer" maxlength="120" value="{{ draft.get('payer', '') }}" placeholder="Name of the person or company" required></label>
+    <label>Email for the receipt <small class="muted">optional</small><input type="email" name="payer_email" maxlength="120" value="{{ draft.get('payer_email', '') }}"></label>
+    <label>What it's for<input name="fee_head" maxlength="120" value="{{ draft.get('fee_head', '') }}" placeholder="Training fee, Invoice 1042" required></label>
+    <div class="row2">
+      <label>Amount in ₹<input name="amount" inputmode="decimal" value="{{ draft.get('amount', '') }}" placeholder="4500" required></label>
+      <label>Date<input type="date" name="date" max="{{ today.isoformat() }}" value="{{ draft.get('date') or today.isoformat() }}"></label>
+    </div>
+    <div class="row2">
+      <label>Paid by<select name="mode">{% for k, v in modes.items() %}<option value="{{ k }}" {{ 'selected' if draft.get('mode', 'upi') == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Reference <small class="muted">UPI, cheque or bank ref</small><input name="reference" maxlength="80" value="{{ draft.get('reference', '') }}"></label>
+    </div>
+    <label>Counts as<select name="income_code">{% for a in income %}<option value="{{ a.code }}" {{ 'selected' if draft.get('income_code', '4100') == a.code }}>{{ a.code }} {{ a.name }}</option>{% endfor %}</select></label>
+    <button class="btn primary">Issue receipt</button>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endblock %}

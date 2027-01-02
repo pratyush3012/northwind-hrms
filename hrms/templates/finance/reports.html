@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Finance reports{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">From approved entries only · download any report as CSV</p><h1>{{ 'Trial balance' if kind == 'tb' else 'Profit and loss' }}</h1></div>
+  <a class="btn" href="?{{ request.query_string.decode() }}{{ '&' if request.query_string else '' }}format=csv">{{ icon('download') }} Download CSV</a></header>
+{% include "finance/_nav.html" %}
+<nav class="tabs sub-tabs" data-reveal><a href="?r=pl" class="{{ 'on' if kind == 'pl' }}">Profit and loss</a><a href="?r=tb" class="{{ 'on' if kind == 'tb' }}">Trial balance</a></nav>
+<form method="get" class="filters card" data-reveal><input type="hidden" name="r" value="{{ kind }}">
+  {% if kind == 'pl' %}<label>From<input type="date" name="start" value="{{ start.isoformat() }}"></label>{% endif %}
+  <label>{{ 'As on' if kind == 'tb' else 'To' }}<input type="date" name="end" value="{{ end.isoformat() }}"></label>
+  <button class="btn">Show</button>
+  {% if kind == 'pl' %}<span class="quick-ranges"><a href="?r=pl&start={{ today.replace(day=1).isoformat() }}&end={{ today.isoformat() }}">This month</a><a href="?r=pl&start={{ today.replace(month=1, day=1).isoformat() }}&end={{ today.isoformat() }}">This year</a></span>{% endif %}
+</form>
+{% if kind == 'pl' %}
+<section class="stats fin-stats" data-reveal>
+  <div class="stat"><span class="eyebrow">Income</span><b class="pos">₹{{ rep.total_income|money }}</b></div>
+  <div class="stat"><span class="eyebrow">Expenses</span><b>₹{{ rep.total_expense|money }}</b></div>
+  <div class="stat"><span class="eyebrow">{{ 'Profit' if rep.net >= 0 else 'Loss' }}</span><b class="{{ 'pos' if rep.net >= 0 else 'neg' }}">₹{{ rep.net|abs|money }}</b></div>
+</section>
+<div class="grid2">
+  {% for title, rows, total in [('Income', rep.income, rep.total_income), ('Expenses', rep.expense, rep.total_expense)] %}
+  <section class="card flush" data-reveal>
+    <div class="card-head pad"><h2>{{ title }}</h2><b>₹{{ total|money }}</b></div>
+    {% if rows %}<table class="table fin-table acc-table"><tbody>{% for a in rows %}<tr><td class="code">{{ a.code }}</td><td><a href="{{ url_for('finance.account_ledger', aid=a.id, start=start.isoformat(), end=end.isoformat()) }}">{{ a.name }}</a></td><td class="num">₹{{ a.amount|money }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty">{{ icon('doc') }}Nothing in these dates.</div>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Month by month</h2><span class="muted small">Last 12 months</span></div>
+  {% set peak = [1] %}{% for m in trend %}{% if m.income > peak[0] %}{% set _ = peak.append(m.income) %}{% set _ = peak.pop(0) %}{% endif %}{% if m.expense > peak[0] %}{% set _ = peak.append(m.expense) %}{% set _ = peak.pop(0) %}{% endif %}{% endfor %}
+  <div class="fin-bars wide" role="img" aria-label="Income and expenses for the last 12 months">{% for m in trend %}
+    <div class="fin-bar"><div class="fin-bar-pair"><i class="in" style="height: {{ (m.income * 100 / peak[0])|round(1) }}%" title="Income ₹{{ m.income|money }}"></i><i class="out" style="height: {{ (m.expense * 100 / peak[0])|round(1) }}%" title="Expenses ₹{{ m.expense|money }}"></i></div><span>{{ m.label }}</span></div>
+  {% endfor %}</div>
+  <p class="legend small"><span class="key in"></span>Income <span class="key out"></span>Expenses</p>
+</section>
+{% else %}
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>As on {{ end|nice_date }}</h2><span class="tag {{ 'ok' if rep.balanced else 'late' }}">{{ 'Balanced' if rep.balanced else 'Not balanced' }}</span></div>
+  <table class="table stack fin-table">
+    <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+    <tbody>{% for a in rep.rows %}<tr><td><a href="{{ url_for('finance.account_ledger', aid=a.id) }}">{{ a.code }} {{ a.name }}</a><small class="muted block">{{ a.type|capitalize }}</small></td><td class="num">{{ ('₹' ~ (a.debit|money)) if a.debit else '' }}</td><td class="num">{{ ('₹' ~ (a.credit|money)) if a.credit else '' }}</td></tr>{% endfor %}
+    <tr class="total"><td><b>Total</b></td><td class="num"><b>₹{{ rep.debit|money }}</b></td><td class="num"><b>₹{{ rep.credit|money }}</b></td></tr></tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}
