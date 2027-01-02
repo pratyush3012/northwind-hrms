@@ -1480,8 +1480,26 @@ th.num, td.num { text-align: right; }
 .rate-pick small { overflow-wrap: anywhere; font-size: 11px; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* nowhere free to stand: only his head peeks up from the bottom edge */
+/* nowhere free to stand: he steps off the screen and leaves a slim tab in the right margin */
 .buddy.peek .buddy-tip { display: none; }
+.buddy.peek, .buddy.peek .buddy-me { width: 18px !important; height: 64px !important; }
+.buddy.peek .buddy-me { border-radius: 12px 0 0 12px; background: linear-gradient(160deg, #ff9a3d, #e8456b) !important;
+  box-shadow: -3px 4px 14px rgba(232, 69, 107, .35); overflow: hidden; display: block; }
+.buddy.peek .buddy-me > * { visibility: hidden; }
+.buddy.peek .buddy-me::after { content: ""; position: absolute; left: 6px; top: 26px; width: 7px; height: 7px;
+  border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg); }
+.buddy.peek .buddy-fx, .buddy.peek .sonu-canvas { visibility: hidden; }
+/* on phones and tablets he moves into the top bar instead */
+.buddy.tucked { visibility: hidden !important; pointer-events: none !important; }
+.buddy.tucked * { pointer-events: none !important; }
+.sonu-head { display: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.16); margin-left: auto;
+  background: radial-gradient(circle at 35% 30%, #ff9a3d, #e8456b); place-items: center; padding: 0; cursor: pointer; flex: none;
+  box-shadow: 0 6px 18px -6px rgba(232, 69, 107, .7); animation: sonu-pop .35s var(--ease); }
+.sonu-head svg { width: 32px; height: 32px; }
+body.sonu-tucked .sonu-head { display: grid; }
+.side.open .sonu-head { display: none !important; }
+@keyframes sonu-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (min-width: 981px) { .sonu-head { display: none !important; } }
 
 /* on a phone a calendar cell is too narrow for "Republic Day": the cell keeps its colour and a dot,
    the name is in the legend and the tooltip */
