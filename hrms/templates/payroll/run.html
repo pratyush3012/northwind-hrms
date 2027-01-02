@@ -17,7 +17,7 @@
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary" name="do" value="approve">{{ icon('check') }} Approve and post</button></form>
       {% else %}<span class="muted small">Someone else with payroll access approves a run you made.</span>{% endif %}
     {% elif r.status == 'approved' %}
-      <a class="btn primary" href="#payouts">{{ counts.pending[0] }} waiting{% if counts.failed[0] %} · {{ counts.failed[0] }} failed{% endif %}</a>
+      <a class="btn primary" href="#payouts">{% if counts.pending[0] %}{{ counts.pending[0] }} waiting{% endif %}{% if counts.pending[0] and counts.failed[0] %} · {% endif %}{% if counts.failed[0] %}{{ counts.failed[0] }} failed, try again{% endif %}</a>
     {% else %}<span class="tag ok">All paid</span>{% endif %}
   </div>
 </section>
