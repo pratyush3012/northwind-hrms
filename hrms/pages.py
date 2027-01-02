@@ -556,6 +556,15 @@ def photo_upload(eid):
     return redirect(url_for("pages.employee_detail", eid=eid))
 
 
+def approval_counts(db, user) -> dict:
+    """Pending requests of each kind for an approver, for the six tiles."""
+    from . import claims as _claims, workplace
+    return {"leave": len(leave.list_for(db, user, "team", "pending")),
+            "wfh": len(workplace.wfh_list(db, user, "team", "pending")),
+            "resignation": sum(1 for r in workplace.resignations_to_decide(db, user) if r["status"] == "pending"),
+            **attendance.pending_counts(db, user), "expense": _claims.pending_count(db, user)}
+
+
 @bp.route("/leave/approvals")
 @login_required
 def approvals():
@@ -583,10 +592,7 @@ def approvals():
     else:
         kind = "leave"
         rows = leave.list_for(db, g.user, "team", st)
-    counts = {"leave": len(leave.list_for(db, g.user, "team", "pending")),
-              "wfh": len(workplace.wfh_list(db, g.user, "team", "pending")),
-              "resignation": sum(1 for r in workplace.resignations_to_decide(db, g.user) if r["status"] == "pending"),
-              **attendance.pending_counts(db, g.user), "expense": __import__("hrms.claims", fromlist=["x"]).pending_count(db, g.user)}
+    counts = approval_counts(db, g.user)
     return render_template("approvals.html", rows=rows, wfh=wfh, res=res, regs=regs, cos=cos, status=status,
                            kind=kind, counts=counts)
 

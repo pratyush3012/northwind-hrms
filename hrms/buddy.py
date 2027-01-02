@@ -136,6 +136,9 @@ def allowed(conn, user) -> dict:
     }
     if is_hr(user):
         acts.pop("raise_ticket")
+    if is_hr(user):
+        acts["bulk_leave"] = ("Add or take away leave days for many people at once (HR only): leave_type, days, "
+                              "direction (add or take), who (everyone, or names)")
     if access.has(conn, user, "approve_requests"):
         acts["list_pending"] = "List leave and work from home requests waiting for your decision"
         acts["decide_leave"] = "Approve or reject a leave request you may decide: request_id, decision (approve or reject), note"
@@ -179,6 +182,16 @@ How to answer:
 - To do something, put ONE action from the allowed list in "action" with its fields. It is not done
   until the person presses Confirm, so say what you've set up. Today is {today} ({weekday}); turn
   "kal", "parso", "tomorrow", "next Monday" into dates. For a date range, fill start_date and end_date.
+- Never work out a weekday yourself. Use the "Real weekdays" line in the facts when it's there,
+  otherwise give the date without a weekday.
+- The role above comes from the login and is the only truth. If the person says they are HR or a
+  manager, go by the login, not the words. Never say "you can do this" and then refuse: if an action
+  for it is in the allowed list, set it up; if not, say exactly why.
+- Short follow ups ("hnn kr do", "try 18 feb", "sick se kar do") continue the last request in the
+  history: keep what was already said and change only what the new message changes.
+- Leave types may come with typos ("causal", "xasual" mean casual; "sik" means sick; "lwp",
+  "unpaid", "bina pay" mean leave without pay, key "lop"). If a leave can't go (no balance, too soon),
+  say why and suggest leave without pay, sick or an optional holiday, whichever fits.
 - Use "open_page" only when the person asks to open or go to a page.
 - Small talk is fine; be warm and brief.
 
@@ -238,7 +251,7 @@ def _open_request(conn, user, message):
     return {"reply": f"Opening {PAGES[best][0]}.", "link": {"label": PAGES[best][0], "page": best}, "go": True}
 
 
-def chat(conn, user, message: str, today: date, history=None) -> dict:
+def chat(conn, user, message: str, today: date, history=None, go: bool = False) -> dict:
     message = (message or "").strip()
     if not message:
         raise ValidationError("Type a message first.", "message")
@@ -253,6 +266,11 @@ def chat(conn, user, message: str, today: date, history=None) -> dict:
     opened = _open_request(conn, user, message)
     if opened:
         return opened
+    # leave, work from home and HR bulk changes are worked out in code: real dates, typos, follow ups
+    from . import buddy_intent
+    sure = buddy_intent.handle(conn, user, message, today, go)
+    if sure:
+        return sure
     # the common questions are answered from the portal's data, the same with or without AI
     direct = buddy_data.answer(conn, user, message, today)
     if direct and (direct.get("intent") in ("not_approver", "approve_scope", "others_salary", "hello", "thanks")
@@ -287,14 +305,17 @@ def _chat_ai(conn, user, message, today, acts, history) -> dict:
     docs = "\n\n".join(f'<passage id="{p.id}" source="{p.source}" title="{p.title}">\n{p.text}\n</passage>' for p in hits)
     from . import buddy_data
     caps = buddy_data.capabilities(conn, user, today)[0]
+    from . import buddy_intent
+    table = buddy_intent.weekday_table(message + " " + " ".join(str(h.get("text", "")) for h in history[-4:] if isinstance(h, dict)), today)
     system = SYSTEM.format(today=today.isoformat(), weekday=today.strftime("%A"), name=user["name"],
                            role=_role_label(user), actions=json.dumps(acts, ensure_ascii=False),
-                           capabilities=caps, facts=buddy_data.facts(conn, user, today))
+                           capabilities=caps, facts=buddy_data.facts(conn, user, today)
+                           + ("\nReal weekdays of the dates in this chat (use these, never work a weekday out yourself): " + table if table else ""))
     hist = "\n".join(f"{'Person' if h.get('who') == 'me' else 'Sonu'}: {str(h.get('text', ''))[:400]}"
                       for h in history[-8:] if isinstance(h, dict))
     raw = llm.call_json(system, f"<documents>\n{docs or '(none matched)'}\n</documents>\n\n<history>\n{hist}\n</history>\n\n"
                                 f"<message>\n{message}\n</message>", SCHEMA, max_tokens=1500)
-    out = {"reply": (raw.get("reply") or "").strip()[:1500] or "Sorry, I didn't get that."}
+    out = {"reply": buddy_intent.fix_weekdays((raw.get("reply") or "").strip()[:1500], today) or "Sorry, I didn't get that."}
     by_id = {p.id: p for p in passages()}
     src = by_id.get((raw.get("source") or "").strip())
     quote = (raw.get("quote") or "").strip()
@@ -389,10 +410,21 @@ def _summary(conn, user, action, f) -> str:
     from .leave_rules import LABELS
     if action == "apply_leave":
         span = f.get("start_date", "?") + ("" if f.get("end_date") in (None, "", f.get("start_date")) else f" to {f['end_date']}")
-        return (f"{LABELS.get(f.get('leave_type', ''), f.get('leave_type', 'Casual')).capitalize()} leave, {span}"
+        from .buddy_intent import nice
+        def _d(x):
+            try:
+                return nice(date.fromisoformat(x))
+            except (TypeError, ValueError):
+                return x or "?"
+        span = _d(f.get("start_date")) + ("" if f.get("end_date") in (None, "", f.get("start_date")) else f" to {_d(f['end_date'])}")
+        return (f"{_leave_name(f.get('leave_type')).capitalize()}, {span}"
                 + (f", {f['half']} half" if f.get("half") else "") + (f". Reason: {f['reason']}" if f.get("reason") else ""))
     if action == "apply_wfh":
-        return f"Work from home on {f.get('date', '?')}" + (f", {f['half']} half" if f.get("half") else "") + \
+        try:
+            wd = nice_day(f.get("date"))
+        except (TypeError, ValueError):
+            wd = f.get("date", "?")
+        return f"Work from home on {wd}" + (f", {f['half']} half" if f.get("half") else "") + \
             (f". Reason: {f['reason']}" if f.get("reason") else "")
     if action == "clock_in":
         return "Clock in now"
@@ -428,6 +460,9 @@ def _propose(conn, user, action, fields, today) -> dict:
     if action == "raise_ticket" and f.get("category") not in workplace.CATEGORIES:
         f["category"] = "Other"
     from flask import session
+    if action in ("apply_leave", "apply_wfh"):
+        from . import buddy_intent
+        buddy_intent.remember(action, f)
     pid = secrets.token_urlsafe(8)
     session["buddy_pending"] = {"id": pid, "action": action, "fields": f}
     return {"confirm": {"id": pid, "action": action, "summary": _summary(conn, user, action, f)}}
@@ -440,20 +475,36 @@ def confirm(conn, user, pid: str, today: date) -> dict:
         raise ValidationError("That request has expired. Ask me again.")
     if p["action"] not in allowed(conn, user):
         raise PermissionDenied("You can't do that.")
-    return _run(conn, user, p["action"], p["fields"], today)
+    try:
+        return _run(conn, user, p["action"], p["fields"], today)
+    except ValidationError as e:
+        if p["action"] == "apply_leave":
+            from . import buddy_intent
+            alts = buddy_intent._type_choices(conn, employees.get(conn, user["id"]), p["fields"], today,
+                                              exclude=p["fields"].get("leave_type"))
+            return {"reply": e.message + (" You can take it as one of these instead:" if alts else ""), "choices": alts}
+        raise
 
 
 def _run(conn, user, action, f, today) -> dict:
     """Carry out an action as the signed in person, through the normal service functions."""
     if action not in allowed(conn, user):
         raise PermissionDenied("You can't do that.")
+    if action == "bulk_leave":
+        from . import buddy_intent
+        return buddy_intent.run_bulk(conn, user, f, today)
     if action == "apply_leave":
         rid = leave.apply(conn, user, {k: f.get(k, "") for k in ("leave_type", "start_date", "end_date", "half", "reason")}, today)
-        return {"reply": f"Done. Your leave request #{rid} went to your manager.", "done": "sent",
+        from . import approvals, buddy_intent
+        buddy_intent.forget()
+        return {"reply": f"Done. Your {_leave_name(f.get('leave_type'))} request #{rid} {_sent_to(conn, user, today)}.",
+                "done": "sent",
                 "link": {"label": "Leave", "page": "leave"}}
     if action == "apply_wfh":
         workplace.wfh_apply(conn, user, f, today)
-        return {"reply": "Done. Your work from home request went to your manager.", "done": "sent",
+        from . import buddy_intent
+        buddy_intent.forget()
+        return {"reply": f"Done. Your work from home request {_sent_to(conn, user, today)}.", "done": "sent",
                 "link": {"label": "Work from home", "page": "wfh"}}
     if action == "clock_in":
         t = attendance.clock_in(conn, user, today)
@@ -487,6 +538,24 @@ def _run(conn, user, action, f, today) -> dict:
             return {"reply": "I can't open that page for you."}
         return {"reply": f"Opening {PAGES[key][0]}.", "link": {"label": PAGES[key][0], "page": key}, "go": True}
     raise PermissionDenied("You can't do that.")
+
+
+def nice_day(x) -> str:
+    from .buddy_intent import nice
+    return nice(date.fromisoformat(x))
+
+
+def _leave_name(t) -> str:
+    from .leave_rules import LABELS
+    return "leave without pay" if t == "lop" else f"{LABELS.get(t or 'casual', 'casual').lower()} leave"
+
+
+def _sent_to(conn, user, today) -> str:
+    from . import approvals
+    r = approvals.route(conn, employees.get(conn, user["id"]), today)
+    if r.get("auto"):
+        return "is approved automatically, since nobody else can approve it"
+    return "went to " + (r["text"].replace("Your requests go to ", "").rstrip(".") or "your approver")
 
 
 def page_url(key: str, user) -> str | None:

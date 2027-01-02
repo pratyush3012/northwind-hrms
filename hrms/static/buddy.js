@@ -128,12 +128,25 @@
       no.addEventListener("click", function () { card.remove(); send("/api/buddy/cancel", {}); });
       m.appendChild(card);
     }
+    if (res.choices && res.choices.length) {
+      var row = document.createElement("div"); row.className = "b-choices";
+      res.choices.forEach(function (c) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "b-choice"; b.textContent = c.label;
+        b.addEventListener("click", function () {
+          row.remove(); add("me", c.label);
+          send("/api/buddy/chat", { message: c.say, go: !!c.go, history: history.slice(0, -1) });
+        });
+        row.appendChild(b);
+      });
+      m.appendChild(row);
+    }
     if (res.note) { var n = document.createElement("small"); n.className = "note"; n.textContent = res.note; m.appendChild(n); }
     if (res.done && window.nwMoment) window.nwMoment(res.done);
     log.scrollTop = log.scrollHeight;
   }
   function send(url, data) {
     busy = true;
+    log.querySelectorAll(".b-choices").forEach(function (r) { r.remove(); });   // old picks go once the chat moves on
     var wait = add("bot typing", "Sonu is thinking\u2026");
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
       .then(function (r) { return r.json().catch(function () { return { error: "Something went wrong. Try again." }; }); })

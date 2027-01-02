@@ -48,7 +48,11 @@ def expenses():
         st = request.args.get("status", "")
         team = claims.list_claims(db, g.user, "team", st if st in ("pending", "approved", "rejected", "paid") else "")
     t = today()
-    return render_template("expenses.html", rows=rows, team=team, tab=tab, draft=draft, cats=claims.CATEGORIES,
+    counts = {}
+    if tab == "team":
+        from .pages import approval_counts
+        counts = approval_counts(db, g.user)
+    return render_template("expenses.html", rows=rows, team=team, tab=tab, draft=draft, cats=claims.CATEGORIES, counts=counts, kind="expense",
                            receipt_above=claims.RECEIPT_ABOVE, days_back=claims.CLAIM_DAYS_BACK, today=t,
                            status=request.args.get("status", ""))
 

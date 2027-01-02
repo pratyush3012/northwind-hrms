@@ -1,0 +1,7 @@
+{# The six kinds of request an approver switches between. Used on Approvals and on the team view of Expense claims. #}
+{% from "_icons.html" import icon %}
+<nav class="kind-tabs" data-reveal aria-label="Request type">
+  {% for k, label, ic in [('leave', 'Leave', 'calendar'), ('wfh', 'Work from home', 'laptop'), ('regularise', 'Attendance fixes', 'clock'), ('compoff', 'Comp off', 'sun'), ('expense', 'Expenses', 'wallet'), ('resignation', 'Resignations', 'exit')] %}
+  <a href="{{ url_for('claims.expenses', tab='team', status='pending') if k == 'expense' else url_for('pages.approvals', kind=k, status='pending') }}" class="{{ 'on' if kind == k }}"{% if kind == k %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>{% if counts[k] %}<b class="count">{{ counts[k] }}</b>{% endif %}</a>
+  {% endfor %}
+</nav>

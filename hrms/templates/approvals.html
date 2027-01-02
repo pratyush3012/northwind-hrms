@@ -3,11 +3,7 @@
 {% block title %}Approvals{% endblock %}
 {% block content %}
 <header class="head" data-reveal><div><p class="eyebrow">{{ 'Everyone' if g.user.role == HR else 'Your team' }}</p><h1>Approvals</h1></div></header>
-<nav class="kind-tabs" data-reveal aria-label="Request type">
-  {% for k, label, ic in [('leave', 'Leave', 'calendar'), ('wfh', 'Work from home', 'laptop'), ('regularise', 'Attendance fixes', 'clock'), ('compoff', 'Comp off', 'sun'), ('expense', 'Expenses', 'wallet'), ('resignation', 'Resignations', 'exit')] %}
-  <a href="{{ url_for('claims.expenses', tab='team', status='pending') if k == 'expense' else '?kind=' ~ k ~ '&status=' ~ status }}" class="{{ 'on' if kind == k }}">{{ icon(ic) }}<span>{{ label }}</span>{% if counts[k] %}<b class="count">{{ counts[k] }}</b>{% endif %}</a>
-  {% endfor %}
-</nav>
+{% include "_approval_kinds.html" %}
 <nav class="tabs sub-tabs" data-reveal>{% for s in (('pending', 'approved', 'rejected', 'cancelled', 'all') if kind != 'resignation' else ('pending', 'accepted', 'rejected', 'withdrawn', 'all')) %}<a href="?kind={{ kind }}&status={{ s }}" class="{{ 'on' if status == s }}">{{ s|capitalize }}</a>{% endfor %}</nav>
 <section class="card flush" data-reveal>
 {% if kind == 'leave' %}

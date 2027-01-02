@@ -7,6 +7,7 @@
 <nav class="tabs sub-tabs" data-reveal><a href="?tab=mine" class="{{ 'on' if tab == 'mine' }}">My claims</a><a href="?tab=team&status=pending" class="{{ 'on' if tab == 'team' }}">{{ 'Everyone' if g.user.role == HR else 'My team' }}</a></nav>
 {% endif %}
 {% if tab == 'team' %}
+{% include "_approval_kinds.html" %}
 <nav class="tabs sub-tabs" data-reveal>{% for s in ('pending', 'approved', 'paid', 'rejected', '') %}<a href="?tab=team&status={{ s }}" class="{{ 'on' if status == s }}">{{ (s or 'all')|capitalize }}</a>{% endfor %}</nav>
 <section class="card flush" data-reveal>
   {% if team %}
