@@ -1,4 +1,4 @@
-"""What Tara can look up for the signed in person, straight from the portal's data.
+"""What Sonu can look up for the signed in person, straight from the portal's data.
 
 Every function checks the person's access first and only counts people in their reach, the same way
 the pages do. Each returns (english, hinglish) text plus a few facts the AI may use.
@@ -91,8 +91,8 @@ def capabilities(conn, user, today):
     en = (f"You're signed in as {user['name']} ({role}). Here's what I can do for you:\n- " + "\n- ".join(a for a, _ in do)
           + ("\n\nI can also tell you:\n- " + "\n- ".join(a for a, _ in look))
           + f"\n\nYour access: {perms_en}. I can't change anyone's access; HR does that.")
-    hi = (f"Aap {user['name']} ki id se ho ({role}). Main aapke liye ye kar sakti hoon:\n- " + "\n- ".join(b for _, b in do)
-          + ("\n\nYe bhi bata sakti hoon:\n- " + "\n- ".join(b for _, b in look))
+    hi = (f"Aap {user['name']} ki id se ho ({role}). Main aapke liye ye kar sakta hoon:\n- " + "\n- ".join(b for _, b in do)
+          + ("\n\nYe bhi bata sakta hoon:\n- " + "\n- ".join(b for _, b in look))
           + f"\n\nAapka access: {perms_hi}. Access badalna mere haath me nahi, wo HR karta hai.")
     return en, hi
 
@@ -152,7 +152,7 @@ def attendance_today(conn, user, today):
 def on_leave_week(conn, user, today):
     if not (is_hr(user) or access.has(conn, user, "view_team")):
         return ("I can only show your own leave. Ask me for your leave balance or requests.",
-                "Main sirf aapki apni leave dikha sakti hoon. Balance ya requests pooch lo.")
+                "Main sirf aapki apni leave dikha sakta hoon. Balance ya requests pooch lo.")
     end = today + timedelta(days=6)
     ids = {p["id"] for p in _people(conn, user)}
     rows = conn.execute(
@@ -246,13 +246,13 @@ def pending(conn, user, today):
     en = f"{len(rows)} leave request(s) waiting" + (f": {items}" if items else "") + (f". Also {len(wfh)} work from home request(s)." if wfh else ".")
     hi = f"{len(rows)} leave request pending" + (f": {items}" if items else "") + (f". Aur {len(wfh)} WFH request." if wfh else ".")
     tail = " Say \"approve #id\" and I'll set it up for you to confirm."
-    return en + tail, hi + " \"approve #id\" likho, main confirm ke liye tayyar kar dungi."
+    return en + tail, hi + " \"approve #id\" likho, main confirm ke liye tayyar kar dunga."
 
 
 def headcount(conn, user, today):
     if not (is_hr(user) or access.has(conn, user, "view_team")):
         return ("Company numbers are for HR. I can tell you about your own team and records.",
-                "Company ke numbers HR ke liye hain. Main aapki team aur records ke baare me bata sakti hoon.")
+                "Company ke numbers HR ke liye hain. Main aapki team aur records ke baare me bata sakta hoon.")
     people = _people(conn, user)
     people = [p for p in people if p["join_date"] <= today.isoformat()]
     depts = {}
@@ -306,7 +306,7 @@ def not_approver(conn, user, today):
     if access.has(conn, user, "approve_requests"):
         return None
     return ("You don't approve anyone's requests, so I can't approve or reject anything for you.",
-            "Aap kisi ki request approve nahi karte, isliye main aapke liye approve ya reject nahi kar sakti.")
+            "Aap kisi ki request approve nahi karte, isliye main aapke liye approve ya reject nahi kar sakta.")
 
 
 def approve_scope(conn, user, today):
@@ -328,7 +328,7 @@ def others_salary(conn, user, today):
 
 
 INTENTS = [   # (name, pattern, function): checked in order, first match answers
-    ("hello", r"^(hi|hello|hey|hii+|namaste|namaskar)\b[ !.]*(tara)?[ !.]*$|how are you|kaisi (ho|hai)|kaise ho|kya haal|how's it going|how r u", hello),
+    ("hello", r"^(hi|hello|hey|hii+|namaste|namaskar)\b[ !.]*(sonu|tara)?[ !.]*$|how are you|kaisi (ho|hai)|kaise ho|kya haal|how's it going|how r u", hello),
     ("thanks", r"^(thanks|thank you|thx|shukriya|dhanyawad|ok thanks|great thanks)\b", thanks),
     ("not_approver", r"\b(approve|reject)\b\s*#?\d+", not_approver),
     ("approve_scope", r"(approve|approval).*(outside|other team|dusri team|kisi ki bhi|anyone|someone else|kisi aur)", approve_scope),

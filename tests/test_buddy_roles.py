@@ -1,4 +1,4 @@
-"""Tara answers real questions by role, from the portal's own data, without the AI."""
+"""Sonu answers real questions by role, from the portal's own data, without the AI."""
 import pytest
 
 
@@ -35,7 +35,7 @@ EMP = "esha@test.local"
     (EMP, "mera manager kaun hai", ["Manny Manager"], []),
     (EMP, "can I see Rahul's salary?", ["No."], []),
     (EMP, "approve #1", ["don't approve"], []),
-    (EMP, "kaisi ho tara", ["badhiya"], ["samajh nahi"]),
+    (EMP, "kaise ho sonu", ["badhiya"], ["samajh nahi"]),
 ])
 def test_role_questions(client, email, q, must, must_not):
     login(client, email)
@@ -90,5 +90,5 @@ def test_ai_gets_role_facts_and_history(client, monkeypatch):
                                           "history": [{"who": "me", "text": "hello"}, {"who": "bot", "text": "hi there"}]}).json
     assert "Manny Manager" in seen["system"] and "Manager" in seen["system"]
     assert "report to you" in seen["system"] or "Approvals" in seen["system"] or "approve" in seen["system"]
-    assert "Person: hello" in seen["user"] and "Tara: hi there" in seen["user"]
+    assert "Person: hello" in seen["user"] and "Sonu: hi there" in seen["user"]
     assert not out.get("go")          # not asked to open, so it only offers the link

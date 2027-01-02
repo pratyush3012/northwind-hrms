@@ -470,7 +470,7 @@ document.addEventListener("click", function (e) {
 });
 
 /* ---------------------------------------------------------------- 3D moments: sent, approved, wish, goal */
-window.nwMoment = function (kind) {
+window.nwMomentCss = function (kind) {
   if (!kind) return;
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   var COLORS = ["#ff8a3d", "#e8456b", "#1f9d76", "#f0a33a", "#ffd166", "#c2410c"];
@@ -501,4 +501,7 @@ window.nwMoment = function (kind) {
   setTimeout(function () { stage.classList.add("out"); }, 1700);
   setTimeout(function () { stage.remove(); }, 2200);
 };
-window.nwMoment(document.body.getAttribute("data-moment"));
+window.nwMoment = window.nwMoment || window.nwMomentCss;   // moments3d.js replaces this with the 3D version
+setTimeout(function () {                                     // if the 3D file never loaded, play the simple one
+  if (!window.__moment3d) window.nwMomentCss((document.body.getAttribute("data-moment") || "").replace("wfh_", ""));
+}, 1500);

@@ -111,7 +111,7 @@ def self_review(cid):
         performance.self_review(get_db(), g.user, cid, _form(), today())
         flash("Self review saved. Your manager reviews next.", "ok")
         from . import moments
-        moments.moment("sent")
+        moments.moment("sent", "Self review saved")
     except AppError as e:
         flash(e.message, "error")
     return redirect(url_for("perf.reviews", cycle=cid))

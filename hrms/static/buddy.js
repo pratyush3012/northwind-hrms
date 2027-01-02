@@ -1,6 +1,7 @@
-/* Tara, the portal helper. On a phone she waits in a corner; on a bigger screen she wanders along the
-   bottom of the page and plays with something for the season or festival. She never covers what you
-   click: she stops when your pointer comes near, and moves out of the way of fields you're typing in. */
+/* Sonu, the portal helper. On a phone he waits in a corner; on a bigger screen he wanders along the
+   bottom of the page and plays with something for the season or festival (sonu3d.js draws him in 3D).
+   He never covers what you click: he stops when your pointer comes near, and moves out of the way of
+   fields you're typing in. */
 (function () {
   var root = document.getElementById("buddy");
   if (!root) return;
@@ -25,7 +26,7 @@
   }
   function corner() {
     root.classList.add("docked");
-    place(window.innerWidth - (wide() ? 84 : 70), window.innerHeight - (wide() ? 104 : 84), 0);
+    place(window.innerWidth - (wide() ? 104 : 80), window.innerHeight - (wide() ? 158 : 116), 0);
   }
   function wander() {
     clearTimeout(timer);
@@ -33,9 +34,9 @@
       timer = setTimeout(wander, 3000); return;
     }
     root.classList.remove("docked");
-    var left = sideWidth() + 24, right = window.innerWidth - 96;
+    var left = sideWidth() + 60, right = window.innerWidth - 150;
     var nx = left + Math.random() * Math.max(40, right - left);
-    var ny = window.innerHeight - 86 - Math.random() * 14;
+    var ny = window.innerHeight - 156 - Math.random() * 10;
     var focus = document.activeElement;
     if (focus && /INPUT|TEXTAREA|SELECT/.test(focus.tagName)) {                 // keep away from where you type
       var fr = focus.getBoundingClientRect();
@@ -64,6 +65,7 @@
   var GULAL = ["#ff4fa0", "#1fc1b6", "#8bd346", "#ffd166", "#ff8a3d", "#7f5af0"];
   function play() {
     if (still) return;
+    if (root.classList.contains("has-3d") && window.sonuAct) { window.sonuAct(); return; }
     var p = PLAY[season] || PLAY.winter;
     root.classList.add("playing");
     setTimeout(function () { root.classList.remove("playing"); }, 900);
@@ -132,7 +134,7 @@
   }
   function send(url, data) {
     busy = true;
-    var wait = add("bot typing", "Tara is thinking\u2026");
+    var wait = add("bot typing", "Sonu is thinking\u2026");
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
       .then(function (r) { return r.json().catch(function () { return { error: "Something went wrong. Try again." }; }); })
       .then(function (res) { wait.remove(); show(res); })
@@ -152,5 +154,5 @@
   /* ----------------------------------------------------------- start */
   corner();
   if (!still && wide()) timer = setTimeout(wander, 2500);
-  else if (!still) setInterval(function () { if (chat.hidden && !document.hidden) play(); }, 12000);
+  else if (!still) setInterval(function () { if (chat.hidden && !document.hidden && !root.classList.contains("has-3d")) play(); }, 12000);
 })();

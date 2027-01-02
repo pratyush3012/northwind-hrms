@@ -1,8 +1,9 @@
-{# Tara, the helper: a little original character that lives on the page, and a chat that opens on click. #}
+{# Sonu, the helper: a small 3D character that lives on the page (sonu3d.js), and a chat that opens on click. #}
 {% set sea = buddy_season %}
 <div class="buddy s-{{ sea.key }}" id="buddy" data-season="{{ sea.key }}" data-season-name="{{ sea.name }}">
-  <button type="button" class="buddy-me" aria-label="Ask Tara, the portal helper" aria-expanded="false" aria-controls="buddy-chat" data-buddy-open>
-    <svg viewBox="0 0 80 90" class="tara" aria-hidden="true">
+  <canvas class="sonu-canvas" aria-hidden="true"></canvas>
+  <button type="button" class="buddy-me" aria-label="Ask Sonu, the portal helper" aria-expanded="false" aria-controls="buddy-chat" data-buddy-open>
+    <svg viewBox="0 0 80 90" class="tara sonu-fallback" aria-hidden="true">
       <defs>
         <radialGradient id="tb" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#ffc07a"/><stop offset=".55" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8456b"/></radialGradient>
         <radialGradient id="tg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ffd166"/></radialGradient>
@@ -36,12 +37,12 @@
         <g class="prop p-rakhi"><circle cx="67" cy="60" r="4" fill="#ffd166"/><circle cx="67" cy="60" r="2" fill="#e8456b"/></g>
       </g>
     </svg>
-    <span class="buddy-tip">Hi, I'm Tara. Ask me anything</span>
+    <span class="buddy-tip">Hi, I'm Sonu. Ask me anything</span>
   </button>
   <div class="buddy-fx" aria-hidden="true"></div>
 </div>
 <section class="buddy-chat" id="buddy-chat" role="dialog" aria-modal="false" aria-labelledby="buddy-title" hidden>
-  <header><div><b id="buddy-title">Tara</b><small>Your HR helper · {{ sea.name }} mode</small></div>
+  <header><div><b id="buddy-title">Sonu</b><small>Your HR helper · {{ sea.name }} mode</small></div>
     <button type="button" class="iconbtn" data-buddy-close aria-label="Close the chat">×</button></header>
   <div class="buddy-log" aria-live="polite">
     <div class="b-msg bot">Hi {{ g.user.name.split(' ')[0] }}! I can answer questions about leave, POSH, the portal's terms and more, and do things for you, like apply for leave or clock you in. I only do what your role allows.{% if not ai_on %} AI is off right now, so I'll keep it simple.{% endif %}</div>
@@ -56,7 +57,7 @@
     <button type="button" data-say="Clock me in">Clock in</button>
   </div>
   <form class="buddy-form" data-buddy-form>
-    <input name="message" maxlength="800" autocomplete="off" placeholder="Ask or tell Tara what to do" aria-label="Message to Tara">
+    <input name="message" maxlength="800" autocomplete="off" placeholder="Ask or tell Sonu what to do" aria-label="Message to Sonu">
     <button class="btn primary small" type="submit">Send</button>
   </form>
 </section>

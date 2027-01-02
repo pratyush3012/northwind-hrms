@@ -485,7 +485,7 @@ def leave_apply():
             msg += " Sick leave over 2 days needs a doctor's note: add it from My requests."
         flash(msg, "celebrate")
         from . import moments
-        moments.moment("sent")
+        moments.moment("sent", "Leave request sent" if r["status"] == "pending" else "Leave approved")
         return redirect(url_for("pages.leave_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -585,7 +585,7 @@ def leave_action(rid, action):
             leave.decide(db, g.user, rid, True, request.form.get("note", ""))
             flash("Approved.", "ok")
             from . import moments
-            moments.moment("approved")
+            moments.moment("approved", "Leave approved")
         elif action == "reject":
             leave.decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected. The days are back in their balance.", "ok")

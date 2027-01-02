@@ -373,7 +373,7 @@ def tour_reset():
     return jsonify({"seen": []})
 
 
-# ----------------------------------------------------------------- Tara, the helper
+# ----------------------------------------------------------------- Sonu, the helper
 
 def _buddy_out(res: dict) -> dict:
     from . import buddy

@@ -64,7 +64,7 @@ def wfh_apply():
         from . import approvals
         flash(approvals.sent_line(get_db(), g.user, today(), "Work from home request"), "celebrate")
         from . import moments
-        moments.moment("sent")
+        moments.moment("wfh_sent")
         return redirect(url_for("more.wfh_page"))
     except AppError as e:
         flash(e.message, "error")
@@ -81,7 +81,7 @@ def wfh_action(rid, action):
             flash("Approved." if action == "approve" else "Rejected.", "ok")
             if action == "approve":
                 from . import moments
-                moments.moment("approved")
+                moments.moment("wfh_approved")
         elif action == "cancel":
             workplace.wfh_cancel(db, g.user, rid, today())
             flash("Work from home request cancelled.", "ok")
@@ -107,6 +107,8 @@ def ticket_new():
     try:
         tid = workplace.ticket_create(get_db(), g.user, _form())
         flash("Ticket raised. HR will reply here.", "celebrate")
+        from . import moments
+        moments.moment("sent", "Ticket sent to HR")
         return redirect(url_for("more.ticket", tid=tid))
     except AppError as e:
         flash(e.message, "error")

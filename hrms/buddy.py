@@ -1,4 +1,4 @@
-"""Tara, the portal's helper. Answers questions from the HR handbook and the workplace guide, and does
+"""Sonu, the portal's helper. Answers questions from the HR handbook and the workplace guide, and does
 everyday things for the person who is signed in.
 
 How it stays safe:
@@ -25,7 +25,7 @@ from .ai.docs import normalize, quote_found
 from .errors import AppError, PermissionDenied, ValidationError
 from .permissions import is_hr
 
-NAME = "Tara"
+NAME = "Sonu"
 
 PAGES = {   # page key: (label, endpoint, who may open it)
     "leave": ("Leave", "pages.leave_page", "all"), "wfh": ("Work from home", "more.wfh_page", "all"),
@@ -153,9 +153,10 @@ def _page_ok(conn, user, key) -> bool:
 
 # ===================================================================== the conversation
 
-SYSTEM = """You are Tara, the helper inside the Northwind Labs HR portal. You talk like a friendly,
+SYSTEM = """You are Sonu, the helper inside the Northwind Labs HR portal. You talk like a friendly,
 sharp colleague. Reply in the person's language and style: English, Hindi or Hinglish (Roman script if
-they write in Roman script). Keep it short and natural, no formal filler.
+they write in Roman script). Keep it short and natural, no formal filler. You are a boy, so in Hindi use
+masculine forms for yourself ("kar sakta hoon", "bata dunga").
 
 Who you're talking to (from the portal, always true): {name}, {role}.
 What they can do and see (from the portal):
@@ -289,7 +290,7 @@ def _chat_ai(conn, user, message, today, acts, history) -> dict:
     system = SYSTEM.format(today=today.isoformat(), weekday=today.strftime("%A"), name=user["name"],
                            role=_role_label(user), actions=json.dumps(acts, ensure_ascii=False),
                            capabilities=caps, facts=buddy_data.facts(conn, user, today))
-    hist = "\n".join(f"{'Person' if h.get('who') == 'me' else 'Tara'}: {str(h.get('text', ''))[:400]}"
+    hist = "\n".join(f"{'Person' if h.get('who') == 'me' else 'Sonu'}: {str(h.get('text', ''))[:400]}"
                       for h in history[-8:] if isinstance(h, dict))
     raw = llm.call_json(system, f"<documents>\n{docs or '(none matched)'}\n</documents>\n\n<history>\n{hist}\n</history>\n\n"
                                 f"<message>\n{message}\n</message>", SCHEMA, max_tokens=1500)
@@ -496,7 +497,7 @@ def page_url(key: str, user) -> str | None:
 
 
 def season(conn, today: date) -> dict:
-    """Which festival or season Tara dresses up for, from the holiday list first, then the month."""
+    """Which festival or season Sonu dresses up for, from the holiday list first, then the month."""
     rows = conn.execute("SELECT date, name FROM holidays WHERE date BETWEEN ? AND ?",
                         ((today - timedelta(days=3)).isoformat(), (today + timedelta(days=4)).isoformat())).fetchall()
     for r in rows:

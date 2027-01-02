@@ -1303,7 +1303,7 @@ th.num, td.num { text-align: right; }
   .perm-table td.c { justify-content: flex-start; }
 }
 
-/* ===================================================================== Tara, the helper */
+/* ===================================================================== Sonu, the helper */
 .buddy { position: fixed; left: 0; top: 0; z-index: 60; width: 72px; height: 80px; pointer-events: none; will-change: transform; }
 .buddy-me { pointer-events: auto; position: relative; width: 72px; height: 80px; padding: 0; border: 0; background: none; cursor: pointer; }
 .buddy-me:focus-visible { outline: 3px solid #e8456b; outline-offset: 4px; border-radius: 50%; }
@@ -1409,3 +1409,34 @@ th.num, td.num { text-align: right; }
 
 /* where a request goes */
 .route-line { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--gold-2); background: var(--gold-soft); border-radius: 0 8px 8px 0; }
+
+/* Sonu in 3D: the canvas is bigger than the button so snowballs and ice can fly, but never takes a click */
+.buddy { width: 96px; height: 150px; }
+.buddy-me { width: 96px; height: 150px; display: block; }
+.sonu-canvas { position: absolute; left: -92px; top: -80px; width: 280px; height: 230px; pointer-events: none; display: block; }
+.buddy.has-3d .sonu-fallback { display: none; }
+.buddy.has-3d .buddy-fx { display: none; }
+.buddy:not(.has-3d) .sonu-canvas { display: none; }
+.buddy:not(.has-3d) .buddy-me { display: flex; align-items: flex-end; justify-content: center; }
+.buddy-tip { bottom: 156px; }
+.buddy-me:focus-visible { border-radius: 30px; }
+.buddy-chat { bottom: 170px; }
+@media (max-width: 899px) {
+  .buddy { width: 70px; height: 110px; }
+  .buddy .buddy-me { width: 70px; height: 110px; }
+  .sonu-canvas { left: -65px; top: -55px; width: 200px; height: 165px; }
+  .main { padding-bottom: 120px; }
+}
+@media (max-width: 700px) { .buddy-chat { bottom: 8px; } }
+
+/* 3D moments: a full screen canvas that never takes clicks, and a big label under the object */
+.moment3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; transition: opacity .3s; }
+.moment3d-chip { position: fixed; left: 50%; top: 66%; z-index: 96; pointer-events: none; transform: translate(-50%, 24px) scale(.8); opacity: 0;
+  padding: 14px 26px; border-radius: 999px; font: 700 clamp(18px, 2.4vw, 28px)/1.1 Fraunces, Georgia, serif; color: #fff; white-space: nowrap;
+  background: linear-gradient(120deg, #ff8a3d, #e8456b); box-shadow: 0 18px 50px rgba(200, 60, 40, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform .45s cubic-bezier(.2, 1.4, .4, 1), opacity .3s; }
+.moment3d-chip.k-approved, .moment3d-chip.k-wfh_approved { background: linear-gradient(120deg, #1f9d76, #15775a); box-shadow: 0 18px 50px rgba(20, 110, 80, .35); }
+.moment3d-chip.in { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.moment3d-chip.out { opacity: 0; transform: translate(-50%, -14px) scale(.96); }
+@media (max-width: 700px) { .moment3d-chip { top: 62%; white-space: normal; text-align: center; max-width: 86vw; } }
+@media print { .moment3d, .moment3d-chip { display: none !important; } }

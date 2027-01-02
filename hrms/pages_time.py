@@ -135,7 +135,7 @@ def fix():
             from . import approvals
             flash(approvals.sent_line(db, g.user, today(), "Fix request"), "ok")
             from . import moments
-            moments.moment("sent")
+            moments.moment("sent", "Attendance fix sent")
             return redirect(url_for("time.fix"))
         except AppError as e:
             flash(e.message, "error")
@@ -156,7 +156,7 @@ def fix_action(rid, action):
             attendance.regularise_decide(db, g.user, rid, True, request.form.get("note", ""))
             flash("Approved. The day is updated and the change is in the log.", "ok")
             from . import moments
-            moments.moment("approved")
+            moments.moment("approved", "Attendance fix approved")
         elif action == "reject":
             attendance.regularise_decide(db, g.user, rid, False, request.form.get("note", ""))
             flash("Rejected.", "ok")
@@ -180,11 +180,13 @@ def comp_off():
         try:
             if request.form.get("part") == "use":
                 attendance.comp_off_use(db, g.user, _form(), today())
-                from . import approvals
+                from . import approvals, moments
                 flash(approvals.sent_line(db, g.user, today(), "Day off request"), "ok")
+                moments.moment("sent", "Comp off day requested")
             else:
                 attendance.comp_off_earn(db, g.user, _form(), today())
-                from . import approvals
+                from . import approvals, moments
+                moments.moment("sent", "Comp off request sent")
                 flash(approvals.sent_line(db, g.user, today(), "Comp off request") + " Once approved you can take a day off within "
                       f"{attendance.COMP_OFF_VALID_DAYS} days.", "ok")
             return redirect(url_for("time.comp_off"))
@@ -207,7 +209,7 @@ def comp_off_action(cid, action):
             flash("Approved." if verb == "approve" else "Rejected.", "ok")
             if verb == "approve":
                 from . import moments
-                moments.moment("approved")
+                moments.moment("approved", "Comp off approved")
         elif action == "cancel":
             attendance.comp_off_cancel(db, g.user, cid)
             flash("Cancelled.", "ok")

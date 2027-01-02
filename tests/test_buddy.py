@@ -1,4 +1,4 @@
-"""Tara, the helper: answers from the documents, acts only inside the person's role, only on Confirm."""
+"""Sonu, the helper: answers from the documents, acts only inside the person's role, only on Confirm."""
 import json
 
 import pytest
@@ -79,7 +79,9 @@ def test_ai_cannot_offer_an_action_outside_the_role(client, monkeypatch):
     assert client.c.post("/api/buddy/confirm", json={"id": "made-up"}).status_code == 400
 
 
-def test_pages_show_tara(client):
+def test_pages_show_sonu_in_3d(client):
     client.login("esha@test.local")
     html = client.c.get("/dashboard").data.decode()
-    assert 'id="buddy"' in html and "buddy.js" in html
+    assert 'id="buddy"' in html and "buddy.js" in html and "sonu3d.js" in html and "sonu-canvas" in html
+    assert "I'm Sonu" in html and "Tara" not in html
+    assert client.c.get("/static/vendor/three.module.min.js").status_code == 200
