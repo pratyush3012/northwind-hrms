@@ -1495,3 +1495,25 @@ th.num, td.num { text-align: right; }
   .tabs { flex-wrap: wrap; overflow: visible; }
   .tabs a { flex: 0 1 auto; white-space: nowrap; padding: 8px 12px; }
 }
+
+/* Sonu appears only once he is in place and drawn: no flash at the corner of the page, and never
+   the flat drawing for a moment before the 3D one */
+.buddy { opacity: 0; transition: opacity .25s; }
+.buddy.placed { opacity: 1; }
+.buddy:not(.no-3d) .sonu-fallback { display: none; }
+.buddy.no-3d .sonu-canvas { display: none; }
+
+/* reviews: the goal update row reads as one control (slider, then status and Update side by side),
+   and the rating buttons keep their words on a phone */
+.inline-form.g-upd { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; align-items: center; gap: 10px; }
+.g-upd input[type=range] { min-width: 0; width: 100%; }
+.g-upd .btn { height: 38px; }
+.g-upd select { height: 38px; }
+@media (max-width: 560px) {
+  .inline-form.g-upd { grid-template-columns: 1fr auto; }
+  .g-upd input[type=range] { grid-column: 1 / -1; }
+  .g-upd select { width: 100%; }
+  .rate-pick { gap: 5px; }
+  .rate-pick small { display: block; font-size: 10px; }
+  .rate-pick span { padding: 8px 2px; min-height: 58px; align-content: center; }
+}

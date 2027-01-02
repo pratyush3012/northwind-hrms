@@ -17,6 +17,7 @@
   function sideWidth() { var s = document.querySelector(".side, aside"); return s && wide() ? s.getBoundingClientRect().right : 0; }
   function place(nx, ny, secs) {
     var dx = nx - x;
+    try { sessionStorage.setItem("sonuAt", JSON.stringify([nx / window.innerWidth, ny, window.innerHeight])); } catch (e) {}
     root.style.transition = "transform " + secs + "s cubic-bezier(.45,.05,.35,1)";
     root.style.transform = "translate3d(" + nx + "px," + ny + "px,0)";
     root.classList.toggle("facing-left", dx < 0);
@@ -98,7 +99,16 @@
     clearTimeout(scrollT);
     scrollT = setTimeout(function () { if (!root.classList.contains("walking")) settle(); }, 220);
   }, { passive: true });
-  window.addEventListener("resize", function () { if ((!wide() || still) && !flinging) corner(); });
+  var resizeT = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(function () {
+      if (flinging) return;
+      var w = wide() ? 96 : 70, h = wide() ? 150 : 110;
+      if (x > window.innerWidth - w || y > window.innerHeight - 30) place(Math.min(x, window.innerWidth - w - 8), window.innerHeight - h - 8, 0);
+      settle(0.6);
+    }, 250);
+  });
 
   /* ----------------------------------------------------------- playing with the season */
   var PLAY = {
@@ -311,9 +321,31 @@
     b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1) }); });
   });
 
-  /* ----------------------------------------------------------- start */
-  corner();
-  if (!still && wide()) timer = setTimeout(wander, 2500);
+  /* ----------------------------------------------------------- start
+     He comes back to where he was on the last page, so a click that opens a page never makes him
+     jump across the screen. He stays hidden until he's in place and drawn, so nothing flashes. */
+  var saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("sonuAt") || "null"); } catch (e) {}
+  if (saved && saved.length === 3 && !still) {
+    var sx = Math.min(window.innerWidth - (wide() ? 104 : 80), Math.max(0, saved[0] * window.innerWidth));
+    var sy = Math.min(window.innerHeight - (wide() ? 158 : 116) + 80, saved[1] + (window.innerHeight - saved[2]));
+    place(sx, sy, 0);
+    root.classList.toggle("peek", sy > window.innerHeight - (wide() ? 150 : 110));
+    [900, 1900].forEach(function (ms) { setTimeout(function () { if (clashes(x, y)) settle(0.8); }, ms); });
+  } else {
+    corner();
+  }
+  function reveal() { root.classList.add("placed"); }
+  // show him once the 3D drawing is ready, or the flat drawing if 3D can't run here
+  if (root.classList.contains("has-3d") || root.classList.contains("no-3d")) reveal();
+  else {
+    var waited = 0, iv = setInterval(function () {
+      waited += 100;
+      if (root.classList.contains("has-3d") || root.classList.contains("no-3d")) { clearInterval(iv); reveal(); }
+      else if (waited >= 3000) { clearInterval(iv); root.classList.add("no-3d"); reveal(); }
+    }, 100);
+  }
+  if (!still && wide()) timer = setTimeout(wander, 6000);
   else if (!still) setInterval(function () { if (chat.hidden && !document.hidden && !root.classList.contains("has-3d")) play(); }, 12000);
   // pages change under him (a card opens, a list loads), so he checks his spot every few seconds
   setInterval(function () {
