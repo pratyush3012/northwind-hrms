@@ -49,6 +49,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(perf_bp)
     from .pages_finance import bp as finance_bp
     app.register_blueprint(finance_bp)
+    from .pages_payroll import bp as payroll_bp
+    app.register_blueprint(payroll_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
 
     @app.get("/health")

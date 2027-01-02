@@ -1,0 +1,5 @@
+<nav class="tabs sub-tabs" data-reveal aria-label="Payroll">
+  {% for ep, label in [('payroll.home', 'Runs'), ('payroll.structures', 'Salary structures'), ('payroll.reports', 'Reports')] %}
+  <a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint == ep or (ep == 'payroll.home' and request.endpoint == 'payroll.run_view') }}"{% if request.endpoint == ep %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

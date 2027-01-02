@@ -5,7 +5,7 @@
 <header class="head no-print" data-reveal><div><p class="eyebrow"><a href="{{ url_for('finance.receipts') }}">Receipts</a></p><h1>{{ r.receipt_no }}</h1></div>
   <button type="button" class="btn primary" data-print>{{ icon('download') }} Download PDF</button></header>
 <article class="receipt-paper{{ ' void' if r.voided_at }}" data-reveal>
-  <header class="rp-head"><div class="rp-brand"><span class="logo-mark">N</span><div><b>Northwind Labs Pvt Ltd</b><small>Sector 62, Noida, Uttar Pradesh 201309 · GSTIN 09AAACN1234F1Z5 (sample)</small></div></div>
+  <header class="rp-head"><div class="rp-brand"><span class="logo-mark">N</span><div><b>Northwind Labs Pvt Ltd</b><small>4th Floor, Prestige Tech Park, Bengaluru 560103 · GSTIN 29AAACN1234F1Z5 (sample)</small></div></div>
     <div class="rp-no"><span>Receipt</span><b>{{ r.receipt_no }}</b><small>{{ r.date|nice_date }}</small></div></header>
   <dl class="rp-lines">
     <dt>Received from</dt><dd>{{ r.payer }}{% if r.payer_email %}<small>{{ r.payer_email }}</small>{% endif %}</dd>

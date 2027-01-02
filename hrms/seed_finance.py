@@ -56,7 +56,7 @@ def load_finance(conn) -> str:
                  "employee_id, decided_by, decided_at) VALUES (?, ?, 'journal', 'Opening capital', 'Founders', ?, ?, ?, 'approved', ?, ?, ?)",
                  (f"JNL-{months[0].year}-00000", (months[0] - timedelta(days=1)).isoformat(), 6_000_000_00, _acc(conn, "1010"),
                   _acc(conn, "3000"), by, ok, months[0].isoformat()))
-    clients = [("Kestrel Payments", 2_250_000), ("Orbit Health", 1_540_000), ("Lumen Retail", 1_160_000)]
+    clients = [("Kestrel Payments", 2_250_000), ("Orbit Health", 1_540_000), ("Lumen Retail", 1_160_000), ("Northstar Logistics", 1_050_000)]
     for i, m in enumerate(months):
         last = m.replace(day=28)
         is_now = m == start
@@ -73,7 +73,8 @@ def load_finance(conn) -> str:
             add(m + timedelta(days=14), "expense", "Performance marketing", "Google Ads", 145_000 + i * 12_000, "5500", "1010")
             add(m + timedelta(days=18), "expense", "Team travel for client visits", "MakeMyTrip", 62_000 + i * 5_500, "5300", "1010")
             add(m + timedelta(days=20), "expense", "Stationery and pantry", "Amazon Business", 18_400 + i * 700, "5400", "1010")
-            add(last, "expense", "Salaries for the month", "Employees", 3_050_000 + i * 40_000, "5000", "1010")
+            if i < len(months) - 3:          # the last two finished months come from payroll runs (load_payroll)
+                add(last, "expense", "Salaries for the month", "Employees", 4_450_000 + i * 40_000, "5000", "1010")
             add(m + timedelta(days=22), "transfer", "Petty cash top up", "", 25_000, "1000", "1010")
     # waiting for the finance manager this month
     if arjun:
@@ -100,10 +101,40 @@ def load_finance(conn) -> str:
                      (f"RCT-{day.year}-{rec_no:05d}", day.isoformat(), payer, head, amt * 100, mode, ref or None, tid, by))
         conn.execute("UPDATE fin_txns SET source_id = last_insert_rowid() WHERE id = ?", (tid,))
     # budgets for this year: a monthly figure per expense account, and an income target
-    for code, monthly in (("5000", 3_200_000), ("5100", 350_000), ("5200", 130_000), ("5300", 60_000), ("5400", 40_000),
-                          ("5500", 150_000), ("5600", 45_000), ("5900", 20_000), ("4000", 5_000_000), ("4100", 150_000)):
+    for code, monthly in (("5000", 4_800_000), ("5100", 350_000), ("5200", 130_000), ("5300", 60_000), ("5400", 40_000),
+                          ("5500", 150_000), ("5600", 45_000), ("5900", 20_000), ("4000", 6_200_000), ("4100", 150_000)):
         for month in range(1, 13):
             conn.execute("INSERT OR IGNORE INTO fin_budgets (account_id, year, month, amount, set_by) VALUES (?, ?, ?, ?, ?)",
                          (_acc(conn, code), t.year, month, monthly * 100, ok))
     conn.commit()
     return f"finance demo: {sum(counters.values())} entries, {rec_no} receipts"
+
+
+def load_payroll(conn) -> str:
+    """Salary structures for the seniors, and approved, paid payroll runs for the last two finished months."""
+    from . import payroll_run
+    t = _today()
+    hr = conn.execute("SELECT * FROM employees WHERE email = 'ananya.rao@northwind.test'").fetchone()
+    arjun = conn.execute("SELECT * FROM employees WHERE email = 'arjun.nair@northwind.test'").fetchone()
+    if not hr:
+        return "payroll demo: skipped"
+    senior = conn.execute("SELECT id FROM salary_structures WHERE name = 'Senior'").fetchone()
+    if senior:
+        ids = [r[0] for r in conn.execute("SELECT id FROM employees WHERE annual_ctc >= 2500000")]
+        if ids:
+            payroll_run.assign(conn, hr, senior[0], ids)
+    done = []
+    y, m = t.year, t.month
+    months = []
+    for _ in range(2):
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+        months.append((y, m))
+    for y, m in reversed(months):
+        rid = payroll_run.create_run(conn, hr, y, m, t)
+        payroll_run.approve(conn, arjun or hr, rid, t)
+        end = payroll_run._month_end(y, m)
+        payroll_run.mark_paid(conn, arjun or hr, rid, min(end, t).isoformat(), t)
+        done.append(f"{y}-{m:02d}")
+    return "payroll demo: runs " + ", ".join(done)

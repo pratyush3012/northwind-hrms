@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ r.label }} payroll{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow"><a href="{{ url_for('payroll.home') }}">Payroll</a> · made by {{ r.created_by_name or 'HR' }}{% if r.approved_by_name %} · approved by {{ r.approved_by_name }}{% endif %}</p><h1>{{ r.label }}</h1></div>
+  <div class="head-actions"><a class="btn" href="?format=csv">{{ icon('download') }} Register CSV</a>{% if r.status != 'draft' %}<a class="btn" href="?format=bank">{{ icon('download') }} Bank file</a>{% endif %}</div></header>
+{% include "payroll/_nav.html" %}
+<section class="card run-state" data-reveal>
+  <div class="steps3">
+    <span class="on">Worked out</span><span class="{{ 'on' if r.status != 'draft' }}">Approved and in the books</span><span class="{{ 'on' if r.status == 'paid' }}">Paid{% if r.paid_on %} {{ r.paid_on|nice_date }}{% endif %}</span>
+  </div>
+  <div class="run-actions">
+    {% if r.status == 'draft' %}
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost" name="do" value="recalculate">Work it out again</button></form>
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost danger-text" name="do" value="delete">Delete draft</button></form>
+      {% if can_approve %}
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary" name="do" value="approve">{{ icon('check') }} Approve and post</button></form>
+      {% else %}<span class="muted small">Someone else with payroll access approves a run you made.</span>{% endif %}
+    {% elif r.status == 'approved' %}
+      <form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Paid on<input type="date" name="paid_on" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></label>
+        <button class="btn primary" name="do" value="paid">Mark salaries paid</button></form>
+    {% else %}<span class="tag ok">All paid</span>{% endif %}
+  </div>
+</section>
+<section class="stats fin-stats" data-reveal>
+  <div class="stat"><span class="eyebrow">People</span><b>{{ r.people }}</b><small class="muted">{{ status[r.status] }}</small></div>
+  <div class="stat"><span class="eyebrow">Earned</span><b>{{ r.gross|inr }}</b><small class="muted">after loss of pay and joining dates</small></div>
+  <div class="stat"><span class="eyebrow">Paid to people</span><b class="pos">{{ r.net|inr }}</b><small class="muted">{% if r.reimbursed %}includes {{ r.reimbursed|inr }} claims{% else %}take home total{% endif %}</small></div>
+  <div class="stat"><span class="eyebrow">Cost to company</span><b>{{ r.cost|inr }}</b><small class="muted">with {{ r.employer|inr }} employer PF and ESI</small></div>
+</section>
+<div class="grid2">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Held back for the government</h2></div>
+  <dl class="facts">
+    <dt>Provident fund</dt><dd>{{ (r.pf + r.employer_pf)|inr }} <small class="muted">{{ r.pf|inr }} from people, {{ r.employer_pf|inr }} from the company</small></dd>
+    <dt>ESI</dt><dd>{{ (r.esi + r.employer_esi)|inr }}{% if not r.esi %} <small class="muted">nobody in this run earns ₹21,000 or less a month</small>{% endif %}</dd>
+    <dt>Income tax (TDS)</dt><dd>{{ r.tds|inr }}</dd>
+    <dt>Professional tax</dt><dd>{{ r.pt|inr }}</dd>
+  </dl>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>By department</h2></div>
+  <table class="table fin-table acc-table"><tbody>{% for d in depts %}
+    <tr><td>{{ d.department }}<small class="muted block">{{ d.people }} {{ 'person' if d.people == 1 else 'people' }}</small></td><td class="num"><b>{{ d.cost|inr }}</b><small class="muted block">net {{ d.net|inr }}</small></td></tr>
+  {% endfor %}</tbody></table>
+</section>
+</div>
+<section class="card flush" data-reveal>
+  <form method="get" class="card-head pad search-row"><input type="search" name="q" value="{{ q }}" placeholder="Name, code or department" aria-label="Search this run"><button class="btn">Search</button></form>
+  {% if res.rows %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Person</th><th class="num">Earned</th><th class="num">PF</th><th class="num">Tax</th><th class="num">Net pay</th><th></th></tr></thead>
+    <tbody>{% for l in res.rows %}
+    <tr><td><b>{{ l.name }}</b><small class="muted block">{{ l.emp_code }} · {{ l.department or 'No department' }}{% if l.lop_days %} · {{ l.lop_days }} day loss of pay{% endif %}</small></td>
+      <td class="num">{{ l.earned|inr }}</td><td class="num">{{ l.pf|inr }}</td><td class="num">{{ (l.tds + l.pt)|inr }}</td><td class="num"><b>{{ l.net|inr }}</b></td>
+      <td class="right"><a class="btn small ghost" href="{{ url_for('more.payslips', employee_id=l.employee_id, year=r.year, month=r.month) }}">Payslip</a></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('search') }}Nobody matches that.</div>{% endif %}
+</section>
+{% include "finance/_pager.html" %}
+{% endblock %}

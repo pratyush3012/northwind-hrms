@@ -1,0 +1,7 @@
+{% set peak = [1] %}{% for m in trend %}{% if m.cost > peak[0] %}{% set _ = peak.append(m.cost) %}{% set _ = peak.pop(0) %}{% endif %}{% endfor %}
+<div class="fin-bars{{ ' wide' if trend|length > 6 }}" role="img" aria-label="Payroll cost and net pay by month">
+  {% for m in trend %}
+  <div class="fin-bar"><div class="fin-bar-pair"><i class="out" style="height: {{ (m.cost * 100 / peak[0])|round(1) }}%" title="Cost ₹{{ m.cost|inr }}"></i><i class="in" style="height: {{ (m.net * 100 / peak[0])|round(1) }}%" title="Net pay ₹{{ m.net|inr }}"></i></div><span>{{ m.label }}</span></div>
+  {% endfor %}
+</div>
+<p class="legend small"><span class="key out"></span>Cost to company <span class="key in"></span>Paid to people</p>

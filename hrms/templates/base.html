@@ -57,8 +57,11 @@
       <a href="{{ url_for('life.letters') }}" class="{{ 'on' if ep == 'life.letters' }}">{{ icon('download') }}Letters</a>
       <a href="{{ url_for('more.helpdesk') }}" class="{{ 'on' if ep and ep.startswith('more.ticket') or ep == 'more.helpdesk' }}">{{ icon('help') }}Helpdesk{% if nav_counts.tickets %}<span class="pill off" style="margin-left:auto">{{ nav_counts.tickets }}</span>{% endif %}</a>
       <a href="{{ url_for('more.resignation') }}" class="{{ 'on' if ep == 'more.resignation' }}">{{ icon('exit') }}Resignation</a>
-      {% if fin and fin.view %}
+      {% if (fin and fin.view) or can_payroll %}
       <div class="navlabel">Finance</div>
+      {% endif %}
+      {% if can_payroll %}<a href="{{ url_for('payroll.home') }}" class="{{ 'on' if ep and ep.startswith('payroll.') }}">{{ icon('wallet') }}Payroll</a>{% endif %}
+      {% if fin and fin.view %}
       <a href="{{ url_for('finance.overview') }}" class="{{ 'on' if ep in ('finance.overview', 'finance.budgets', 'finance.reports', 'finance.accounts', 'finance.account_ledger') }}">{{ icon('chart') }}Books and reports</a>
       <a href="{{ url_for('finance.entries') }}" class="{{ 'on' if ep in ('finance.entries', 'finance.entry') }}">{{ icon('wallet') }}Entries{% if fin.pending %}<span class="pill off" style="margin-left:auto">{{ fin.pending }}</span>{% endif %}</a>
       <a href="{{ url_for('finance.receipts') }}" class="{{ 'on' if ep in ('finance.receipts', 'finance.receipt_view') }}">{{ icon('doc') }}Receipts</a>

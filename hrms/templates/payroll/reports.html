@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Payroll reports{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">From approved runs only</p><h1>Payroll reports</h1></div>
+  <a class="btn" href="?format=csv">{{ icon('download') }} Statutory CSV</a></header>
+{% include "payroll/_nav.html" %}
+{% if not runs %}
+<section class="card" data-reveal><div class="empty">{{ icon('chart') }}Reports show up once a payroll run is approved.</div></section>
+{% else %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Cost by month</h2></div>
+  {% include "payroll/_bars.html" %}
+</section>
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>What's owed to the government</h2><span class="muted small">Usual due dates</span></div>
+  <table class="table stack fin-table">
+    <thead><tr><th>Month</th><th class="num">PF</th><th class="num">ESI</th><th class="num">Income tax</th><th class="num">Prof. tax</th><th>Due</th></tr></thead>
+    <tbody>{% for s in stat %}
+    <tr><td><b>{{ s.label }}</b></td><td class="num">{{ s.pf|inr }}</td><td class="num">{{ s.esi|inr }}</td><td class="num">{{ s.tds|inr }}</td><td class="num">{{ s.pt|inr }}</td>
+      <td><small>Tax by {{ s.due_tds.strftime('%d %b') }} · PF and ESI by {{ s.due_pf.strftime('%d %b') }} · PT by {{ s.due_pt.strftime('%d %b') }}</small></td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+<section class="card flush" data-reveal>
+  <form method="get" class="card-head pad row-between"><h2>By department</h2>
+    <label class="sr-only" for="rsel">Run</label><select id="rsel" name="run" data-autosubmit>{% for r in runs %}<option value="{{ r.id }}" {{ 'selected' if r.id == rid }}>{{ r.label }}</option>{% endfor %}</select></form>
+  <table class="table stack fin-table">
+    <thead><tr><th>Department</th><th class="num">People</th><th class="num">Earned</th><th class="num">Net pay</th><th class="num">Cost</th></tr></thead>
+    <tbody>{% for d in depts %}<tr><td>{{ d.department }}</td><td class="num">{{ d.people }}</td><td class="num">{{ d.gross|inr }}</td><td class="num">{{ d.net|inr }}</td><td class="num"><b>{{ d.cost|inr }}</b></td></tr>{% endfor %}
+    {% if sel %}<tr class="total"><td><b>Total</b></td><td class="num"><b>{{ sel.people }}</b></td><td class="num"><b>{{ sel.gross|inr }}</b></td><td class="num"><b>{{ sel.net|inr }}</b></td><td class="num"><b>{{ sel.cost|inr }}</b></td></tr>{% endif %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

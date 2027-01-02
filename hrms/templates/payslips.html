@@ -3,7 +3,7 @@
 {% block title %}Payslips{% endblock %}
 {% block content %}
 {% set hr = g.user.role == HR %}
-<header class="head no-print" data-reveal><div><p class="eyebrow">Sample salary data · Northwind Labs is a made up company</p><h1>Payslips{% if emp.id != g.user.id %} · {{ emp.name }}{% endif %}</h1></div>
+<header class="head no-print" data-reveal><div><p class="eyebrow">{% if slip and slip.final %}Final · from the approved payroll run{% elif slip %}Estimate · becomes final when HR approves the month's payroll{% else %}Sample salary data · Northwind Labs is a made up company{% endif %}</p><h1>Payslips{% if emp.id != g.user.id %} · {{ emp.name }}{% endif %}</h1></div>
   {% if hr and people %}
   <form method="get" class="inline-filter">
     <label class="sr" for="pe">Employee</label>
@@ -37,7 +37,7 @@
         {% for k, v in slip.deductions %}<tr><td>{{ k }}</td><td class="right">{{ v|inr }}</td></tr>{% endfor %}
         <tr class="tot"><td>Total</td><td class="right">{{ slip.total_deductions|inr }}</td></tr></tbody></table>
     </div>
-    <footer class="slip-foot"><small>Annual CTC {{ slip.annual_ctc|inr }}. Income tax is a simple new regime estimate, not real tax advice.</small>
+    <footer class="slip-foot"><small>Annual CTC {{ slip.annual_ctc|inr }}{% if slip.structure %} · {{ slip.structure }} structure{% endif %}. Income tax is a simple new regime estimate, not real tax advice.</small>
       <button type="button" class="btn small no-print" data-print>{{ icon('download') }} Download PDF</button></footer>
   </article>
   <section class="card ai-box no-print" id="explain" data-reveal>

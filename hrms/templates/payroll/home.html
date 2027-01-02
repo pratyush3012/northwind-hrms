@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Payroll{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">One run a month · a second person approves · it posts to the books</p><h1>Payroll</h1></div></header>
+{% include "payroll/_nav.html" %}
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  <div class="card-head pad"><h2>Payroll runs</h2></div>
+  {% if runs %}
+  <table class="table stack fin-table">
+    <thead><tr><th>Month</th><th>Status</th><th class="num">People</th><th class="num">Net pay</th><th class="num">Cost</th></tr></thead>
+    <tbody>{% for r in runs %}
+    <tr><td><a href="{{ url_for('payroll.run_view', rid=r.id) }}"><b>{{ r.label }}</b></a></td>
+      <td><span class="status s-{{ 'pending' if r.status == 'draft' else 'approved' }}">{{ {'draft': 'Draft', 'approved': 'Approved', 'paid': 'Paid'}[r.status] }}</span></td>
+      <td class="num">{{ r.people }}</td><td class="num">{{ r.net|inr }}</td><td class="num"><b>{{ r.cost|inr }}</b></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">{{ icon('wallet') }}No payroll run yet. Start one for last month.</div>{% endif %}
+</section>
+<div class="stack-col">
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Run payroll</h2></div>
+  {% if open %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Month<select name="period">{% for y, m, label in open %}<option value="{{ y }}-{{ m }}">{{ label }}</option>{% endfor %}</select></label>
+    <p class="muted small">Pay is worked out from each person's salary, salary structure, attendance and unpaid leave. It stays a draft until someone else approves it.</p>
+    <button class="btn primary">{{ icon('wallet') }} Work out payroll</button>
+  </form>
+  {% else %}<p class="muted">Every recent month has a run. This month opens on the 25th.</p>{% endif %}
+</section>
+{% if trend %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Cost by month</h2><a class="small" href="{{ url_for('payroll.reports') }}">Reports</a></div>
+  {% include "payroll/_bars.html" %}
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

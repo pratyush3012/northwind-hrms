@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Salary structures{% endblock %}
+{% block content %}
+<header class="head" data-reveal><div><p class="eyebrow">How a monthly salary splits into basic, HRA and allowances · which deductions apply</p><h1>Salary structures</h1></div>
+  {% if current %}<a class="btn" href="{{ url_for('payroll.structures') }}">{{ icon('plus') }} New structure</a>{% endif %}</header>
+{% include "payroll/_nav.html" %}
+<div class="grid2 fin-split">
+<section class="card flush" data-reveal>
+  <table class="table stack fin-table">
+    <thead><tr><th>Structure</th><th>Split</th><th>Deductions</th><th class="num">People</th></tr></thead>
+    <tbody>{% for s in rows %}
+    <tr class="{{ 'on-row' if current and current.id == s.id }}"><td><a href="{{ url_for('payroll.structures', sid=s.id) }}"><b>{{ s.name }}</b></a>{% if s.is_default %} <span class="tag">Default</span>{% endif %}</td>
+      <td><small>Basic {{ s.basic_pct }}% · HRA {{ s.hra_pct }}% of basic{% if s.conveyance %} · conveyance {{ s.conveyance|inr }}{% endif %}{% if s.medical %} · medical {{ s.medical|inr }}{% endif %}</small></td>
+      <td><small>{{ 'No PF' if s.pf_mode == 'none' else ('PF capped' if s.pf_mode == 'capped' else 'PF on full basic') }}{{ ' · ESI when eligible' if s.esi }} · PT {{ s.pt_state if s.pt_state != 'None' else 'none' }}</small></td>
+      <td class="num">{{ s.people }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <p class="muted small pad">Anyone not moved to a structure uses {{ default }}.</p>
+</section>
+<section class="card" data-reveal>
+  <div class="card-head"><h2>{{ 'Edit ' ~ current.name if current else 'New structure' }}</h2></div>
+  {% set v = draft or current or {} %}
+  <form method="post" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="do" value="save">
+    <label>Name<input name="name" maxlength="60" value="{{ v.get('name', '') }}" placeholder="Sales team" required></label>
+    <div class="row2">
+      <label>Basic, % of gross<input name="basic_pct" inputmode="numeric" value="{{ v.get('basic_pct', 50) }}"></label>
+      <label>HRA, % of basic<input name="hra_pct" inputmode="numeric" value="{{ v.get('hra_pct', 40) }}"></label>
+    </div>
+    <div class="row2">
+      <label>Conveyance, ₹ a month<input name="conveyance" inputmode="numeric" value="{{ v.get('conveyance', 1600) }}"></label>
+      <label>Medical, ₹ a month<input name="medical" inputmode="numeric" value="{{ v.get('medical', 1250) }}"></label>
+    </div>
+    <label>Provident fund<select name="pf_mode">{% for k, t in pf_modes.items() %}<option value="{{ k }}" {{ 'selected' if v.get('pf_mode', 'capped') == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Professional tax state<select name="pt_state">{% for k, t in pt_states.items() %}<option value="{{ k }}" {{ 'selected' if v.get('pt_state', 'Karnataka') == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="esi" value="1" {{ 'checked' if v.get('esi', 1) in (1, '1', 'on') }}> ESI for people earning ₹21,000 a month or less</label>
+    {% if current %}
+    <div class="example"><span class="muted small">On a ₹1,00,000 monthly salary</span>
+      <ul class="plain">{% for k, amt in example %}<li class="row-between"><span>{{ k }}</span><b>{{ amt|inr }}</b></li>{% endfor %}</ul></div>
+    {% endif %}
+    <button class="btn primary">Save structure</button>
+  </form>
+</section>
+</div>
+{% if current %}
+<section class="card" data-reveal>
+  <div class="card-head"><h2>Move people to {{ current.name }}</h2><span class="muted small">Tick the people, then move them</span></div>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="do" value="assign"><input type="hidden" name="structure_id" value="{{ current.id }}">
+    <div class="pick-people">{% for p in people %}
+      <label class="pp"><input type="checkbox" name="employee_ids" value="{{ p.id }}" {{ 'checked' if p.structure == current.name }}><span><b>{{ p.name }}</b><small>{{ p.department or '' }} · {{ p.structure or default }}</small></span></label>
+    {% endfor %}</div>
+    <button class="btn primary">Move ticked people</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

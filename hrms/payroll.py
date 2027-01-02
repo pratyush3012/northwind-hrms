@@ -1,15 +1,14 @@
-"""Payslips. The salaries are made up (seed file) and the tax is a simple estimate, not
-real payroll. Plain code: every figure comes from the CTC and recorded attendance."""
+"""Payslips. The salaries are made up (seed file) and the tax is a simple estimate. A month with an
+approved payroll run shows that run's figures; any other finished month shows an estimate worked out
+the same way, from the CTC, the salary structure and recorded attendance."""
 import calendar
 from datetime import date
 
 from . import employees
-from .errors import NotFound, PermissionDenied, ValidationError
+from .errors import NotFound, PermissionDenied
 from .leave_rules import holiday_dates, working_days
 from .permissions import is_hr
 
-PF_RATE, PF_CAP = 0.12, 1800      # employee PF: 12% of basic, capped at 12% of 15,000
-PROFESSIONAL_TAX = 200
 STANDARD_DEDUCTION = 75000
 SLABS = [(400000, 0.0), (800000, 0.05), (1200000, 0.10), (1600000, 0.15), (2000000, 0.20), (2400000, 0.25), (None, 0.30)]
 REBATE_LIMIT = 1200000            # no tax when taxable income is at or below this
@@ -50,13 +49,8 @@ def available_months(emp, today: date) -> list[tuple[int, int]]:
     return out
 
 
-def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict:
-    emp = employees.get(conn, employee_id)
-    _can_see(user, emp)
-    if (year, month) not in available_months(emp, today):
-        raise NotFound("No payslip for that month yet.")
-    if not emp["annual_ctc"]:
-        raise ValidationError("No salary is set for this employee. HR can add one.")
+def attendance_days(conn, emp, year: int, month: int) -> dict:
+    """Working days in the month, the ones after joining, and the days of loss of pay (absent or unpaid leave)."""
     first, last = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
     join = date.fromisoformat(emp["join_date"])
     hol = holiday_dates(conn, emp["id"])
@@ -74,38 +68,22 @@ def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict
         s_, e_ = max(first, date.fromisoformat(r["start_date"])), min(last, date.fromisoformat(r["end_date"]))
         span = [d for d in work if s_ <= d <= e_ and d >= paid_from]
         lop_days += 0.5 if r["half"] and span else len(span)
+    return {"working_days": len(work), "worked_span": len(worked_span), "lop_days": lop_days, "absent_days": absent_days}
 
-    gross = round(emp["annual_ctc"] / 12)
-    basic = round(gross * 0.5)
-    hra = round(gross * 0.2)
-    special = gross - basic - hra
-    prorate = len(worked_span) / len(work) if work else 1
-    per_day = gross / len(work) if work else 0
-    lop = round(per_day * lop_days)
-    joining_adj = round(gross * (1 - prorate))
-    earned = gross - joining_adj - lop
-    from .claims import paid_in_month
-    reimbursed = paid_in_month(conn, emp["id"], year, month)
-    pf = min(PF_CAP, round(basic * PF_RATE * prorate))
-    pt = PROFESSIONAL_TAX if earned > 0 else 0
-    tds = round(annual_tax(emp["annual_ctc"]) / 12 * prorate)
-    deductions = [("Provident fund (12% of basic)", pf), ("Professional tax", pt), ("Income tax (estimate)", tds)]
-    if lop:
-        what = "absent" if lop_days == absent_days else ("unpaid leave" if not absent_days else "absent or unpaid leave")
-        deductions.insert(0, (f"Loss of pay ({lop_days:g} day{'s' if lop_days != 1 else ''} {what})", lop))
-    if joining_adj:
-        deductions.insert(0, ("Days before joining", joining_adj))
-    total_ded = sum(v for _, v in deductions)
-    return {
-        "employee": {"id": emp["id"], "name": emp["name"], "emp_code": emp["emp_code"], "designation": emp["designation"],
-                     "department": emp["department"]},
-        "year": year, "month": month, "month_name": calendar.month_name[month],
-        "working_days": len(work), "paid_days": round(len(worked_span) - lop_days, 1), "lop_days": lop_days,
-        "earnings": [("Basic", basic), ("House rent allowance", hra), ("Special allowance", special)],
-        "gross": gross, "deductions": deductions, "total_deductions": total_ded, "net": gross - total_ded + reimbursed,
-        "reimbursed": reimbursed,
-        "annual_ctc": emp["annual_ctc"],
-    }
+
+def payslip(conn, user, employee_id, year: int, month: int, today: date) -> dict:
+    """The final payslip from an approved payroll run, or an estimate worked out the same way."""
+    from . import payroll_run
+    emp = employees.get(conn, employee_id)
+    _can_see(user, emp)
+    final = payroll_run.final_slip(conn, emp["id"], year, month)
+    if final:
+        return final
+    if (year, month) not in available_months(emp, today):
+        raise NotFound("No payslip for that month yet.")
+    slip = payroll_run.compute(conn, emp, year, month)
+    slip["final"] = False
+    return slip
 
 
 def months_for(conn, user, employee_id, today: date) -> list[dict]:
