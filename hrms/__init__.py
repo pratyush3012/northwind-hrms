@@ -49,6 +49,20 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(perf_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
 
+    @app.get("/health")
+    def health():
+        """For uptime monitors: no login, no secrets, one tiny database check."""
+        from .db import get_db
+        try:
+            get_db().execute("SELECT 1").fetchone()
+            db_ok = True
+        except Exception:  # noqa: BLE001
+            db_ok = False
+        resp = app.response_class('{"status": "ok", "db": %s}' % ("true" if db_ok else "false"),
+                                  status=200 if db_ok else 503, mimetype="application/json")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
     from .pages import register_filters
     register_filters(app)
     return app

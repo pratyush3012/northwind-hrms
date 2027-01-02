@@ -58,3 +58,10 @@ def test_no_secret_in_the_repo():
     pattern = re.compile(r"(sk-ant-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})")
     for p in list((root / "hrms").rglob("*.py")) + list((root / "hrms").rglob("*.html")) + list((root / "hrms").rglob("*.js")):
         assert not pattern.search(p.read_text(errors="ignore")), p
+
+
+def test_health_is_public_and_light(client):
+    r = client.c.get("/health")
+    assert r.status_code == 200 and r.json == {"status": "ok", "db": True}
+    assert client.c.head("/health").status_code == 200
+    assert "Set-Cookie" not in r.headers or "nw_session" not in r.headers.get("Set-Cookie", "")
