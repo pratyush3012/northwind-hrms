@@ -43,10 +43,7 @@
 </div>
 <section class="buddy-chat" id="buddy-chat" role="dialog" aria-modal="false" aria-labelledby="buddy-title" hidden>
   <header><div><b id="buddy-title">Sonu</b><small>Your HR helper · {{ sea.name }} mode</small></div>
-    <div class="b-head-tools"><button type="button" class="savage-toggle" data-savage aria-pressed="false"
-      title="Savage mode: Sonu answers teasing with a cheeky comeback. Never swears, never touches data on his own.">
-      <span class="dot" aria-hidden="true"></span><span data-savage-label>Savage off</span></button>
-    <button type="button" class="iconbtn" data-buddy-close aria-label="Close the chat">×</button></div></header>
+    <div class="b-head-tools"><button type="button" class="iconbtn" data-buddy-close aria-label="Close the chat">×</button></div></header>
   <div class="buddy-log" aria-live="polite">
     <div class="b-msg bot">Hi {{ g.user.name.split(' ')[0] }}! I can answer questions about leave, POSH, the portal's terms and more, and do things for you, like apply for leave or clock you in. I only do what your role allows.{% if not ai_on %} AI is off right now, so I'll keep it simple.{% endif %}</div>
   </div>

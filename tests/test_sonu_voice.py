@@ -22,18 +22,20 @@ def test_no_comeback_ever_swears_or_picks_on_a_person():
                 assert not re.search(r"\b(mota|kala|moti|caste|jaat|dharam|religion|maa|behen|baap|kill|maar dunga)\b", line, re.I), line
 
 
-def test_savage_mode_roasts_and_calm_mode_stays_calm(client):
+def test_teasing_always_gets_a_clean_comeback_in_the_same_language(client):
     client.login(EMP)
-    savage = ask(client, "tu bekar bot hai chup kar", savage=True)
-    assert savage["mood"] == "savage" and savage["reply"] in ROAST["hi"] + ROAST["en"]
-    assert "confirm" not in savage and "done" not in savage            # words only, nothing happens to data
-    calm = ask(client, "tu bekar bot hai chup kar")
-    assert calm["reply"] in CALM["hi"] + CALM["en"] and "mood" not in calm
+    hi = ask(client, "sale")
+    assert hi["mood"] == "savage" and hi["reply"] in ROAST["hi"]
+    hi = ask(client, "chutiye")
+    assert hi["reply"] in ROAST["hi"]
+    en = ask(client, "you are a useless idiot")
+    assert en["reply"] in ROAST["en"]
+    assert "confirm" not in hi and "done" not in hi                    # words only, nothing happens to data
 
 
 def test_the_request_inside_the_insult_still_gets_done_after_a_jab(client):
     client.login(EMP)
-    r = ask(client, "abe bsdk kal wfh laga de", savage=True)
+    r = ask(client, "abe bsdk kal wfh laga de")
     assert r["confirm"]["summary"].startswith("Work from home on Thu 11 Mar")
     assert r["reply"].split(".")[0] and "confirm" in r                   # a jab, then the card; still needs Confirm
 
@@ -41,13 +43,13 @@ def test_the_request_inside_the_insult_still_gets_done_after_a_jab(client):
 def test_a_real_complaint_is_never_roasted(client):
     client.login(EMP)
     assert not insult_in("mera manager mujhe chutiya bolta hai, complaint karni hai")
-    r = ask(client, "mera manager mujhe gaali deta hai, POSH complaint kaise karu", savage=True)
+    r = ask(client, "mera manager mujhe gaali deta hai, POSH complaint kaise karu")
     assert r.get("mood") != "savage"
 
 
 def test_roasts_vary_and_dont_repeat_back_to_back(client):
     client.login(EMP)
-    seen = [ask(client, "tu useless hai", savage=True)["reply"] for _ in range(8)]
+    seen = [ask(client, "tu useless hai")["reply"] for _ in range(8)]
     assert len(set(seen)) >= 4
     assert all(a != b for a, b in zip(seen, seen[1:]))
 
@@ -62,7 +64,18 @@ def test_wording_varies_but_facts_dont(client):
     assert len(lines) >= 2 and sums == {"Sick leave, Thu 18 Mar"}
 
 
-def test_savage_toggle_is_in_the_chat(client):
+def test_there_is_no_savage_switch_any_more(client):
     client.login(EMP)
     page = client.get("/dashboard").get_data(as_text=True)
-    assert 'data-savage aria-pressed="false"' in page and "Savage off" in page
+    assert "data-savage" not in page and "Savage off" not in page
+
+
+@pytest.mark.parametrize("q,lang", [("meri kitni chutti bachi hai", "hi"), ("How many leaves do I have?", "en"),
+                                    ("kaise ho sonu", "hi"), ("hello sonu, how are you", "en")])
+def test_reply_language_follows_the_message(client, q, lang):
+    from hrms.sonu_voice import HELLO
+    client.login(EMP)
+    r = ask(client, q)["reply"]
+    words = set(re.findall(r"[a-z]+", r.lower()))
+    hindi = bool(words & {"aapki", "hai", "hoon", "bataiye", "bolo", "abhi", "badhiya", "karein", "kya"})
+    assert hindi == (lang == "hi"), (q, r)

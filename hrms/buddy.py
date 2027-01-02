@@ -260,7 +260,7 @@ def _open_request(conn, user, message):
     return {"reply": f"Opening {PAGES[best][0]}.", "link": {"label": PAGES[best][0], "page": best}, "go": True}
 
 
-def chat(conn, user, message: str, today: date, history=None, go: bool = False, savage: bool = False) -> dict:
+def chat(conn, user, message: str, today: date, history=None, go: bool = False, savage: bool = True) -> dict:
     message = (message or "").strip()
     if not message:
         raise ValidationError("Type a message first.", "message")
@@ -274,7 +274,7 @@ def chat(conn, user, message: str, today: date, history=None, go: bool = False, 
     from . import buddy_data, sonu_voice
     if sonu_voice.insult_in(message):
         from flask import session
-        hi = buddy_data.hinglish(message) or bool(re.search(r"\b(tu|tera|teri|tujhe|kr|kar|bol|sun|hai)\b", message, re.I))
+        hi = buddy_data.hinglish(message)
         rest = sonu_voice.without_insults(message)
         if len(rest.split()) >= 3:
             out = chat(conn, user, rest, today, history, go, savage)
@@ -336,7 +336,9 @@ def _chat_ai(conn, user, message, today, acts, history, savage=False) -> dict:
                            role=_role_label(user), actions=json.dumps(acts, ensure_ascii=False),
                            capabilities=caps, facts=buddy_data.facts(conn, user, today)
                            + ("\nReal weekdays of the dates in this chat (use these, never work a weekday out yourself): " + table if table else ""),
-                           mood=SAVAGE_MOOD if savage else CALM_MOOD)
+                           mood=(SAVAGE_MOOD if savage else CALM_MOOD) + (
+                               " This message is in Hinglish (Hindi in Roman script): reply in Hinglish, in Roman script."
+                               if buddy_data.hinglish(message) else " This message is in English: reply in English."))
     hist = "\n".join(f"{'Person' if h.get('who') == 'me' else 'Sonu'}: {str(h.get('text', ''))[:400]}"
                       for h in history[-8:] if isinstance(h, dict))
     raw = llm.call_json(system, f"<documents>\n{docs or '(none matched)'}\n</documents>\n\n<history>\n{hist}\n</history>\n\n"

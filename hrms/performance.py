@@ -14,6 +14,8 @@ from .permissions import is_hr, manages
 
 RATINGS = {1: "Needs a lot of work", 2: "Below expectations", 3: "Meets expectations",
            4: "Exceeds expectations", 5: "Outstanding"}
+# the one or two words that fit under each number on the rating buttons; the full words are in the tooltip
+RATING_SHORT = {1: "Needs work", 2: "Below", 3: "Meets", 4: "Exceeds", 5: "Top"}
 GOAL_STATES = {"on_track": "On track", "at_risk": "At risk", "done": "Done", "dropped": "Dropped"}
 
 

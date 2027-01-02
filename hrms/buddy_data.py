@@ -16,8 +16,9 @@ HI_WORDS = {"hai", "kya", "kitne", "kitni", "kitna", "mera", "meri", "mere", "mu
 
 
 def hinglish(msg: str) -> bool:
+    from .sonu_voice import hinglish as hi
     words = set(msg.lower().replace("?", " ").replace(",", " ").split())
-    return len(words & HI_WORDS) >= 1
+    return hi(msg) or len(words & HI_WORDS) >= 1
 
 
 def _names(rows, n=6):

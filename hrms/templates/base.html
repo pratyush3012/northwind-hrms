@@ -8,7 +8,7 @@
   <title>{% block title %}Northwind HR{% endblock %} · Northwind Labs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
   <script nonce="{{ csp_nonce() }}">document.documentElement.classList.add('js')</script>
 </head>
 <body{% if moment %} data-moment="{{ moment[0] }}" data-moment-label="{{ moment[1] }}"{% endif %}>
@@ -100,10 +100,10 @@
 {% endif %}
 <div id="toasts" aria-live="polite"></div>
 {% if g.user %}{% include "_buddy.html" %}{% endif %}
-<script src="{{ url_for('static', filename='app.js') }}" defer></script>
-{% if g.user %}<script src="{{ url_for('static', filename='buddy.js') }}" defer></script>
-<script type="module" src="{{ url_for('static', filename='sonu3d.js') }}"></script>{% endif %}
-<script type="module" src="{{ url_for('static', filename='moments3d.js') }}"></script>
-{% if g.user %}<script src="{{ url_for('static', filename='tour.js') }}" defer></script>{% endif %}
+<script src="{{ asset('app.js') }}" defer></script>
+{% if g.user %}<script src="{{ asset('buddy.js') }}" defer></script>
+<script type="module" src="{{ asset('sonu3d.js') }}"></script>{% endif %}
+<script type="module" src="{{ asset('moments3d.js') }}"></script>
+{% if g.user %}<script src="{{ asset('tour.js') }}" defer></script>{% endif %}
 </body>
 </html>

@@ -83,6 +83,28 @@ def register_filters(app):
             return ""
         return date.fromisoformat(str(value)[:10]).strftime("%d %b")
 
+    # a version on every static link, from the files themselves, so a new deploy is never hidden behind
+    # a cached old script or style sheet
+    import hashlib
+    import os
+    _root = os.path.join(os.path.dirname(__file__), "static")
+    _h = hashlib.sha1()
+    for _dir, _subs, _files in sorted(os.walk(_root)):
+        for _f in sorted(_files):
+            if _f.endswith((".js", ".css", ".svg")):
+                _h.update(_f.encode()); _h.update(str(os.path.getmtime(os.path.join(_dir, _f))).encode())
+                _h.update(str(os.path.getsize(os.path.join(_dir, _f))).encode())
+    _ver = _h.hexdigest()[:10]
+
+    @app.context_processor
+    def inject_asset():
+        from flask import url_for
+
+        def asset(filename):
+            return url_for("static", filename=filename, v=_ver)
+        from .performance import RATING_SHORT
+        return {"asset": asset, "rating_short": RATING_SHORT}
+
     @app.context_processor
     def inject_tour():
         from . import accounts

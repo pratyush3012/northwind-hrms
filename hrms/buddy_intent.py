@@ -71,7 +71,7 @@ CTX_MINUTES = 20
 
 def hinglish(msg: str) -> bool:
     from .buddy_data import hinglish as hi
-    return hi(msg) or bool(re.search(r"\b(krde|kr|kro|krdo|daal|lagao|mujhe|mera|sab|sabko|hnn|haan|nhi|ke liye|wala)\b", msg, re.I))
+    return hi(msg)
 
 
 def say(message, en, hi):

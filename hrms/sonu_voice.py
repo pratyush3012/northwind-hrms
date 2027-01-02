@@ -91,6 +91,28 @@ ROAST_ANIM = ["laugh", "dance", "spin", "throw"]
 CALM_ANIM = ["wave", "chai"]
 
 
+# roman Hindi words that English doesn't use; one of them is enough to answer in Hinglish
+HI = set("""hai hain h ho hoon hu hun tha thi the kya kyu kyun kyon kaise kaisa kaisi kab kahan kaha kidhar kon kaun kitna kitni
+kitne mera meri mere mujhe mujhko muje mjhe tera teri tere tujhe tujhko tu tum tumhara tumhari aap aapka aapki apna apni apne
+hum humko hamara nahi nhi nahin na mat mt haan han haa hnn hn ji acha accha achha theek thik sahi galat bhai yaar yar bro
+kar karo karna kr kro krna krdo kardo krde karde de dedo dena dijiye lagao laga lagado lagana lga lgao daal dalo daalo bhej bhejo
+chahiye chaiye chahie chhutti chutti chuti kal aaj parso abhi jaldi baad pehle wala wali wale ke ki ko se pe par mein me bhi
+aur ya lekin magar kuch koi sab sabko sabhi bas bohot bahut zyada kam bol bolo bata batao btao dikha dikhao samjha samjho suno sun
+ruk ruko chal chalo jao aao gaya gayi ho gaya raha rahi rahe rha rhi karunga karungi sakta sakti sakte skta skti pata malum
+sale saale sala saala chutiye chutiya chutia bsdk bc mc bhenchod madarchod gandu harami kamina kamine kutta kutte ullu gadha
+pagal bewakoof bekar bekaar faltu bakwas nalla nikamma abe oye arre arey yrr""".split())
+EN_ONLY = set("the is are was were what when where why how please can could would should will my your you i am it this that".split())
+
+
+def hinglish(message: str) -> bool:
+    words = [w for w in __import__("re").findall(r"[a-z]+", (message or "").lower())]
+    if not words:
+        return False
+    hi = sum(w in HI for w in words)
+    en = sum(w in EN_ONLY for w in words)
+    return hi >= 1 and hi >= en * 0.5
+
+
 def lang(hinglish: bool) -> str:
     return "hi" if hinglish else "en"
 

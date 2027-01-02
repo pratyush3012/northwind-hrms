@@ -327,7 +327,7 @@
         if (k === P.today) cls.push("today");
         if (sel[k]) cls.push("in");
         if ((start && k === iso(start)) || (end && k === iso(end))) cls.push("edge");
-        html += '<button type="button" class="' + cls.join(" ") + '" data-d="' + k + '" aria-label="' + d.toDateString() + (lab ? ", " + lab : "") + '"' + (sel[k] ? ' aria-pressed="true"' : "") + ">" + n + (lab ? "<small>" + lab.replace(/[<>&"]/g, "") + "</small>" : "") + "</button>";
+        html += '<button type="button" class="' + cls.join(" ") + '" data-d="' + k + '" aria-label="' + d.toDateString() + (lab ? ", " + lab : "") + '"' + (lab ? ' title="' + lab.replace(/[<>&"]/g, "") + '"' : "") + (sel[k] ? ' aria-pressed="true"' : "") + ">" + n + (lab ? "<small>" + lab.replace(/[<>&"]/g, "") + "</small>" : "") + "</button>";
       }
       grid.innerHTML = html;
       update();

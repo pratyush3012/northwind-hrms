@@ -1373,12 +1373,6 @@ th.num, td.num { text-align: right; }
   background: linear-gradient(120deg, #ff8a3d, #e8456b); }
 .buddy-chat header b { font: 600 18px Fraunces, Georgia, serif; display: block; } .buddy-chat header small { opacity: .9; font-size: 12px; }
 .buddy-chat .b-head-tools { display: flex; align-items: center; gap: 8px; }
-.savage-toggle { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 inherit; font-family: inherit; color: #fff;
-  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; padding: 7px 10px; cursor: pointer; }
-.savage-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .55); transition: background .2s, box-shadow .2s; }
-.savage-toggle[aria-pressed="true"] { background: #2b120b; border-color: #ffb347; }
-.savage-toggle[aria-pressed="true"] .dot { background: #ffb347; box-shadow: 0 0 8px #ffb347; }
-.savage-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .b-msg.bot.savage { border-left: 3px solid #e8590c; }
 .buddy-chat header .iconbtn { color: #fff; background: rgba(255, 255, 255, .18); border: 0; width: 32px; height: 32px; border-radius: 10px; font-size: 20px; cursor: pointer; }
 .buddy-log { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 10px; align-content: start; min-height: 160px; }
@@ -1457,3 +1451,47 @@ th.num, td.num { text-align: right; }
 .tag.unpaid { background: #fde8e4; color: #b4321c; }
 .tag.sameday { background: #fff0d8; color: #9a5a0a; }
 .type-pick .lwp-type span { border-style: dashed; }
+
+/* the chat panel: pinned to the bottom of the screen at a fixed height, so the whole chat shows and
+   only the messages scroll. The header, the quick questions and the message box never shrink. */
+.buddy-chat { top: auto; bottom: 16px; right: 24px; width: 380px; height: min(640px, calc(100dvh - 32px)); max-height: none; }
+.buddy-chat > header, .buddy-chips, .buddy-form { flex: none; }
+.buddy-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
+.buddy-chips { align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.buddy-chips::-webkit-scrollbar { display: none; }
+.buddy-chips button { font: 500 13px/1.2 var(--sans); padding: 8px 14px; white-space: nowrap; min-height: 34px; }
+.buddy-chips button:last-child { margin-right: 28px; }
+.buddy-form { align-items: center; }
+.buddy-form input { height: 44px; padding: 0 14px; font-size: 15px; }
+.buddy-form button { height: 44px; flex: none; }
+@media (max-width: 700px) {
+  .buddy-chat { left: 8px; right: 8px; top: 8px; bottom: 8px; width: auto; height: auto; border-radius: 20px; z-index: 90; }
+  .buddy.chatting { opacity: 0; pointer-events: none; }
+  .buddy-form input { font-size: 16px; }
+}
+
+/* picking Sonu up: the page mustn't scroll or select text while you drag him */
+.buddy-me { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.buddy.held, .buddy.flying { z-index: 96; transition: none !important; }
+.buddy.held .buddy-tip, .buddy.flying .buddy-tip { display: none; }
+
+.rate-pick label, .rate-pick span { min-width: 0; }
+.rate-pick small { overflow-wrap: anywhere; font-size: 11px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* nowhere free to stand: only his head peeks up from the bottom edge */
+.buddy.peek .buddy-tip { display: none; }
+
+/* on a phone a calendar cell is too narrow for "Republic Day": the cell keeps its colour and a dot,
+   the name is in the legend and the tooltip */
+@media (max-width: 560px) {
+  .pk-day small { display: none; }
+  .pk-day.hol::after, .pk-day.opt::after, .pk-day.taken::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .7; }
+}
+
+/* on a phone the tabs wrap onto a second line instead of running off the edge half cut */
+@media (max-width: 700px) {
+  .tabs { flex-wrap: wrap; overflow: visible; }
+  .tabs a { flex: 0 1 auto; white-space: nowrap; padding: 8px 12px; }
+}

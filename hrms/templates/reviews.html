@@ -42,7 +42,7 @@
   {% elif c.status == 'open' %}
   <form method="post" action="{{ url_for('perf.self_review', cid=c.id) }}" class="form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="rate-pick" role="radiogroup" aria-label="Your rating">{% for k, v in ratings.items() %}<label title="{{ v }}"><input type="radio" name="rating" value="{{ k }}" {{ 'checked' if review.self_rating == k }} required><span><b>{{ k }}</b><small>{{ v }}</small></span></label>{% endfor %}</div>
+    <div class="rate-pick" role="radiogroup" aria-label="Your rating">{% for k, v in ratings.items() %}<label title="{{ v }}"><input type="radio" name="rating" value="{{ k }}" {{ 'checked' if review.self_rating == k }} required><span><b>{{ k }}</b><small aria-hidden="true">{{ rating_short[k] }}</small><em class="sr-only">{{ v }}</em></span></label>{% endfor %}</div>
     <label>What went well and what didn't<textarea name="note" rows="5" maxlength="2000" required>{{ review.self_note or '' }}</textarea></label>
     <button class="btn primary wide">{{ 'Update self review' if review.self_at else 'Send self review' }}</button>
     <small class="muted">You can change it until your manager writes theirs.</small>

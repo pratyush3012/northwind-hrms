@@ -173,6 +173,10 @@ function start() {
     g.fillStyle = "#3a2418"; g.fillText("z", 32, 34);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
   })();
+  const jugglers = [0, 1, 2].map(() => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), toon(snowy ? 0xffffff : 0xff8a3d));
+    b.visible = false; scene.add(b); return b;
+  });
   const zs = [];
   function puffZ() {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
@@ -260,25 +264,33 @@ function start() {
     season === "diwali" ? ["sparkle", "wave", "sparkle"] :
     season === "monsoon" ? ["jump", "wave"] : ["throw", "wave", "jump"];
   // what he may pick by himself when nobody is talking to him
-  const FREE = ACTIONS.concat(["dance", "chai", "sleep", "spin", "laugh", "wave"], snowy ? ["snowfight", "snowfight"] : []);
-  let next = 0, nextFree = 3 + Math.random() * 4, last = "", queue = [];
+  const FREE = ["dance", "chai", "sleep", "spin", "laugh", "wave", "stretch", "juggle", "kick", "peek", "sit", "flip",
+                "jump"].concat(snowy ? ["snowfight", "dig", "throw", "shiver"] : ACTIONS);
+  let nextFree = 3 + Math.random() * 4, last = "", queue = [];
+  const recent = [];
   function pickFree() {
-    let a = last;
-    for (let i = 0; i < 6 && a === last; i++) a = FREE[Math.floor(Math.random() * FREE.length)];
+    // a real random pick that never repeats any of the last four things he did
+    const fresh = FREE.filter((a) => !recent.includes(a));
+    const a = fresh[Math.floor(Math.random() * fresh.length)];
+    recent.push(a); if (recent.length > 4) recent.shift();
     return a;
   }
   function act(name) {
+    if (!name && action !== "idle") return;          // a nudge while he's busy doesn't cut him off
+    if (!name) name = pickFree();
     if (name === "snowfight") { queue = ["throw"]; name = "throw"; }
-    action = name || ACTIONS[next++ % ACTIONS.length];
+    action = name;
     if (!snowy && action === "dig") action = "throw";
     last = action;
     actT = 0; thrown = false; dug = 0;
     shovel.visible = action === "dig";
     cup.visible = action === "chai";
+    jugglers.forEach((b) => (b.visible = action === "juggle"));
     held.visible = false;
   }
   function done() {
     action = "idle"; lastAction = t; shovel.visible = false; cup.visible = false;
+    jugglers.forEach((b) => (b.visible = false));
     if (queue.length) { act(queue.shift()); return; }
     nextFree = t + 4 + Math.random() * 9;          // a random pause before he picks something again
   }
@@ -367,6 +379,9 @@ function start() {
     sonu.position.y = 0;
     eyes.forEach((e) => (e.scale.y = 1.25));
     armL.pivot.rotation.y = 0;
+    if (action !== "stretch") mouth.scale.set(1, 1, 1);
+    mouth.rotation.z = Math.PI;
+    if (action !== "bump") { sonu.scale.y = 1; sonu.scale.z = 1; }
 
     if (walking) {
       const s = Math.sin(t * 11);
@@ -481,12 +496,110 @@ function start() {
       armL.pivot.rotation.set(-0.7, 0, -0.75); armR.pivot.rotation.set(-0.7, 0, 0.75);
       eyes.forEach((e) => (e.scale.y = 0.4));
       if (actT > 1.9) done();
+    } else if (action === "held") {
+      // dangling from your pointer: legs kicking, arms flailing, mouth wide open
+      legs[0].rotation.x = Math.sin(t * 16) * 0.8; legs[1].rotation.x = -Math.sin(t * 16) * 0.8;
+      armL.pivot.rotation.z = -2.4 + Math.sin(t * 13) * 0.5; armR.pivot.rotation.z = 2.4 - Math.sin(t * 13 + 1) * 0.5;
+      bodyPivot.rotation.z = Math.sin(t * 6) * 0.2;
+      head.rotation.x = -0.2;
+      mouth.scale.set(1.2, 2.2, 1); mouth.rotation.z = 0;
+      if (!root.classList.contains("held")) { mouth.rotation.z = Math.PI; }
+    } else if (action === "fly") {
+      // tumbling through the air
+      bodyPivot.rotation.x = -t * 9;
+      armL.pivot.rotation.z = -2.6; armR.pivot.rotation.z = 2.6;
+      legs[0].rotation.x = 0.6; legs[1].rotation.x = -0.6;
+      mouth.scale.set(1.2, 2.2, 1); mouth.rotation.z = 0;
+      if (!root.classList.contains("flying")) { mouth.rotation.z = Math.PI; act("dizzy"); }
+    } else if (action === "bump") {
+      // squashed for a moment on a bounce
+      const k = Math.max(0, 1 - actT / 0.25);
+      sonu.scale.y = 1 - 0.3 * k; sonu.scale.z = 1 + 0.2 * k;
+      mouth.scale.set(1.2, 2.2, 1); mouth.rotation.z = 0;
+      if (actT > 0.25) { sonu.scale.y = sonu.scale.z = 1; mouth.rotation.z = Math.PI; action = root.classList.contains("flying") ? "fly" : "dizzy"; actT = 0; }
+    } else if (action === "dizzy") {
+      // lands, wobbles with his head going round, then shakes it off
+      const k = Math.max(0, 1 - actT / 2.4);
+      head.rotation.z = Math.sin(actT * 7) * 0.35 * k;
+      head.rotation.x = Math.cos(actT * 7) * 0.2 * k;
+      bodyPivot.rotation.z = Math.sin(actT * 7 + 1) * 0.15 * k;
+      eyes.forEach((e) => (e.scale.y = 1.25 * (0.45 + 0.55 * (1 - k))));
+      if (actT < 0.2) { sonu.scale.y = 1 - 0.25 * (1 - actT / 0.2); }
+      if (Math.random() < dt * 6 * k) {
+        const a = actT * 7;
+        spawn(puffGeo, 0xffd166, head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(Math.cos(a) * 0.6, 0.7, Math.sin(a) * 0.6)),
+              new THREE.Vector3(0, 0.2, 0), 0.5, 2, { scale: 0.35, g: 0 });
+      }
+      if (actT > 2.6) done();
+    } else if (action === "stretch") {
+      // a big yawn and a stretch, arms up, up on his toes
+      const k = Math.sin(Math.min(1, actT / 2.2) * Math.PI);
+      armL.pivot.rotation.z = -0.35 - 2.6 * k; armR.pivot.rotation.z = 0.35 + 2.6 * k;
+      bodyPivot.rotation.x = -0.18 * k; head.rotation.x = -0.3 * k;
+      sonu.position.y = 0.08 * k;
+      eyes.forEach((e) => (e.scale.y = 1.25 * (1 - 0.8 * k)));
+      mouth.scale.set(1, 1 + 1.6 * k, 1);
+      if (actT > 2.4) { mouth.scale.set(1, 1, 1); done(); }
+    } else if (action === "juggle") {
+      // three balls looping over his hands
+      armL.pivot.rotation.set(-1.0, 0, -0.5 + Math.sin(actT * 9) * 0.25);
+      armR.pivot.rotation.set(-1.0, 0, 0.5 - Math.sin(actT * 9 + Math.PI) * 0.25);
+      head.rotation.x = -0.35;
+      jugglers.forEach((b, i) => {
+        const a = actT * 4.2 + (i * Math.PI * 2) / 3;
+        b.position.set(Math.cos(a) * 0.45, 1.55 + Math.abs(Math.sin(a)) * 0.9, 0.55);
+      });
+      if (actT > 4) done();
+    } else if (action === "kick") {
+      // kicks a little spray of snow
+      const k = Math.sin(Math.min(1, actT / 0.6) * Math.PI);
+      legs[1].rotation.x = -1.3 * k;
+      armL.pivot.rotation.z = -1.1 * k - 0.35; armR.pivot.rotation.x = 0.6 * k;
+      bodyPivot.rotation.x = -0.12 * k;
+      if (actT > 0.3 && !thrown) {
+        thrown = true;
+        for (let i = 0; i < 12; i++) spawn(puffGeo, snowy ? 0xffffff : 0xe9c9a0, new THREE.Vector3(0.25, 0.15, 0.4),
+          new THREE.Vector3((Math.random() - 0.3) * 1.6, 2 + Math.random() * 1.6, 1 + Math.random()), 0.9, 3, { scale: 0.6 });
+      }
+      if (actT > 1.1) done();
+    } else if (action === "peek") {
+      // looks left, then right, as if checking who's around
+      const p = actT < 1 ? Math.sin(actT * Math.PI) : -Math.sin((actT - 1) * Math.PI);
+      head.rotation.y = 0.9 * p; bodyPivot.rotation.z = -0.12 * p;
+      armR.pivot.rotation.set(-1.2, 0, 1.1);                          // hand over the eyes
+      if (actT > 2.1) done();
+    } else if (action === "sit") {
+      // sits down in the snow for a bit, swinging his feet
+      const k = Math.min(1, actT / 0.5) * (actT > 3.6 ? Math.max(0, 1 - (actT - 3.6) / 0.4) : 1);
+      sonu.position.y = -0.28 * k;
+      legs[0].rotation.x = -1.4 * k + Math.sin(actT * 5) * 0.2 * k;
+      legs[1].rotation.x = -1.4 * k - Math.sin(actT * 5) * 0.2 * k;
+      armL.pivot.rotation.z = -0.7 * k - 0.35; armR.pivot.rotation.z = 0.7 * k + 0.35;
+      head.rotation.y = Math.sin(actT * 1.3) * 0.5;
+      if (actT > 4) done();
+    } else if (action === "flip") {
+      // a little backflip
+      const k = Math.min(1, actT / 1);
+      sonu.position.y = Math.sin(k * Math.PI) * 0.9;
+      bodyPivot.rotation.x = -k * Math.PI * 2;
+      armL.pivot.rotation.z = -2.2; armR.pivot.rotation.z = 2.2;
+      if (actT > 1.15) done();
+    } else if (action === "shiver") {
+      // brrr: shakes, rubs his arms, breath puffs
+      bodyPivot.rotation.z = Math.sin(actT * 60) * 0.05;
+      armL.pivot.rotation.set(-0.9, 0, 0.6 + Math.sin(actT * 20) * 0.1);
+      armR.pivot.rotation.set(-0.9, 0, -0.6 - Math.sin(actT * 20) * 0.1);
+      if (Math.random() < dt * 3) {
+        const p = head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.15, 0.6));
+        spawn(puffGeo, 0xffffff, p, new THREE.Vector3(0, 0.3, 0.6), 1, 1, { scale: 0.5, g: 0, grow: 0.8 });
+      }
+      if (actT > 2.6) done();
     }
     if (sparkler) sparks(dt);
     if (hat.userData.pom) hat.userData.pom.position.x = (season === "christmas" ? 0.45 : 0) + Math.sin(t * 3) * 0.03;
 
     // blink
-    if (t > blinkAt && !["sleep", "laugh", "chai"].includes(action)) {
+    if (t > blinkAt && !["sleep", "laugh", "chai", "stretch", "dizzy"].includes(action)) {
       const k = (t - blinkAt) / 0.14;
       const s = k < 1 ? 1 - Math.sin(k * Math.PI) * 0.9 : 1;
       eyes.forEach((e) => (e.scale.y = 1.25 * s));
@@ -511,5 +624,5 @@ function start() {
     renderer.setAnimationLoop(running ? frame : null);
     if (running) clock.getDelta();
   });
-  setTimeout(() => act(), 1200);
+  setTimeout(() => act(), 1200 + Math.random() * 1500);
 }

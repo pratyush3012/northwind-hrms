@@ -11,7 +11,7 @@
   var season = root.getAttribute("data-season");
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var wide = function () { return window.innerWidth >= 900; };
-  var x = 0, y = 0, busy = false, hover = false, timer = null;
+  var x = 0, y = 0, busy = false, hover = false, timer = null, flinging = false, justThrown = false;
 
   /* ----------------------------------------------------------- moving around */
   function sideWidth() { var s = document.querySelector(".side, aside"); return s && wide() ? s.getBoundingClientRect().right : 0; }
@@ -24,24 +24,68 @@
     x = nx; y = ny;
     setTimeout(function () { root.classList.remove("walking"); }, secs * 1000);
   }
+  /* never sit on something you might read or click: look at what's under his body before he stops */
+  var TAKEN = "a,button,input,textarea,select,label,summary,[role=button],[role=tab],[role=link],.btn,.chip,img,svg,canvas,video,table";
+  function hasText(el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true;
+    return false;
+  }
+  function takenAt(px, py) {
+    if (px < 0 || py < 0 || px > window.innerWidth || py > window.innerHeight) return false;
+    var els = document.elementsFromPoint(px, py);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (root.contains(el) || chat.contains(el) || el.classList.contains("moment3d")) continue;
+      if (el === document.body || el === document.documentElement) return false;
+      return !!(el.closest(TAKEN) || hasText(el));
+    }
+    return false;
+  }
+  function clashes(nx, ny) {
+    var w = wide() ? 96 : 70, h = wide() ? 150 : 110, n = 0;
+    // his drawn body reaches a little above the button and stops short of its bottom
+    for (var cx = 0.1; cx <= 0.91; cx += 0.2)
+      for (var cy = -0.2; cy <= 0.71; cy += 0.13) if (takenAt(nx + w * cx, ny + h * cy)) n++;
+    return n;
+  }
+  function freeSpot(preferX, random, maxRight) {
+    var w = wide() ? 96 : 70, h = wide() ? 150 : 110, yy = window.innerHeight - h - (wide() ? 8 : 6);
+    var left = sideWidth() + 12, right = Math.min(window.innerWidth - w - 8, maxRight || 1e9), best = null;
+    var free = [];
+    for (var cx = right; cx >= left; cx -= 24) {
+      var c = clashes(cx, yy);
+      if (!c) free.push(cx);
+      if (!best || c < best.c) best = { x: cx, c: c };
+    }
+    if (free.length) {
+      var pick = random ? free[Math.floor(Math.random() * free.length)]
+        : free.reduce(function (a, b) { return Math.abs(b - preferX) < Math.abs(a - preferX) ? b : a; });
+      return { x: pick, y: yy, peek: false };
+    }
+    // nowhere free on this screen: he ducks down so only his head peeks up from the bottom edge
+    return { x: right, y: window.innerHeight - 44, peek: true };   // the top of his button stays on screen, so a tap still opens the chat
+  }
+  function settle(secs) {
+    if (flinging || !chat.hidden) return;
+    var s = freeSpot(x, false);
+    root.classList.toggle("peek", s.peek);
+    if (Math.abs(s.x - x) > 4 || Math.abs(s.y - y) > 4) place(s.x, s.y, secs === undefined ? Math.min(2, Math.abs(s.x - x) / 160 + 0.3) : secs);
+  }
+  window.__sonuSpot = function () { return { clash: clashes(x, y), x: x, y: y, spot: freeSpot(x, false) }; };
   function corner() {
     root.classList.add("docked");
     place(window.innerWidth - (wide() ? 104 : 80), window.innerHeight - (wide() ? 158 : 116), 0);
+    [60, 900, 1900].forEach(function (ms) { setTimeout(function () { settle(0.8); }, ms); });   // the page slides in as it loads
   }
   function wander() {
     clearTimeout(timer);
-    if (still || !wide() || busy || hover || document.hidden || !chat.hidden) {
+    if (still || !wide() || busy || hover || flinging || document.hidden || !chat.hidden) {
       timer = setTimeout(wander, 3000); return;
     }
     root.classList.remove("docked");
-    var left = sideWidth() + 60, right = window.innerWidth - 150;
-    var nx = left + Math.random() * Math.max(40, right - left);
-    var ny = window.innerHeight - 156 - Math.random() * 10;
-    var focus = document.activeElement;
-    if (focus && /INPUT|TEXTAREA|SELECT/.test(focus.tagName)) {                 // keep away from where you type
-      var fr = focus.getBoundingClientRect();
-      if (Math.abs(fr.left - nx) < 160 && fr.bottom > ny - 40) nx = fr.left > window.innerWidth / 2 ? left : right;
-    }
+    var spot = freeSpot(x, true);                                              // somewhere empty, picked at random
+    var nx = spot.x, ny = spot.y;
+    root.classList.toggle("peek", spot.peek);
     var secs = Math.min(6, Math.max(2.2, Math.abs(nx - x) / 120));
     place(nx, ny, secs);
     timer = setTimeout(function () { play(); timer = setTimeout(wander, 2600 + Math.random() * 3000); }, secs * 1000 + 300);
@@ -49,7 +93,12 @@
   me.addEventListener("pointerenter", function () { hover = true; root.classList.add("hover"); });
   me.addEventListener("pointerleave", function () { hover = false; root.classList.remove("hover"); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) wander(); });
-  window.addEventListener("resize", function () { if (!wide() || still) corner(); });
+  var scrollT = 0;
+  window.addEventListener("scroll", function () {
+    clearTimeout(scrollT);
+    scrollT = setTimeout(function () { if (!root.classList.contains("walking")) settle(); }, 220);
+  }, { passive: true });
+  window.addEventListener("resize", function () { if ((!wide() || still) && !flinging) corner(); });
 
   /* ----------------------------------------------------------- playing with the season */
   var PLAY = {
@@ -65,7 +114,11 @@
   var GULAL = ["#ff4fa0", "#1fc1b6", "#8bd346", "#ffd166", "#ff8a3d", "#7f5af0"];
   function play() {
     if (still) return;
-    if (root.classList.contains("has-3d") && window.sonuAct) { window.sonuAct(); return; }
+    if (root.classList.contains("has-3d") && window.sonuAct) {
+      // in 3D he chooses for himself; after a walk he only sometimes does something straight away
+      if (Math.random() < 0.6) window.sonuAct();
+      return;
+    }
     var p = PLAY[season] || PLAY.winter;
     root.classList.add("playing");
     setTimeout(function () { root.classList.remove("playing"); }, 900);
@@ -89,28 +142,104 @@
   /* ----------------------------------------------------------- chat */
   function open() {
     chat.hidden = false; me.setAttribute("aria-expanded", "true"); root.classList.add("chatting");
+    // the panel sits at the bottom right; on a big screen Sonu walks over and stands beside it
+    if (wide()) {
+      var r = chat.getBoundingClientRect(), s = freeSpot(r.left - 104, false, r.left - 100);
+      root.classList.toggle("peek", s.peek);
+      place(s.x, s.y, still ? 0 : 0.6);
+    }
+    log.scrollTop = log.scrollHeight;
     setTimeout(function () { input.focus(); }, 50);
   }
-  function close() { chat.hidden = true; me.setAttribute("aria-expanded", "false"); root.classList.remove("chatting"); me.focus(); }
-  me.addEventListener("click", function () { chat.hidden ? open() : close(); });
+  function close() {
+    chat.hidden = true; me.setAttribute("aria-expanded", "false"); root.classList.remove("chatting"); me.focus();
+    if (wide()) corner();
+  }
+  me.addEventListener("click", function (e) {
+    if (justThrown) { justThrown = false; e.preventDefault(); return; }   // a drag isn't a tap
+    chat.hidden ? open() : close();
+  });
+
+  /* ----------------------------------------------------------- pick him up and throw him
+     A short tap opens the chat. Press and move, and you're holding him: let go with a flick and he
+     flies, falls, bounces off the edges of the screen and lands, a bit dizzy. Mouse and touch alike. */
+  var drag = null, raf = 0;
+  function size() { var r = root.getBoundingClientRect(); return { w: r.width || 96, h: r.height || 150 }; }
+  function setPos(nx, ny) {
+    x = nx; y = ny;
+    root.style.transition = "none";
+    root.style.transform = "translate3d(" + nx + "px," + ny + "px,0)";
+  }
+  me.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    cancelAnimationFrame(raf);
+    // stop him where he is right now, even halfway through a walk, so he stays under your pointer
+    var now = root.getBoundingClientRect();
+    clearTimeout(timer); setPos(now.left, now.top); root.classList.remove("walking");
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - x, oy: e.clientY - y, moved: false,
+             pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true; flinging = true; clearTimeout(timer);
+      try { me.setPointerCapture(e.pointerId); } catch (err) {}
+      root.classList.remove("docked", "walking", "flying", "landed", "peek");
+      root.classList.add("held");
+      if (window.sonuAct) window.sonuAct("held");
+    }
+    e.preventDefault();
+    var s = size();
+    setPos(Math.min(window.innerWidth - s.w * 0.4, Math.max(-s.w * 0.6, e.clientX - drag.ox)),
+           Math.min(window.innerHeight - s.h * 0.4, Math.max(-s.h * 0.6, e.clientY - drag.oy)));
+    root.classList.toggle("facing-left", e.movementX < 0);
+    drag.pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (drag.pts.length > 6) drag.pts.shift();
+  });
+  function letGo(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag; drag = null;
+    if (!d.moved) { if (wide() && !still) timer = setTimeout(wander, 4000); return; }
+    justThrown = true; setTimeout(function () { justThrown = false; }, 400);
+    var a = d.pts[0], b = d.pts[d.pts.length - 1], dt = Math.max(16, b.t - a.t) / 1000;
+    var vx = Math.max(-2600, Math.min(2600, (b.x - a.x) / dt)), vy = Math.max(-2600, Math.min(2600, (b.y - a.y) / dt));
+    root.classList.remove("held"); root.classList.add("flying");
+    if (window.sonuAct) window.sonuAct("fly");
+    var last = performance.now(), bounces = 0;
+    function step(now) {
+      var t = Math.min(0.04, (now - last) / 1000); last = now;
+      var s = size(), floor = window.innerHeight - s.h - 6, right = window.innerWidth - s.w;
+      vy += 2400 * t;
+      var nx = x + vx * t, ny = y + vy * t;
+      if (nx < 0) { nx = 0; vx = -vx * 0.55; }
+      if (nx > right) { nx = right; vx = -vx * 0.55; }
+      if (ny < 0) { ny = 0; vy = -vy * 0.4; }
+      if (ny > floor) {
+        ny = floor;
+        if (Math.abs(vy) > 260) { vy = -vy * 0.42; bounces++; if (window.sonuAct) window.sonuAct("bump"); }
+        else vy = 0;
+        vx *= 0.82;                                             // the floor slows him down
+      }
+      setPos(nx, ny);
+      root.classList.toggle("facing-left", vx < 0);
+      if (ny >= floor && vy === 0 && Math.abs(vx) < 30) {
+        root.classList.remove("flying"); root.classList.add("landed");
+        flinging = false;
+        if (window.sonuAct) window.sonuAct(bounces || Math.abs(vx) > 0 ? "dizzy" : "dizzy");
+        setTimeout(function () { root.classList.remove("landed"); settle(); }, 2700);
+        clearTimeout(timer); timer = setTimeout(wander, 5000);
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    }
+    raf = requestAnimationFrame(step);
+  }
+  window.addEventListener("pointerup", letGo);
+  window.addEventListener("pointercancel", letGo);
+  me.addEventListener("dragstart", function (e) { e.preventDefault(); });
   chat.querySelector("[data-buddy-close]").addEventListener("click", close);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !chat.hidden) close(); });
-
-  /* savage mode: the person's own switch, kept on this device */
-  var savage = false, sv = chat.querySelector("[data-savage]");
-  try { savage = localStorage.getItem("sonuSavage") === "1"; } catch (e) {}
-  function paintSavage() {
-    if (!sv) return;
-    sv.setAttribute("aria-pressed", savage ? "true" : "false");
-    sv.querySelector("[data-savage-label]").textContent = savage ? "Savage on" : "Savage off";
-  }
-  if (sv) sv.addEventListener("click", function () {
-    savage = !savage; paintSavage();
-    try { localStorage.setItem("sonuSavage", savage ? "1" : "0"); } catch (e) {}
-    add("bot", savage ? "Savage mode on. Chhedoge to jawab milega, par tameez se." : "Savage mode off. Ab main ekdum shareef hoon.");
-    if (window.sonuAct) window.sonuAct(savage ? "spin" : "wave");
-  });
-  paintSavage();
 
   var history = [];
   function add(who, text) {
@@ -152,7 +281,7 @@
         var b = document.createElement("button"); b.type = "button"; b.className = "b-choice"; b.textContent = c.label;
         b.addEventListener("click", function () {
           row.remove(); add("me", c.label);
-          send("/api/buddy/chat", { message: c.say, go: !!c.go, history: history.slice(0, -1), savage: savage });
+          send("/api/buddy/chat", { message: c.say, go: !!c.go, history: history.slice(0, -1) });
         });
         row.appendChild(b);
       });
@@ -176,14 +305,18 @@
     e.preventDefault();
     var t = input.value.trim(); if (!t) return;
     add("me", t); input.value = "";
-    send("/api/buddy/chat", { message: t, history: history.slice(0, -1), savage: savage });
+    send("/api/buddy/chat", { message: t, history: history.slice(0, -1) });
   });
   chat.querySelectorAll("[data-say]").forEach(function (b) {
-    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1), savage: savage }); });
+    b.addEventListener("click", function () { add("me", b.getAttribute("data-say")); send("/api/buddy/chat", { message: b.getAttribute("data-say"), history: history.slice(0, -1) }); });
   });
 
   /* ----------------------------------------------------------- start */
   corner();
   if (!still && wide()) timer = setTimeout(wander, 2500);
   else if (!still) setInterval(function () { if (chat.hidden && !document.hidden && !root.classList.contains("has-3d")) play(); }, 12000);
+  // pages change under him (a card opens, a list loads), so he checks his spot every few seconds
+  setInterval(function () {
+    if (!document.hidden && !flinging && chat.hidden && !root.classList.contains("walking") && clashes(x, y)) settle();
+  }, 2500);
 })();
