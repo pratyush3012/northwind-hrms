@@ -155,7 +155,8 @@
   }
   function wander() {
     clearTimeout(timer);
-    if (still || busy || hover || flinging || document.hidden || !chat.hidden || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    var doing = window.__sonuState && window.__sonuState().action !== "idle";       // busy with something from his pocket
+    if (still || busy || hover || flinging || doing || document.hidden || !chat.hidden || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
       timer = setTimeout(wander, 3000); return;
     }
     root.classList.remove("docked");
@@ -189,7 +190,7 @@
 
   /* ----------------------------------------------------------- playing with the season */
   var PLAY = {
-    winter: { n: 3, cls: "snowball", arc: true }, christmas: { n: 14, cls: "snow", fall: true },
+    winter: { n: 14, cls: "confetti", puff: true }, christmas: { n: 14, cls: "confetti", puff: true },
     holi: { n: 10, cls: "gulal", puff: true }, diwali: { n: 14, cls: "spark", puff: true },
     newyear: { n: 14, cls: "confetti", puff: true }, kites: { n: 1, cls: "kite", fly: true },
     spring: { n: 6, cls: "petal", fall: true }, summer: { n: 5, cls: "sunny", puff: true },

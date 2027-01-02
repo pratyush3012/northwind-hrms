@@ -87,8 +87,8 @@ THANKS = {
 }
 
 # a small chat animation to go with the reply, purely visual
-ROAST_ANIM = ["laugh", "dance", "spin", "throw"]
-CALM_ANIM = ["wave", "chai"]
+ROAST_ANIM = ["laugh", "music", "spin", "plane", "popper"]
+CALM_ANIM = ["wave", "chai", "book", "coin"]
 
 
 # roman Hindi words that English doesn't use; one of them is enough to answer in Hinglish

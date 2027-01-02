@@ -1416,7 +1416,7 @@ th.num, td.num { text-align: right; }
 /* where a request goes */
 .route-line { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--gold-2); background: var(--gold-soft); border-radius: 0 8px 8px 0; }
 
-/* Sonu in 3D: the canvas is bigger than the button so snowballs and ice can fly, but never takes a click */
+/* Sonu in 3D: the canvas is bigger than the button so what he pulls from his pocket has room, but never takes a click */
 .buddy { width: 96px; height: 150px; }
 .buddy-me { width: 96px; height: 150px; display: block; }
 .sonu-canvas { position: absolute; left: -92px; top: -80px; width: 280px; height: 230px; pointer-events: none; display: block; }
