@@ -1,10 +1,8 @@
 /* Big 3D moments, drawn with three.js over the page for about three seconds:
-   sent          a paper plane swoops across with a trail of colour
-   wfh_sent      a little house pops up and a laptop opens in front of it
-   approved      a gold coin with a tick spins in and confetti bursts out
-   wfh_approved  the house lights up, with the tick and confetti
-   wish / goal   a gift that opens with hearts / a spinning star
-   The canvas never takes clicks, so work goes on underneath. */
+   sent, wfh_sent, wish   a paper plane glides across, nose first, banking into its turns
+   approved, wfh_approved a gold coin with a tick spins in and paper confetti bursts out
+   goal                   a gold star spins in
+   A big label says what happened. The canvas never takes clicks, so work goes on underneath. */
 import * as THREE from "./vendor/three.module.min.js";
 
 const LABELS = {
@@ -66,7 +64,7 @@ function play(kind, label) {
   const bits = [];
   function burst(n, from, speed = 5, opts = {}) {
     for (let i = 0; i < n; i++) {
-      const geo = opts.geo || (i % 3 === 0 ? new THREE.BoxGeometry(0.16, 0.16, 0.16) : new THREE.PlaneGeometry(0.22, 0.12));
+      const geo = opts.geo || new THREE.PlaneGeometry(0.24, 0.11);
       const m = new THREE.Mesh(geo, std(opts.color || COLORS[i % COLORS.length], { side: THREE.DoubleSide, transparent: true }));
       m.position.copy(from);
       const a = Math.random() * Math.PI * 2, up = opts.up === undefined ? 0.6 : opts.up;
@@ -100,10 +98,10 @@ function play(kind, label) {
   }
   function coin(r = 1.5) {
     const g = new THREE.Group();
-    const gold = std(0xf2b233, { metalness: 0.85, roughness: 0.22, emissive: 0x4a2a00, emissiveIntensity: 0.25 });
+    const gold = std(0xf7bd45, { metalness: 0.35, roughness: 0.3, emissive: 0x8a5200, emissiveIntensity: 0.35 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.32, 64), gold);
     body.rotation.x = Math.PI / 2; g.add(body);
-    const rimT = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 12, 64), std(0xffd27a, { metalness: 0.9, roughness: 0.2 }));
+    const rimT = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 12, 64), std(0xffdf8a, { metalness: 0.3, roughness: 0.25, emissive: 0x7a4a00, emissiveIntensity: 0.3 }));
     g.add(rimT);
     const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.78, 64), std(0x1f9d76, { roughness: 0.35 }));
     face.position.z = 0.17; g.add(face);
@@ -114,62 +112,24 @@ function play(kind, label) {
     return g;
   }
   function plane() {
+    // a classic dart: nose at +z, wings with a little V, a keel folded under, white on top
     const g = new THREE.Group();
-    const geo = new THREE.BufferGeometry();
-    const v = new Float32Array([
-      0, 0, 1.4, -1.1, 0.05, -0.9, 0, 0, -0.55,       // left wing
-      0, 0, 1.4, 0, 0, -0.55, 1.1, 0.05, -0.9,         // right wing
-      0, 0, 1.4, 0, -0.45, -0.75, 0, 0, -0.55,         // keel
-    ]);
-    geo.setAttribute("position", new THREE.BufferAttribute(v, 3));
-    geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, std(0xfffaf0, { side: THREE.DoubleSide, roughness: 0.6 })));
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xe8456b }));
-    g.add(edge);
-    g.scale.setScalar(1.3);
+    const v = (arr, idx) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(arr), 3));
+      if (idx) geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const top = std(0xfffcf5, { side: THREE.DoubleSide, roughness: 0.7 });
+    const shade = std(0xf1e4d2, { side: THREE.DoubleSide, roughness: 0.7 });
+    const stripe = std(0xe8456b, { side: THREE.DoubleSide, roughness: 0.6 });
+    g.add(new THREE.Mesh(v([0, 0, 1.5, 0, 0, -0.9, -1.05, 0.22, -1.05]), top));          // left wing
+    g.add(new THREE.Mesh(v([0, 0, 1.5, 1.05, 0.22, -1.05, 0, 0, -0.9]), top));           // right wing
+    g.add(new THREE.Mesh(v([0, 0, 1.5, 0, -0.32, -0.95, 0, 0, -0.9]), shade));           // keel
+    g.add(new THREE.Mesh(v([-0.62, 0.135, -0.5, -0.74, 0.16, -0.72, -1.05, 0.225, -1.05, -0.86, 0.186, -0.72], [0, 1, 3, 0, 3, 2]), stripe));
+    g.add(new THREE.Mesh(v([0.62, 0.135, -0.5, 0.86, 0.186, -0.72, 1.05, 0.225, -1.05, 0.74, 0.16, -0.72], [0, 1, 3, 0, 3, 2]), stripe));
     return g;
-  }
-  function house() {
-    const g = new THREE.Group();
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.7, 1.8), std(0xfff3e0));
-    walls.position.y = -0.2; g.add(walls);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.3, 4), std(0xd2452a, { roughness: 0.6 }));
-    roof.position.y = 1.3; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.86); g.add(roof);
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 0.3), std(0x8a4a35)); chimney.position.set(0.7, 1.6, 0); g.add(chimney);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.05), std(0x6b3b24)); door.position.set(0, -0.62, 0.91); g.add(door);
-    const glow = std(0x5a4a30, { emissive: 0xffc43d, emissiveIntensity: 0.15 });
-    const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.05), glow); w1.position.set(-0.72, 0.05, 0.91); g.add(w1);
-    const w2 = w1.clone(); w2.position.x = 0.72; g.add(w2);
-    g.userData.glow = glow;
-    // laptop in front
-    const lap = new THREE.Group(); lap.position.set(0.15, -1.15, 1.6); g.add(lap);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.85), std(0x2b2f36, { metalness: 0.6, roughness: 0.35 }));
-    lap.add(base);
-    const lid = new THREE.Group(); lid.position.set(0, 0.03, -0.42); lap.add(lid);
-    const lidBox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.05), std(0x2b2f36, { metalness: 0.6, roughness: 0.35 }));
-    lidBox.position.y = 0.42; lid.add(lidBox);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.7), std(0x0f3b33, { emissive: 0x1fc1b6, emissiveIntensity: 0.9 }));
-    screen.position.set(0, 0.42, 0.03); lid.add(screen);
-    lid.rotation.x = Math.PI / 2;
-    g.userData.lid = lid;
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.32, 20), std(0xe8456b)); mug.position.set(-1.0, -1.0, 1.55); g.add(mug);
-    g.userData.mug = mug;
-    return g;
-  }
-  function gift() {
-    const g = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.5, 1.8), std(0xe8456b)); box.position.y = -0.4; g.add(box);
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.52, 1.82), std(0xffc43d)); rib.position.y = -0.4; g.add(rib);
-    const lid = new THREE.Group(); lid.position.y = 0.4; g.add(lid);
-    lid.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.35, 2), std(0xd63a60)));
-    const bow = new THREE.Mesh(new THREE.TorusKnotGeometry(0.28, 0.09, 64, 8, 2, 3), std(0xffc43d)); bow.position.y = 0.4; lid.add(bow);
-    g.userData.lid = lid;
-    return g;
-  }
-  function heartGeo() {
-    const s = new THREE.Shape();
-    s.moveTo(0, -0.3); s.bezierCurveTo(-0.6, 0.1, -0.35, 0.55, 0, 0.3); s.bezierCurveTo(0.35, 0.55, 0.6, 0.1, 0, -0.3);
-    return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
   }
   function star() {
     const s = new THREE.Shape();
@@ -180,69 +140,56 @@ function play(kind, label) {
     s.closePath();
     const geo = new THREE.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 3 });
     geo.center();
-    return new THREE.Mesh(geo, std(0xffc43d, { metalness: 0.7, roughness: 0.25, emissive: 0x663300, emissiveIntensity: 0.3 }));
+    return new THREE.Mesh(geo, std(0xffc43d, { metalness: 0.3, roughness: 0.3, emissive: 0x8a5200, emissiveIntensity: 0.35 }));
   }
 
   /* ---------------------------------------------------------------- scenes */
   let update;
   const T = 3.0;
-  if (kind === "sent") {
-    // a big paper plane flies in, loops once in the middle of the screen, and zooms off
-    const p = plane(); p.scale.setScalar(2.3); stage.add(p);
-    const start = new THREE.Vector3(-10, -3.5, 1), mid = new THREE.Vector3(0, 0.2, 1.5), end = new THREE.Vector3(11, 4.5, -3);
-    let trailT = 0, popped = false;
-    const at = (t) => {
-      if (t < 0.8) return start.clone().lerp(mid, ease(t / 0.8));
-      if (t < 2.0) {
-        const a = ((t - 0.8) / 1.2) * Math.PI * 2;
-        return new THREE.Vector3(Math.sin(a) * 1.6, 0.2 + (1 - Math.cos(a)) * 1.2, 1.5 + Math.sin(a) * 0.6);
-      }
-      const k = (t - 2.0) / 0.8;
-      return mid.clone().lerp(end, k * k);
-    };
+  if (kind === "sent" || kind === "wfh_sent" || kind === "wish") {
+    // one smooth glide across the screen at an even speed: the nose follows the path and the plane
+    // banks into each turn the way a real paper plane does, leaving a soft trail behind
+    const p = plane(); stage.add(p);
+    const k = narrow ? 0.34 : 1;                                      // the screen is much narrower on a phone
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-8 * k, -2.4, 0), new THREE.Vector3(-3.6 * k, -1.35, 0.7),
+      new THREE.Vector3(0, 0.15, 1.0), new THREE.Vector3(3.6 * k, 0.95, 0.5), new THREE.Vector3(8.5 * k, 2.3, -0.6),
+    ], false, "centripetal");
+    const fwd = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion(), roll = new THREE.Quaternion(), WORLD_UP = new THREE.Vector3(0, 1, 0);
+    let popped = false, bank = 0, trail = null;
+    const trailPts = [], trailMat = new THREE.MeshBasicMaterial({ color: 0xff9a5c, transparent: true, opacity: 0.6 });
+    const DUR = 2.7;
     update = (t, dt) => {
-      const pos = at(t), ahead = at(t + 0.02);
-      p.position.copy(pos); p.lookAt(ahead);
-      if (t > 0.8 && t < 2.0) p.rotateZ(-0.5);
-      trailT += dt;
-      if (trailT > 0.025 && t < 2.6) { trailT = 0; burst(2, pos, 0.7, { g: 1.0, life: 1.3, up: 0.1 }); }
-      if (!popped && t > 0.8) { popped = true; burst(90, mid.clone().add(new THREE.Vector3(0, 1, 0)), 5.5, { life: 2 }); }
-    };
-  } else if (kind === "wfh_sent" || kind === "wfh_approved") {
-    const hs = house(); stage.add(hs);
-    hs.scale.setScalar(0.001);
-    const ok = kind === "wfh_approved";
-    const badge = ok ? coin(0.55) : null;
-    if (badge) { badge.position.set(1.6, 1.9, 1); badge.scale.setScalar(0.001); stage.add(badge); }
-    let burstDone = false, steam = 0;
-    update = (t, dt) => {
-      const s = back(t / 0.7);
-      hs.scale.setScalar(Math.max(0.001, s * 0.82));
-      hs.rotation.y = -0.5 + ease(t / 1.2) * 0.35 + Math.sin(t * 1.5) * 0.04;
-      hs.position.y = Math.sin(t * 2) * 0.06;
-      hs.userData.lid.rotation.x = Math.PI / 2 - ease((t - 0.5) / 0.8) * (Math.PI / 2 + 0.25);
-      hs.userData.glow.emissiveIntensity = ok ? 0.15 + ease((t - 0.6) / 0.5) * 1.6 : 0.15 + ease((t - 0.9) / 0.6) * 0.9;
-      steam += dt;
-      if (steam > 0.18 && t < 2.4) {
-        steam = 0;
-        const from = hs.userData.mug.getWorldPosition(new THREE.Vector3()).sub(stage.position).divideScalar(scale);
-        burst(1, from.add(new THREE.Vector3(0, 0.2, 0)), 0.6, { geo: new THREE.SphereGeometry(0.09, 8, 6), color: 0xffffff, g: -0.8, life: 1.2, up: 0.8 });
+      const u = Math.min(1, t / DUR);
+      const s2 = u;
+      const pos = path.getPointAt(Math.min(0.999, s2));
+      path.getTangentAt(Math.min(0.999, s2), fwd);
+      const ahead = path.getTangentAt(Math.min(0.999, s2 + 0.04));
+      // turning rate around the vertical axis sets how far it leans
+      const turn = fwd.x * ahead.y - fwd.y * ahead.x;
+      bank += (THREE.MathUtils.clamp(-turn * 18, -0.75, 0.75) - bank) * Math.min(1, dt * 6);
+      right.crossVectors(fwd, WORLD_UP).normalize();
+      up.crossVectors(right, fwd).normalize();
+      m4.makeBasis(right.clone().negate(), up, fwd);                     // +z of the plane points along the path
+      q.setFromRotationMatrix(m4);
+      roll.setFromAxisAngle(fwd, bank + Math.sin(t * 7) * 0.04);          // lean, plus a tiny wobble in the air
+      p.quaternion.copy(roll.multiply(q));
+      p.position.copy(pos);
+      p.scale.setScalar(narrow ? 0.7 : 0.78);
+      // a soft ribbon trail behind the tail, rebuilt from the last few positions
+      trailPts.push(pos.clone().addScaledVector(fwd, -0.8 * p.scale.x));
+      if (trailPts.length > 34) trailPts.shift();
+      if (trail) { stage.remove(trail); trail.geometry.dispose(); trail = null; }
+      if (trailPts.length > 3 && u < 0.99) {
+        trail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trailPts), 48, 0.035, 6, false), trailMat);
+        stage.add(trail);
       }
-      if (badge) {
-        badge.scale.setScalar(Math.max(0.001, back((t - 0.7) / 0.6)));
-        badge.rotation.y = (1 - ease((t - 0.7) / 1.2)) * Math.PI * 4;
+      trailMat.opacity = u > 0.9 ? Math.max(0, (1 - u) * 6) : 0.6;
+      if (!popped && u > 0.42) {
+        popped = true;
+        burst(26, pos.clone(), 2.6, { life: 1.5, g: 4 });
       }
-      if (!burstDone && t > (ok ? 0.9 : 0.6)) { burstDone = true; burst(ok ? 110 : 45, new THREE.Vector3(0, 1.4, 0.5), ok ? 6 : 4.5); }
-    };
-  } else if (kind === "wish") {
-    const gb = gift(); stage.add(gb);
-    const hg = heartGeo();
-    let popped = false;
-    update = (t) => {
-      gb.scale.setScalar(Math.max(0.001, back(t / 0.6)));
-      gb.rotation.y = 0.6 + Math.sin(t * 1.4) * 0.15;
-      if (t > 0.8) { gb.userData.lid.position.y = 0.4 + ease((t - 0.8) / 0.4) * 1.6; gb.userData.lid.rotation.z = ease((t - 0.8) / 0.4) * 0.8; }
-      if (!popped && t > 0.85) { popped = true; burst(26, new THREE.Vector3(0, 0.6, 0), 3.2, { geo: hg, color: 0xe8456b, g: -0.6, life: 2.2, up: 0.9 }); burst(40, new THREE.Vector3(0, 0.6, 0), 4.5); }
     };
   } else if (kind === "goal") {
     const st = star(); stage.add(st);
@@ -251,7 +198,7 @@ function play(kind, label) {
       st.scale.setScalar(Math.max(0.001, back(t / 0.7)));
       st.rotation.y = (1 - ease(t / 1.6)) * Math.PI * 6;
       st.position.y = Math.sin(t * 2) * 0.1;
-      if (!popped && t > 0.7) { popped = true; burst(80, new THREE.Vector3(0, 0, 0.5), 5.5); }
+      if (!popped && t > 0.7) { popped = true; burst(70, new THREE.Vector3(0, 0, 0.5), 5.2); }
     };
   } else {
     const cn = coin(); stage.add(cn);
@@ -261,14 +208,21 @@ function play(kind, label) {
       cn.rotation.y = (1 - ease(t / 1.5)) * Math.PI * 6;
       cn.rotation.x = Math.sin(t * 2.2) * 0.12;
       cn.position.y = Math.sin(t * 2) * 0.08;
-      if (!popped && t > 0.55) { popped = true; burst(130, new THREE.Vector3(0, 0, 0.5), 6.2); }
+      if (!popped && t > 0.55) { popped = true; burst(90, new THREE.Vector3(0, 0, 0.5), 5.6); }
     };
   }
 
   const clock = new THREE.Clock();
-  let t = 0;
+  let t = 0, seekTo = null;
+  window.__momentSeek = (s) => { seekTo = s; };                           // for frame by frame checks only
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(0.05, clock.getDelta());
+    let dt = Math.min(0.05, clock.getDelta());
+    if (seekTo !== null) {
+      while (t + 1 / 60 < Math.min(seekTo, T)) { t += 1 / 60; update(t, 1 / 60); tick(1 / 60); }
+      dt = 0;
+      if (seekTo < T) { renderer.render(scene, camera); return; }
+      t = T;
+    }
     t += dt;
     update(t, dt);
     tick(dt);
