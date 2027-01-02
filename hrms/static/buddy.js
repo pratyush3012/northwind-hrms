@@ -1,7 +1,7 @@
-/* Sonu, the portal helper. On a phone he waits in a corner; on a bigger screen he wanders along the
-   bottom of the page and plays with something for the season or festival (sonu3d.js draws him in 3D).
-   He never covers what you click: he stops when your pointer comes near, and moves out of the way of
-   fields you're typing in. */
+/* Sonu, the portal helper. He strolls around the empty parts of the screen and plays with something for
+   the season or festival (sonu3d.js draws him in 3D). He is always in sight, and he never stands on text
+   or on anything you click: he looks before he stops, moves when the page scrolls or changes under him,
+   and only his body takes clicks, never the empty space around him. */
 (function () {
   var root = document.getElementById("buddy");
   if (!root) return;
@@ -13,15 +13,26 @@
   var wide = function () { return window.innerWidth >= 900; };
   var x = 0, y = 0, busy = false, hover = false, timer = null, flinging = false, justThrown = false, arrive = 0;
 
-  /* ----------------------------------------------------------- moving around */
+  /* ----------------------------------------------------------- moving around
+     He is always on screen. Before he stops he looks at what's under him, and he only stands where
+     there's no text to read and nothing to click: the margins, the gaps between cards, the empty part
+     of a card. On a crowded screen he gets a little smaller, but he stays in sight. */
+  var sc = 1;                                          // his size: 1, or smaller on a crowded screen
+  var SIZES = [1, 0.8, 0.64, 0.5, 0.4];
+  function bw() { return wide() ? 96 : 70; }
+  function bh() { return wide() ? 150 : 110; }
   function sideWidth() { var s = document.querySelector(".side, aside"); return s && wide() ? s.getBoundingClientRect().right : 0; }
-  function place(nx, ny, secs) {
+  function topLimit() { return 4; }                    // on a phone he may stand in the empty middle of the top bar
+  function transformFor(nx, ny, s) { return "translate3d(" + nx + "px," + ny + "px,0) scale(" + s + ")"; }
+  function place(nx, ny, secs, s) {
     var dx = nx - x;
-    try { sessionStorage.setItem("sonuAt", JSON.stringify([nx / window.innerWidth, ny, window.innerHeight])); } catch (e) {}
+    if (s) sc = s;
+    try { sessionStorage.setItem("sonuAt", JSON.stringify([nx / window.innerWidth, ny, window.innerHeight, sc])); } catch (e) {}
     root.style.transition = "transform " + secs + "s cubic-bezier(.45,.05,.35,1)";
-    root.style.transform = "translate3d(" + nx + "px," + ny + "px,0)";
+    root.style.transform = transformFor(nx, ny, sc);
     root.classList.toggle("facing-left", dx < 0);
     root.classList.toggle("walking", secs > 0.2);
+    root.classList.toggle("small", sc < 1);
     x = nx; y = ny;
     clearTimeout(arrive);
     arrive = setTimeout(function () {
@@ -30,11 +41,18 @@
       if (!flinging && chat.hidden && clashes(x, y)) settle(0.6);
     }, secs * 1000 + 30);
   }
-  /* never sit on something you might read or click: look at what's under his body before he stops */
-  var TAKEN = "a,button,input,textarea,select,label,summary,[role=button],[role=tab],[role=link],.btn,.chip,img,svg,canvas,video,table";
+  /* never sit on something you might read or click */
+  var TAKEN = "a,button,input,textarea,select,label,summary,[role=button],[role=tab],[role=link],.btn,.chip,img,svg,canvas,video," +
+              ".bars,.bar,.meter,.meter-ring,.ring,.donut-wrap,.g-bar,.stage-bar,.fin-bars,.legend,[role=img],progress";   // charts are read too
+  var pseudo = new WeakMap();
   function hasText(el) {
     for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true;
-    return false;
+    // a label drawn by CSS, like the field names in a table on a phone, is text too
+    if (!pseudo.has(el)) {
+      var b = getComputedStyle(el, "::before").content, a = getComputedStyle(el, "::after").content;
+      pseudo.set(el, /["'][^"']*[^"'\s]/.test(b) || /["'][^"']*[^"'\s]/.test(a) || (b && b.indexOf("attr(") >= 0));
+    }
+    return pseudo.get(el);
   }
   function takenAt(px, py) {
     if (px < 0 || py < 0 || px > window.innerWidth || py > window.innerHeight) return false;
@@ -47,96 +65,105 @@
     }
     return false;
   }
-  var TAB_W = 18, TAB_H = 64;
-  function tabClash(nx, ny) {
-    var n = 0;
-    for (var cx = 0.15; cx <= 0.9; cx += 0.35)
-      for (var cy = 0.05; cy <= 0.96; cy += 0.3) if (takenAt(nx + TAB_W * cx, ny + TAB_H * cy)) n++;
+  // the part of his box that is really him: his hat pokes a little above the box, his feet stop short of its bottom
+  function body(nx, ny, s) {
+    var w = bw() * s, h = bh() * s;
+    return { x0: nx + w * 0.08, x1: nx + w * 0.92, y0: ny - h * 0.2, y1: ny + h * 0.8 };
+  }
+  function clashes(nx, ny, s) {
+    // a little wider and taller than his body, so nothing sits right at his edge
+    s = s || sc;
+    var w = bw() * s, h = bh() * s, n = 0;
+    for (var cx = 0.02; cx <= 0.99; cx += 0.12)
+      for (var cy = -0.26; cy <= 0.87; cy += 0.094) if (takenAt(nx + w * cx, ny + h * cy)) n++;
     return n;
   }
-  // nowhere free for him: he steps off the screen and leaves a slim tab on the right edge, in the
-  // page's margin, where it covers nothing. A tap on the tab still opens the chat.
-  // on a phone or tablet the page runs edge to edge, so instead of a tab he moves into the top bar as a
-  // small round button beside the menu, where he covers nothing
-  var topbar = function () { return window.matchMedia("(max-width: 980px)").matches; };
-  var head = null;
-  function headButton() {
-    if (head) return head;
-    var bar = document.querySelector(".side"), tog = bar && bar.querySelector(".nav-toggle");
-    if (!bar) return null;
-    head = document.createElement("button");
-    head.type = "button"; head.className = "sonu-head"; head.setAttribute("aria-label", "Ask Sonu, the portal helper");
-    head.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="22" r="13" fill="#ffb27a"/><path d="M7 19q13-16 26 0z" fill="#1f9d76"/>' +
-      '<circle cx="20" cy="5.5" r="3" fill="#ff4f6d"/><circle cx="15.5" cy="23" r="1.8" fill="#2b1b16"/><circle cx="24.5" cy="23" r="1.8" fill="#2b1b16"/>' +
-      '<path d="M16 28q4 3 8 0" stroke="#2b1b16" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
-    head.addEventListener("click", function () { open(); });
-    if (tog) bar.insertBefore(head, tog); else bar.appendChild(head);
-    return head;
+  /* a map of the screen: which small squares hold text or something to click */
+  var map = null;
+  function screenMap() {
+    var now = performance.now();
+    if (!(map && now - map.t < 250)) pseudo = new WeakMap();
+    if (map && now - map.t < 250 && map.w === window.innerWidth && map.h === window.innerHeight && map.sy === window.scrollY) return map;
+    var cell = wide() ? 16 : 12, cols = Math.ceil(window.innerWidth / cell), rows = Math.ceil(window.innerHeight / cell);
+    var first = Math.floor(sideWidth() / cell);             // he never stands on the menu, so it needn't be looked at
+    var sum = new Int32Array((cols + 1) * (rows + 1));
+    for (var r = 0; r < rows; r++) {
+      var line = 0;
+      for (var c = 0; c < cols; c++) {
+        line += c < first ? 1 : (takenAt(c * cell + cell / 2, r * cell + cell / 2) ? 1 : 0);
+        sum[(r + 1) * (cols + 1) + c + 1] = sum[r * (cols + 1) + c + 1] + line;
+      }
+    }
+    map = { t: now, w: window.innerWidth, h: window.innerHeight, sy: window.scrollY, cell: cell, cols: cols, rows: rows, sum: sum };
+    return map;
   }
-  function setMode(s) {
-    root.classList.toggle("peek", !!s.peek);
-    var tuck = !!s.tuck;
-    if (tuck) headButton();
-    root.classList.toggle("tucked", tuck);
-    document.body.classList.toggle("sonu-tucked", tuck);
-    try { sessionStorage.setItem("sonuTuck", tuck ? "1" : "0"); } catch (e) {}
+  function takenIn(m, b) {
+    var pad = m.cell / 2;                                  // the map is coarse, so keep half a square clear around him
+    var c0 = Math.max(0, Math.floor((b.x0 - pad) / m.cell)), c1 = Math.min(m.cols, Math.ceil((b.x1 + pad) / m.cell));
+    var r0 = Math.max(0, Math.floor((b.y0 - pad) / m.cell)), r1 = Math.min(m.rows, Math.ceil((b.y1 + pad) / m.cell));
+    if (c1 <= c0 || r1 <= r0) return 0;
+    var W = m.cols + 1;
+    return m.sum[r1 * W + c1] - m.sum[r0 * W + c1] - m.sum[r1 * W + c0] + m.sum[r0 * W + c0];
   }
-  function tabSpot() {
-    var tx = window.innerWidth - TAB_W, top = wide() ? 90 : 120, yy;
-    for (yy = window.innerHeight - TAB_H - 16; yy >= top; yy -= 16) if (!tabClash(tx, yy)) return { x: tx, y: yy, peek: true };
-    return { x: tx, y: window.innerHeight - TAB_H - 16, peek: true };
-  }
-  function clashes(nx, ny) {
-    if (root.classList.contains("tucked")) return 0;
-    return root.classList.contains("peek") ? tabClash(nx, ny) : bodyClash(nx, ny);
-  }
-  function bodyClash(nx, ny) {
-    var w = wide() ? 96 : 70, h = wide() ? 150 : 110, n = 0;
-    // his drawn body reaches a little above the button and stops short of its bottom
-    for (var cx = 0.1; cx <= 0.91; cx += 0.2)
-      for (var cy = -0.2; cy <= 0.71; cy += 0.13) if (takenAt(nx + w * cx, ny + h * cy)) n++;
-    return n;
-  }
+  // somewhere empty: near where he is (or near preferX), or anywhere at random for a stroll
   function freeSpot(preferX, random, maxRight) {
-    var w = wide() ? 96 : 70, h = wide() ? 150 : 110, yy = window.innerHeight - h - (wide() ? 8 : 6);
-    var left = sideWidth() + 12, right = Math.min(window.innerWidth - w - 8, maxRight || 1e9), best = null;
-    var free = [];
-    for (var cx = right; cx >= left; cx -= 24) {
-      var c = bodyClash(cx, yy);
-      if (!c) free.push(cx);
-      if (!best || c < best.c) best = { x: cx, c: c };
+    var m = screenMap(), left = sideWidth() + 8, top = topLimit(), best = null;
+    for (var i = 0; i < SIZES.length; i++) {
+      var s = SIZES[i], w = bw() * s, h = bh() * s, step = m.cell;
+      // his box may reach past the edge a little, as long as all of his body is on screen
+      var right = Math.min(window.innerWidth - w * 0.92 - 3, (maxRight || 1e9)), lo = left - w * 0.08;
+      var low = window.innerHeight - h * 0.86, high = top + h * 0.2;
+      var free = [], floor = [];
+      for (var ny = low; ny >= high; ny -= step) {
+        for (var nx = right; nx >= lo; nx -= step) {
+          var t = takenIn(m, body(nx, ny, s));
+          if (!t) { free.push([nx, ny]); if (low - ny < step * 2) floor.push([nx, ny]); }
+          else if (!best || t < best.t || (t === best.t && s < best.s)) best = { x: nx, y: ny, s: s, t: t };
+        }
+      }
+      if (free.length) {
+        var order;
+        if (random) {
+          var pool = floor.length && Math.random() < 0.75 ? floor : free;        // mostly he strolls along the bottom
+          order = pool.slice().sort(function () { return Math.random() - 0.5; });
+          if (pool !== free) order = order.concat(free);
+        } else {
+          var px = preferX === undefined ? x : preferX;
+          order = free.slice().sort(function (a, b2) {
+            return Math.hypot(a[0] - px, (a[1] - y) * 1.5) - Math.hypot(b2[0] - px, (b2[1] - y) * 1.5);
+          });
+        }
+        // the map is a quick sketch: look closely at the best few before he goes
+        for (var k = 0; k < order.length && k < 40; k++) if (!clashes(order[k][0], order[k][1], s)) return { x: order[k][0], y: order[k][1], s: s };
+      }
     }
-    if (free.length) {
-      var pick = random ? free[Math.floor(Math.random() * free.length)]
-        : free.reduce(function (a, b) { return Math.abs(b - preferX) < Math.abs(a - preferX) ? b : a; });
-      return { x: pick, y: yy, peek: false };
-    }
-    return topbar() ? { x: right, y: yy, peek: false, tuck: true } : tabSpot();
+    // the whole screen is full: the emptiest spot, at his smallest, still in sight
+    return best ? { x: best.x, y: best.y, s: best.s } : { x: window.innerWidth - bw() - 8, y: window.innerHeight - bh() - 8, s: 1 };
   }
   function settle(secs) {
     if (flinging || !chat.hidden) return;
     var s = freeSpot(x, false);
-    setMode(s);
-    if (Math.abs(s.x - x) > 4 || Math.abs(s.y - y) > 4) place(s.x, s.y, secs === undefined ? Math.min(2, Math.abs(s.x - x) / 160 + 0.3) : secs);
+    if (Math.abs(s.x - x) > 4 || Math.abs(s.y - y) > 4 || s.s !== sc)
+      place(s.x, s.y, secs === undefined ? Math.min(2, Math.hypot(s.x - x, s.y - y) / 160 + 0.3) : secs, s.s);
   }
-  window.__sonuSpot = function () { return { clash: clashes(x, y), x: x, y: y, spot: freeSpot(x, false) }; };
+  window.__sonuMapMs = function () { map = null; var t = performance.now(); screenMap(); return performance.now() - t; };
+  window.__sonuSpot = function () { return { clash: clashes(x, y), x: x, y: y, scale: sc, spot: freeSpot(x, false) }; };
   function corner() {
     root.classList.add("docked");
-    place(window.innerWidth - (wide() ? 104 : 80), window.innerHeight - (wide() ? 158 : 116), 0);
+    place(window.innerWidth - bw() - 8, window.innerHeight - bh() - 8, 0, 1);
     [60, 900, 1900].forEach(function (ms) { setTimeout(function () { settle(0.8); }, ms); });   // the page slides in as it loads
   }
   function wander() {
     clearTimeout(timer);
-    if (still || !wide() || busy || hover || flinging || document.hidden || !chat.hidden) {
+    if (still || busy || hover || flinging || document.hidden || !chat.hidden || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
       timer = setTimeout(wander, 3000); return;
     }
     root.classList.remove("docked");
     var spot = freeSpot(x, true);                                              // somewhere empty, picked at random
     var nx = spot.x, ny = spot.y;
-    setMode(spot);
-    var secs = Math.min(6, Math.max(2.2, Math.abs(nx - x) / 120));
-    place(nx, ny, secs);
-    timer = setTimeout(function () { play(); timer = setTimeout(wander, 2600 + Math.random() * 3000); }, secs * 1000 + 300);
+    var secs = Math.min(6, Math.max(2.2, Math.hypot(nx - x, ny - y) / 120));
+    place(nx, ny, secs, spot.s);
+    timer = setTimeout(function () { play(); timer = setTimeout(wander, (wide() ? 2600 : 6000) + Math.random() * (wide() ? 3000 : 6000)); }, secs * 1000 + 300);
   }
   me.addEventListener("pointerenter", function () { hover = true; root.classList.add("hover"); });
   me.addEventListener("pointerleave", function () { hover = false; root.classList.remove("hover"); });
@@ -205,8 +232,7 @@
     // the panel sits at the bottom right; on a big screen Sonu walks over and stands beside it
     if (wide()) {
       var r = chat.getBoundingClientRect(), s = freeSpot(r.left - 104, false, r.left - 100);
-      setMode(s);
-      place(s.x, s.y, still ? 0 : 0.6);
+      place(s.x, s.y, still ? 0 : 0.6, s.s);
     }
     log.scrollTop = log.scrollHeight;
     setTimeout(function () { input.focus(); }, 50);
@@ -228,11 +254,10 @@
   function setPos(nx, ny) {
     x = nx; y = ny;
     root.style.transition = "none";
-    root.style.transform = "translate3d(" + nx + "px," + ny + "px,0)";
+    root.style.transform = transformFor(nx, ny, sc);
   }
   me.addEventListener("pointerdown", function (e) {
     if (e.button !== undefined && e.button !== 0) return;
-    if (root.classList.contains("peek")) return;          // the edge tab only opens the chat
     cancelAnimationFrame(raf);
     // stop him where he is right now, even halfway through a walk, so he stays under your pointer
     var now = root.getBoundingClientRect();
@@ -246,7 +271,7 @@
     if (!drag.moved) {
       drag.moved = true; flinging = true; clearTimeout(timer);
       try { me.setPointerCapture(e.pointerId); } catch (err) {}
-      root.classList.remove("docked", "walking", "flying", "landed", "peek");
+      root.classList.remove("docked", "walking", "flying", "landed");
       root.classList.add("held");
       if (window.sonuAct) window.sonuAct("held");
     }
@@ -261,7 +286,7 @@
   function letGo(e) {
     if (!drag || (e && e.pointerId !== drag.id)) return;
     var d = drag; drag = null;
-    if (!d.moved) { if (wide() && !still) timer = setTimeout(wander, 4000); return; }
+    if (!d.moved) { if (!still) timer = setTimeout(wander, 4000); return; }
     justThrown = true; setTimeout(function () { justThrown = false; }, 400);
     var a = d.pts[0], b = d.pts[d.pts.length - 1], dt = Math.max(16, b.t - a.t) / 1000;
     var vx = Math.max(-2600, Math.min(2600, (b.x - a.x) / dt)), vy = Math.max(-2600, Math.min(2600, (b.y - a.y) / dt));
@@ -377,16 +402,12 @@
      jump across the screen. He stays hidden until he's in place and drawn, so nothing flashes. */
   var saved = null;
   try { saved = JSON.parse(sessionStorage.getItem("sonuAt") || "null"); } catch (e) {}
-  if (saved && saved.length === 3 && !still) {
-    var sx = saved[0] * window.innerWidth >= window.innerWidth - TAB_W - 4 ? window.innerWidth - TAB_W
-      : Math.min(window.innerWidth - (wide() ? 104 : 80), Math.max(0, saved[0] * window.innerWidth));
-    var sy = Math.min(window.innerHeight - (wide() ? 158 : 116) + 80, saved[1] + (window.innerHeight - saved[2]));
-    place(sx, sy, 0);
-    root.classList.toggle("peek", !topbar() && sx >= window.innerWidth - TAB_W - 4);   // he was tucked into the edge tab
-    var wasTucked = false;
-    try { wasTucked = sessionStorage.getItem("sonuTuck") === "1"; } catch (e) {}
-    if (wasTucked && topbar()) setMode({ tuck: true });
-    [900, 1900].forEach(function (ms) { setTimeout(function () { if (clashes(x, y)) settle(0.8); }, ms); });
+  if (saved && saved.length >= 3 && !still) {
+    sc = saved[3] || 1;
+    var sx = Math.min(window.innerWidth - bw() * sc - 6, Math.max(sideWidth() + 8, saved[0] * window.innerWidth));
+    var sy = Math.min(window.innerHeight - bh() * sc - 6, Math.max(topLimit(), saved[1] + (window.innerHeight - saved[2])));
+    place(sx, sy, 0, sc);
+    [120, 900, 1900].forEach(function (ms) { setTimeout(function () { if (clashes(x, y)) settle(0.8); }, ms); });
   } else {
     corner();
   }
@@ -400,11 +421,10 @@
       else if (waited >= 3000) { clearInterval(iv); root.classList.add("no-3d"); reveal(); }
     }, 100);
   }
-  if (!still && wide()) timer = setTimeout(wander, 6000);
-  else if (!still) setInterval(function () { if (chat.hidden && !document.hidden && !root.classList.contains("has-3d")) play(); }, 12000);
+  if (!still) timer = setTimeout(wander, wide() ? 6000 : 9000);
   // pages change under him (a card opens, a list loads), so he checks his spot every few seconds
   setInterval(function () {
     if (!document.hidden && !flinging && chat.hidden && !root.classList.contains("walking") &&
-        (clashes(x, y) || root.classList.contains("tucked"))) settle();
+        clashes(x, y)) settle();
   }, 2500);
 })();
